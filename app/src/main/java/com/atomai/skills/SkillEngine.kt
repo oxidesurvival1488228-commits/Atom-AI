@@ -64,7 +64,7 @@ object SkillEngine {
     private val categoryTerms = mapOf(
         "design" to listOf("design", "дизайн", "интерфейс", "ui", "ux", "красив", "стиль", "glass", "liquid", "анимац", "цвет", "шрифт", "макет"),
         "android" to listOf("android", "андроид", "приложени", "apk", "aab", "jetpack", "compose", "kotlin", "java", "манифест"),
-        "programming" to listOf("код", "программ", "алгоритм", "рефактор", "функци", "class", "python", "rust", "go", "c++", "c#", "javascript", "typescript"),
+        "programming" to listOf("код", "программ", "алгоритм", "рефактор", "функци", "class", "python", "java", "kotlin", "rust", "go", "c++", "c#", "javascript", "typescript"),
         "web" to listOf("сайт", "веб", "web", "html", "css", "react", "next.js", "frontend", "фронтенд", "страниц"),
         "games" to listOf("игр", "unity", "unreal", "godot", "гейм", "game", "сцен", "персонаж", "физик", "уровен", "c#"),
         "ai" to listOf("ии", "искусственн", "модель", "llm", "агент", "rag", "embedding", "нейросет", "распознаван речи"),

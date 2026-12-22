@@ -24,6 +24,17 @@ class ProjectBuildInspectorTest {
     }
 
     @Test
+    fun detectsGodotProjectsAndDocumentsExportPresetRequirement() {
+        val profile = ProjectBuildInspector.inspect(
+            listOf("project.godot", "scenes/main.tscn", "scripts/player.gd", "shaders/water.gdshader")
+        ).single()
+        assertEquals("godot", profile.type)
+        assertTrue(profile.title.contains("2D / 3D"))
+        assertTrue(profile.detectedFiles.contains("project.godot"))
+        assertTrue(profile.note.contains("export_presets.cfg"))
+    }
+
+    @Test
     fun detectsUnityProjectByProjectVersionMarker() {
         val profiles = ProjectBuildInspector.inspect(listOf("Assets/Scripts/Player.cs", "ProjectSettings/ProjectVersion.txt"))
         assertEquals("unity", profiles.single().type)

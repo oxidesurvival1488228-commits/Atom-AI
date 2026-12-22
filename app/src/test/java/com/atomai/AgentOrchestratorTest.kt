@@ -184,7 +184,7 @@ class AgentOrchestratorTest {
         val instructions = AtomPluginRegistry.instructionsForTask("Создай 3D модель через Sculta")
 
         assertTrue(instructions.contains("NOT CALLABLE"))
-        assertTrue(instructions.contains("server required"))
+        assertTrue(instructions.contains("configure private HTTPS server"))
         assertTrue(instructions.contains("Sculta"))
     }
 

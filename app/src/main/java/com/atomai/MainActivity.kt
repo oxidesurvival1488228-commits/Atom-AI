@@ -77,6 +77,7 @@ import com.atomai.data.AppSettingsEntity
 import com.atomai.data.MemorySummarizer
 import com.atomai.data.RolloverResult
 import com.atomai.inference.LocalModelRuntime
+import com.atomai.inference.LocalModelRuntimeProvider
 import org.json.JSONArray
 
 private data class AtomModel(
@@ -165,7 +166,7 @@ private fun ChatScreen(
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val runtime = remember(context) { LocalModelRuntime(context) }
+    val runtime = remember(context) { LocalModelRuntimeProvider.get(context) }
     val pendingFiles = remember { mutableStateListOf<PendingAttachment>() }
     val attachmentPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()

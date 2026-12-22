@@ -86,7 +86,7 @@ class LocalModelRuntime(context: Context) {
             fun initializeCandidate(backend: Backend, visionBackend: Backend?): Result<Engine> {
                 var candidate: Engine? = null
                 return try {
-                    candidate = Engine(
+                    val created = Engine(
                         EngineConfig(
                             modelPath = file.absolutePath,
                             backend = backend,
@@ -95,8 +95,9 @@ class LocalModelRuntime(context: Context) {
                             cacheDir = appContext.cacheDir.absolutePath
                         )
                     )
-                    candidate.initialize()
-                    Result.success(candidate)
+                    candidate = created
+                    created.initialize()
+                    Result.success(created)
                 } catch (error: Exception) {
                     // LiteRT-LM may allocate native resources before initialize() fails.
                     // Close the partially-created engine before trying another backend.

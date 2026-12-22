@@ -107,9 +107,9 @@ class MainActivity : ComponentActivity() {
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
         val preferences = getSharedPreferences("atom-ai-ui", MODE_PRIVATE)
-        val initialDarkTheme = preferences.getBoolean("darkTheme", true)
+        val initialThemeMode = preferences.getString("themeMode", "black") ?: "black"
         val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
-        setContent { AtomAiApp(models, repository, initialDarkTheme, initialModelId) }
+        setContent { AtomAiApp(models, repository, initialThemeMode, initialModelId) }
     }
 
     private fun loadModels(): List<AtomModel> = runCatching {
@@ -130,25 +130,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialDarkTheme: Boolean, initialModelId: String) {
+private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialThemeMode: String, initialModelId: String) {
     val context = LocalContext.current
-    var darkTheme by remember { mutableStateOf(initialDarkTheme) }
-    val colors = if (darkTheme) {
-        darkColorScheme(
-            primary = Color(0xFF398CFF),
-            secondary = Color(0xFF8A83FF),
-            background = Color(0xFF000000),
-            surface = Color(0xFF10131B),
-            surfaceVariant = Color(0xFF171D29)
-        )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF176FE5),
-            secondary = Color(0xFF7770E8),
-            background = Color(0xFFF2F8FF),
-            surface = Color(0xFFF9FCFF),
-            surfaceVariant = Color(0xFFE7F1FF)
-        )
+    var themeMode by remember { mutableStateOf(initialThemeMode) }
+    val darkTheme = themeMode != "light"
+    val colors = when (themeMode) {
+        "light" -> lightColorScheme(primary = Color(0xFF176FE5), secondary = Color(0xFF7770E8), background = Color(0xFFF2F8FF), surface = Color(0xFFF9FCFF), surfaceVariant = Color(0xFFE7F1FF))
+        "original" -> darkColorScheme(primary = Color(0xFF45D6E8), secondary = Color(0xFFB27CFF), background = Color(0xFF10101B), surface = Color(0xFF1B1A2B), surfaceVariant = Color(0xFF28263B))
+        else -> darkColorScheme(primary = Color(0xFF398CFF), secondary = Color(0xFF8A83FF), background = Color(0xFF000000), surface = Color(0xFF10131B), surfaceVariant = Color(0xFF171D29))
     }
 
     MaterialTheme(colorScheme = colors) {
@@ -163,10 +152,11 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
                 repository = repository,
                 initialModelId = initialModelId,
                 darkTheme = darkTheme,
-                onThemeChange = {
-                    darkTheme = it
+                themeMode = themeMode,
+                onThemeChange = { mode ->
+                    themeMode = mode
                     context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE)
-                        .edit().putBoolean("darkTheme", it).apply()
+                        .edit().putString("themeMode", mode).apply()
                 }
             )
             }
@@ -181,7 +171,8 @@ private fun ChatScreen(
     repository: AtomRepository,
     initialModelId: String,
     darkTheme: Boolean,
-    onThemeChange: (Boolean) -> Unit
+    themeMode: String,
+    onThemeChange: (String) -> Unit
 ) {
     var selectedModel by remember(models) { mutableStateOf(models.firstOrNull { it.id == initialModelId } ?: models.firstOrNull()) }
     var modelReloadKey by remember { mutableStateOf(0) }
@@ -294,12 +285,16 @@ private fun ChatScreen(
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 Spacer(Modifier.height(20.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Тёмная тема", modifier = Modifier.weight(1f))
-                    Switch(checked = darkTheme, onCheckedChange = onThemeChange)
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Text("Оформление", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("light" to "Светлая", "black" to "Чёрная", "original" to "Оригинал").forEach { (mode, label) ->
+                            TextButton(onClick = { onThemeChange(mode) }) {
+                                Text(if (themeMode == mode) "● $label" else label,
+                                    color = if (themeMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -412,6 +407,7 @@ private fun ChatScreen(
                 showSettings -> SettingsScreen(
                     repository = repository,
                     darkTheme = darkTheme,
+                    themeMode = themeMode,
                     onThemeChange = onThemeChange,
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )

@@ -122,7 +122,8 @@ The regular chat now uses a bounded tool-call loop over the same local-model con
 
 - `project.list_files` — lists files imported into the current chat and its active project.
 - `project.read_file` — reads supported text files by attachment ID (512 KB per file).
-- `project.search_files` — searches supported text files with bounded scan size and result count.\n- `project.propose_edit` — stages a complete replacement for an active-project text file; the app previews it and requires explicit approval before writing.
+- `project.search_files` — searches supported text files with bounded scan size and result count.
+- `project.propose_edit` — stages a complete replacement for an active-project text file; the app previews it and requires explicit approval before writing.
 - `project.propose_create` — stages a new supported text file at a relative path inside the active project; the app requires approval before creating it.
 - `project.list_backups` — lists backups belonging to the selected project file.
 - `project.propose_restore` — stages restoration from a listed backup; the user previews and approves it, and the current version is backed up first.

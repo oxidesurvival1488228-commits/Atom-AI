@@ -341,7 +341,9 @@ class AtomToolEngine(
                     context = appContext,
                     treeUri = selectedTree,
                     projectRoot = root,
-                    relativePath = relativePath
+                    relativePath = relativePath,
+                    expectedPreviousText = if (proposal.isNewFile) null else proposal.oldText,
+                    expectDestinationMissing = proposal.isNewFile
                 )
             } else {
                 Result.failure(IllegalStateException("Папка облачной сборки не выбрана; синхронизация пропущена."))

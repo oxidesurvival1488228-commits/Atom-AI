@@ -47,6 +47,14 @@ class ProjectBuildInspectorTest {
     }
 
     @Test
+    fun detectsBuildMarkersAfterTheFirstTwentyFiles() {
+        val paths = (1..25).map { "docs/file-$it.txt" } + "project.godot"
+        val profile = ProjectBuildInspector.inspect(paths).single()
+        assertEquals("godot", profile.type)
+        assertTrue(profile.detectedFiles.contains("project.godot"))
+    }
+
+    @Test
     fun unknownFilesProduceNoBuildProfile() {
         assertTrue(ProjectBuildInspector.inspect(listOf("README.md", "notes.txt")).isEmpty())
     }

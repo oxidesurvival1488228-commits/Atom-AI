@@ -13,6 +13,9 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE id = :projectId LIMIT 1")
     fun observeProject(projectId: String): Flow<ProjectEntity?>
 
+    @Query("SELECT * FROM projects WHERE id = :projectId LIMIT 1")
+    suspend fun getProject(projectId: String): ProjectEntity?
+
     @Upsert
     suspend fun upsert(project: ProjectEntity)
 
@@ -39,6 +42,9 @@ interface ChatDao {
 
     @Query("UPDATE chats SET updatedAt = :updatedAt WHERE id = :chatId")
     suspend fun touch(chatId: String, updatedAt: Long)
+
+    @Query("UPDATE chats SET modelId = :modelId, updatedAt = :updatedAt WHERE id = :chatId")
+    suspend fun updateModel(chatId: String, modelId: String, updatedAt: Long)
 
     @Query("DELETE FROM chats WHERE id = :chatId")
     suspend fun delete(chatId: String)

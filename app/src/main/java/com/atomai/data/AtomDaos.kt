@@ -58,6 +58,9 @@ interface MessageDao {
     @Query("SELECT * FROM messages WHERE chatId = :chatId ORDER BY createdAt ASC")
     suspend fun getMessages(chatId: String): List<MessageEntity>
 
+    @Query("SELECT * FROM messages WHERE id = :messageId LIMIT 1")
+    suspend fun getMessage(messageId: String): MessageEntity?
+
     @Upsert
     suspend fun upsert(message: MessageEntity)
 

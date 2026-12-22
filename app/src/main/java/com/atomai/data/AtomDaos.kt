@@ -76,11 +76,17 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC")
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>>
 
+    @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC")
+    suspend fun getProjectFiles(projectId: String): List<AttachmentEntity>
+
     @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
     fun observeAllFiles(): Flow<List<AttachmentEntity>>
 
     @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC")
     fun observeMessageAttachments(messageId: String): Flow<List<AttachmentEntity>>
+
+    @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC")
+    suspend fun getMessageAttachments(messageId: String): List<AttachmentEntity>
 
     @Upsert
     suspend fun upsert(attachment: AttachmentEntity)

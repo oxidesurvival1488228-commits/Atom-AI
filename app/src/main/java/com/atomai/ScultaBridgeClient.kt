@@ -23,9 +23,8 @@ data class ScultaGlbExport(
 /**
  * HTTPS client for a privately hosted Sculta HTTP worker.
  *
- * The Sculta server has no built-in authentication. Configure it behind a private
- * network/VPN and an authenticated TLS reverse proxy; never expose it directly to
- * the public internet.
+ * The Sculta server has no built-in authentication. Keep it on a private network/VPN
+ * or behind a trusted gateway; never expose it directly to the public internet.
  */
 object ScultaBridgeClient {
     private const val MAX_EXPORT_BYTES = 64 * 1024 * 1024
@@ -128,6 +127,58 @@ object ScultaBridgeClient {
                 vertices = connection.getHeaderField("X-Sculta-Verts")?.toIntOrNull() ?: 0,
                 faces = connection.getHeaderField("X-Sculta-Faces")?.toIntOrNull() ?: 0
             )
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+
+    suspend fun exportPreviewPng(baseUrl: String, code: String): ByteArray = withContext(Dispatchers.IO) {
+        require(code.isNotBlank()) { "Введите Sculta-Pipe сценарий." }
+        val connection = (URL(endpoint(baseUrl, "/v1/eval")).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10_000
+            readTimeout = 120_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "image/png, application/json")
+        }
+        try {
+            val payload = JSONObject()
+                .put("code", code)
+                .put("strict", true)
+                .put("format", "png")
+                .put("size", 768)
+                .toString()
+                .toByteArray(Charsets.UTF_8)
+            connection.setFixedLengthStreamingMode(payload.size)
+            connection.outputStream.use { it.write(payload) }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                val body = connection.errorStream?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }.orEmpty()
+                error("Sculta preview завершился с HTTP $status: ${body.take(700)}")
+            }
+            require(connection.contentType.orEmpty().lowercase().contains("image/png")) {
+                "Sculta server вернул не PNG preview."
+            }
+            val bytes = connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 16 * 1024 * 1024) { "PNG preview превышает лимит 16 МБ." }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            require(bytes.size >= 8 && bytes[0] == 0x89.toByte() &&
+                bytes[1] == 0x50.toByte() && bytes[2] == 0x4e.toByte() &&
+                bytes[3] == 0x47.toByte()) { "Sculta server вернул некорректный PNG." }
+            bytes
         } finally {
             connection.disconnect()
         }

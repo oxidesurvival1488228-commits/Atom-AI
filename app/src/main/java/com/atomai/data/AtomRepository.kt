@@ -155,6 +155,12 @@ class AtomRepository(private val database: AtomDatabase) {
         }
     }
 
+    suspend fun deleteAttachment(attachmentId: String) {
+        val attachment = database.attachmentDao().getAttachment(attachmentId) ?: return
+        runCatching { File(attachment.localPath).delete() }
+        database.attachmentDao().delete(attachmentId)
+    }
+
     suspend fun deleteProjectFiles(projectId: String) {
         database.attachmentDao().getProjectFiles(projectId).forEach { attachment ->
             runCatching { File(attachment.localPath).delete() }

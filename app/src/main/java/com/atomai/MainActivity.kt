@@ -84,6 +84,7 @@ import com.atomai.data.MemorySummarizer
 import com.atomai.data.RolloverResult
 import com.atomai.inference.LocalModelRuntime
 import com.atomai.inference.LocalModelRuntimeProvider
+import com.atomai.skills.SkillEngine
 import org.json.JSONArray
 
 private data class AtomModel(
@@ -635,10 +636,18 @@ private fun ChatScreen(
                                                 ?.let { repository.getProject(it)?.instructions }
                                                 .orEmpty()
                                             val memorySummary = repository.latestMemoryForChat(chatId)?.summary.orEmpty()
+                                            runtime.reportStatus("Подбираю подходящие навыки…")
+                                            val skillSelection = runCatching {
+                                                SkillEngine.prepareForTask(context, value)
+                                            }.getOrNull()
+                                            runtime.reportStatus(
+                                                skillSelection?.notice ?: "Продолжаю без дополнительных навыков…"
+                                            )
                                             val systemPrompt = listOf(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
-                                                if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else ""
+                                                if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
+                                                skillSelection?.instructions.orEmpty()
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
                                             runtime.reportStatus("Готовлю диалог…")

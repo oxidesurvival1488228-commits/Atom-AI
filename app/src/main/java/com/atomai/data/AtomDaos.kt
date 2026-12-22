@@ -49,6 +49,9 @@ interface ChatDao {
     @Query("UPDATE chats SET modelId = :modelId, updatedAt = :updatedAt WHERE id = :chatId")
     suspend fun updateModel(chatId: String, modelId: String, updatedAt: Long)
 
+    @Query("UPDATE chats SET parentChatId = NULL WHERE parentChatId = :chatId")
+    suspend fun detachChildren(chatId: String)
+
     @Query("DELETE FROM chats WHERE id = :chatId")
     suspend fun delete(chatId: String)
 }
@@ -120,6 +123,9 @@ interface MemoryDao {
 
     @Query("DELETE FROM memory_snapshots WHERE scopeType = :scopeType AND scopeId = :scopeId")
     suspend fun clear(scopeType: String, scopeId: String)
+
+    @Query("UPDATE memory_snapshots SET sourceChatId = NULL WHERE sourceChatId = :chatId")
+    suspend fun clearSourceChatReference(chatId: String)
 }
 
 @Dao

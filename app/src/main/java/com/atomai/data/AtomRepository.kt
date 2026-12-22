@@ -110,6 +110,9 @@ class AtomRepository(private val database: AtomDatabase) {
                     deleteMessageAttachments(message.id)
                 }
                 database.messageDao().deleteForChat(chat.id)
+                database.memoryDao().clear("CHAT", chat.id)
+                database.memoryDao().clearSourceChatReference(chat.id)
+                database.chatDao().detachChildren(chat.id)
                 database.chatDao().delete(chat.id)
             }
             projectFiles.forEach { file ->
@@ -163,6 +166,11 @@ class AtomRepository(private val database: AtomDatabase) {
             val messages = database.messageDao().getMessages(chatId)
             messages.forEach { deleteMessageAttachments(it.id) }
             database.messageDao().deleteForChat(chatId)
+            // Keep child continuations usable, but remove their dangling parent link.
+            database.chatDao().detachChildren(chatId)
+            // A child's continuity snapshot remains intact; only its historical source pointer is cleared.
+            database.memoryDao().clearSourceChatReference(chatId)
+            database.memoryDao().clear("CHAT", chatId)
             database.chatDao().delete(chatId)
         }
     }

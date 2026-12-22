@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -27,6 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import com.atomai.data.AppSettingsEntity
 import com.atomai.data.AtomRepository
@@ -153,8 +158,19 @@ fun SettingsScreen(
     var contextLength by remember(settings.contextLength) { mutableStateOf(settings.contextLength.toFloat()) }
     var threads by remember(settings.threads) { mutableStateOf(settings.threads.toFloat()) }
     var rollover by remember(settings.rolloverThresholdPercent) { mutableStateOf(settings.rolloverThresholdPercent.toFloat()) }
+    val context = LocalContext.current
+    val characterPrefs = remember { context.getSharedPreferences("atom-ai-character", android.content.Context.MODE_PRIVATE) }
+    var characterStyle by remember { mutableStateOf(characterPrefs.getString("style", "По умолчанию") ?: "По умолчанию") }
+    var friendliness by remember { mutableStateOf(characterPrefs.getInt("friendliness", 55).toFloat()) }
+    var enthusiasm by remember { mutableStateOf(characterPrefs.getInt("enthusiasm", 65).toFloat()) }
+    var structure by remember { mutableStateOf(characterPrefs.getInt("structure", 55).toFloat()) }
+    var emojis by remember { mutableStateOf(characterPrefs.getInt("emojis", 15).toFloat()) }
+    var detail by remember { mutableStateOf(characterPrefs.getInt("detail", 55).toFloat()) }
+    var humor by remember { mutableStateOf(characterPrefs.getInt("humor", 30).toFloat()) }
+    var styleMenuExpanded by remember { mutableStateOf(false) }
+    fun saveCharacter(key: String, value: Int) { characterPrefs.edit().putInt(key, value).apply() }
 
-    Column(modifier.fillMaxSize().padding(18.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
         DownloadsAccessSection()
@@ -165,6 +181,40 @@ fun SettingsScreen(
             Text(if (visualizationsEnabled) "Включено" else "Выключено", style = MaterialTheme.typography.bodyMedium)
             Switch(checked = visualizationsEnabled, onCheckedChange = onVisualizationsChange)
         }
+        Spacer(Modifier.height(20.dp))
+        Text("Характер Atom", style = MaterialTheme.typography.titleLarge)
+        Text("Настройте манеру общения. Изменения сохраняются автоматически и применяются к следующим ответам.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Стиль и тон", style = MaterialTheme.typography.titleSmall)
+            TextButton(onClick = { styleMenuExpanded = true }) { Text("$characterStyle  ▾") }
+            DropdownMenu(expanded = styleMenuExpanded, onDismissRequest = { styleMenuExpanded = false }) {
+                listOf("По умолчанию", "Дружелюбный", "Деловой", "Профессиональный", "Неформальный", "Сдержанный", "С юмором").forEach { option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        characterStyle = option
+                        characterPrefs.edit().putString("style", option).apply()
+                        styleMenuExpanded = false
+                    })
+                }
+            }
+        }
+        Text("Дружелюбие: ${friendliness.toInt()}%")
+        Slider(value = friendliness, onValueChange = { friendliness = it; saveCharacter("friendliness", it.toInt()) }, valueRange = 0f..100f)
+        Text("Энтузиазм: ${enthusiasm.toInt()}%")
+        Slider(value = enthusiasm, onValueChange = { enthusiasm = it; saveCharacter("enthusiasm", it.toInt()) }, valueRange = 0f..100f)
+        Text("Заголовки и списки: ${structure.toInt()}%")
+        Slider(value = structure, onValueChange = { structure = it; saveCharacter("structure", it.toInt()) }, valueRange = 0f..100f)
+        Text("Эмодзи: ${emojis.toInt()}%")
+        Slider(value = emojis, onValueChange = { emojis = it; saveCharacter("emojis", it.toInt()) }, valueRange = 0f..100f)
+        Text("Подробность: ${detail.toInt()}%")
+        Slider(value = detail, onValueChange = { detail = it; saveCharacter("detail", it.toInt()) }, valueRange = 0f..100f)
+        Text("Юмор и ирония: ${humor.toInt()}%")
+        Slider(value = humor, onValueChange = { humor = it; saveCharacter("humor", it.toInt()) }, valueRange = 0f..100f)
+        TextButton(onClick = {
+            characterStyle = "По умолчанию"
+            friendliness = 55f; enthusiasm = 65f; structure = 55f; emojis = 15f; detail = 55f; humor = 30f
+            characterPrefs.edit().clear().apply()
+        }) { Text("Сбросить характер") }
         Spacer(Modifier.height(14.dp))
         Text("Оформление", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

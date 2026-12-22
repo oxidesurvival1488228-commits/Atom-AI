@@ -32,6 +32,26 @@ class ContextWindowPolicyTest {
     }
 
     @Test
+    fun continuitySplitPreservesAllTextAndPrefersLineBoundaries() {
+        val source = "user: first message\\nassistant: answer\\nuser: " + "x".repeat(40) + "\\n"
+        val chunks = ContextWindowPolicy.splitContinuityText(source, 24)
+
+        assertEquals(source, chunks.joinToString(""))
+        assert(chunks.all { it.length <= 24 })
+        assert(chunks.dropLast(1).all { it.endsWith("\\n") })
+    }
+
+    @Test
+    fun continuitySplitHandlesLongLinesAndEmptyInput() {
+        val source = "a".repeat(31)
+        val chunks = ContextWindowPolicy.splitContinuityText(source, 10)
+
+        assertEquals(listOf(10, 10, 10, 1), chunks.map { it.length })
+        assertEquals(source, chunks.joinToString(""))
+        assertEquals(emptyList<String>(), ContextWindowPolicy.splitContinuityText("", 10))
+    }
+
+    @Test
     fun rolloverThresholdReservesResponseBudget() {
         assertEquals(1228, ContextWindowPolicy.rolloverThreshold(2048, 512, 80))
     }

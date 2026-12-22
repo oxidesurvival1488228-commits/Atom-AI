@@ -20,6 +20,30 @@ object ContextWindowPolicy {
     fun continuityChunkCharacters(contextLength: Int): Int =
         (contextLength.coerceAtLeast(1) * 3 / 2).coerceIn(1_200, 9_000)
 
+    /**
+     * Splits a transcript without losing or reordering characters. Prefer newline
+     * boundaries so chat messages and paragraphs remain intact; exceptionally long
+     * lines are split at the hard limit to keep every model request bounded.
+     */
+    fun splitContinuityText(text: String, maxCharacters: Int): List<String> {
+        if (text.isEmpty()) return emptyList()
+        val limit = maxCharacters.coerceAtLeast(1)
+        val chunks = mutableListOf<String>()
+        var start = 0
+        while (start < text.length) {
+            val hardEnd = minOf(start + limit, text.length)
+            if (hardEnd == text.length) {
+                chunks += text.substring(start)
+                break
+            }
+            val newline = text.lastIndexOf('\\n', hardEnd - 1, start + 1)
+            val end = if (newline >= start) newline + 1 else hardEnd
+            chunks += text.substring(start, end)
+            start = end
+        }
+        return chunks
+    }
+
     fun rolloverThreshold(
         contextLength: Int,
         reservedResponseTokens: Int = 512,

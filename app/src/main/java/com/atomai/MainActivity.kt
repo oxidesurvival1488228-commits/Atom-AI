@@ -211,7 +211,7 @@ private suspend fun summarizeChatForContinuation(
         }
     }
     val chunkSize = ContextWindowPolicy.continuityChunkCharacters(contextLength)
-    val chunks = sourceText.chunked(chunkSize)
+    val chunks = ContextWindowPolicy.splitContinuityText(sourceText, chunkSize)
     require(chunks.size <= 48) {
         "История слишком велика для одного переноса (${chunks.size} фрагментов). Старый чат сохранён; сначала используйте автоматическое продолжение или перенесите историю частями."
     }

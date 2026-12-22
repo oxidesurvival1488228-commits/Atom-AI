@@ -39,8 +39,8 @@ data class AtomToolResult(
 )
 
 /**
- * Safe, project-scoped tools. The first version is intentionally read-only:
- * files must be imported into the active Atom project before the model can inspect them.
+ * Safe, chat/project-scoped tools. The first version is intentionally read-only:
+ * files must be imported into the current chat or active project before inspection.
  */
 class AtomToolEngine(
     context: Context,
@@ -185,7 +185,7 @@ class AtomToolEngine(
     private fun failure(message: String) = AtomToolResult(false, message)
 
     companion object {
-        fun systemInstructions(projectId: String?): String {
+        fun systemInstructions(): String {
             return """
                 ATOM TOOL ENGINE
                 You may inspect files imported into this chat and, when available, the active project using the following read-only tools:

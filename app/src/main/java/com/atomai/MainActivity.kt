@@ -157,6 +157,7 @@ private fun ChatScreen(
     onThemeChange: (Boolean) -> Unit
 ) {
     var selectedModel by remember(models) { mutableStateOf(models.firstOrNull()) }
+    var modelReloadKey by remember { mutableStateOf(0) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -177,7 +178,7 @@ private fun ChatScreen(
     val runtimeState by runtime.state.collectAsState()
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()
-    LaunchedEffect(selectedModel?.id, appSettings.systemPrompt, appSettings.temperature) {
+    LaunchedEffect(selectedModel?.id, modelReloadKey, appSettings.systemPrompt, appSettings.temperature) {
         selectedModel?.let { model ->
             val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
             runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature)
@@ -363,6 +364,7 @@ private fun ChatScreen(
                 showModels -> ModelManagerScreen(
                     onSelectModel = { modelId ->
                         selectedModel = models.firstOrNull { it.id == modelId }
+                        modelReloadKey++
                         showModels = false
                     },
                     modifier = Modifier.fillMaxSize().padding(innerPadding)

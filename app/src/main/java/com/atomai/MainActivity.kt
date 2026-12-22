@@ -187,10 +187,10 @@ private fun ChatScreen(
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()
     val effectiveContextLength = minOf(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
-    LaunchedEffect(selectedModel?.id, modelReloadKey, appSettings.systemPrompt, appSettings.temperature) {
+    LaunchedEffect(selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature) {
         selectedModel?.let { model ->
             val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
-            runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature)
+            runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages)
         }
     }
     var input by remember { mutableStateOf("") }
@@ -540,9 +540,19 @@ private fun ChatScreen(
                                                 initialChat?.projectId?.let { addAll(repository.getProjectFiles(it)) }
                                                 currentMessages.forEach { addAll(repository.getMessageAttachments(it.id)) }
                                             }
+                                            val imagePaths = if (selectedModel?.supportsImages == true) {
+                                                referenceAttachments.filter { it.mimeType.startsWith("image/") }.map { it.localPath }
+                                            } else {
+                                                emptyList()
+                                            }
+                                            val textReferenceAttachments = if (selectedModel?.supportsImages == true) {
+                                                referenceAttachments.filterNot { it.mimeType.startsWith("image/") }
+                                            } else {
+                                                referenceAttachments
+                                            }
                                             val attachmentContext = AttachmentContextBuilder.build(
                                                 context = context,
-                                                attachments = referenceAttachments,
+                                                attachments = textReferenceAttachments,
                                                 maxCharacters = (effectiveContextLength * 2).coerceAtMost(64_000)
                                             )
                                             val rolloverSettings = appSettings.copy(
@@ -579,7 +589,8 @@ private fun ChatScreen(
                                                     runtime.generate(
                                                         summaryInput,
                                                         exposeStream = false,
-                                                        statusLabel = "Сжимаю контекст…"
+                                                        statusLabel = "Сжимаю контекст…",
+                                                        imagePaths = imagePaths
                                                     ).getOrThrow()
                                                 }
                                             )
@@ -627,7 +638,7 @@ private fun ChatScreen(
                                                     append(attachmentContext)
                                                 }
                                             }
-                                            runtime.generate(completePrompt).onSuccess { answer ->
+                                            runtime.generate(completePrompt, imagePaths = imagePaths).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                             }.onFailure {
                                                 runtime.reportError(it.message ?: "Ошибка генерации.")

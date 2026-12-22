@@ -35,6 +35,7 @@ class AtomRepository(private val database: AtomDatabase) {
     }
     suspend fun getProject(projectId: String): ProjectEntity? = database.projectDao().getProject(projectId)
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeProjectFiles(projectId)
+    fun observeMessageAttachments(messageId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeMessageAttachments(messageId)
 
     suspend fun createProject(name: String, description: String = "", instructions: String = ""): ProjectEntity {
         val now = System.currentTimeMillis()

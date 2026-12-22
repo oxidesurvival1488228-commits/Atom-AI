@@ -56,6 +56,7 @@ fun ProjectsScreen(
     val projects by repository.observeProjects().collectAsState(initial = emptyList())
     var selectedProject by remember { mutableStateOf<ProjectEntity?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var projectToDelete by remember { mutableStateOf<ProjectEntity?>(null) }
     val scope = rememberCoroutineScope()
 
     if (selectedProject != null) {
@@ -105,11 +106,27 @@ fun ProjectsScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            TextButton(onClick = { projectToDelete = project }) { Text("Удалить проект") }
                         }
                     }
                 }
             }
         }
+    }
+
+    projectToDelete?.let { project ->
+        AlertDialog(
+            onDismissRequest = { projectToDelete = null },
+            title = { Text("Удалить проект?") },
+            text = { Text("Будут удалены проект «${project.name}», его чаты, задачи, файлы и память. Это действие необратимо.") },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch { repository.deleteProject(project.id) }
+                    projectToDelete = null
+                }) { Text("Удалить всё") }
+            },
+            dismissButton = { TextButton(onClick = { projectToDelete = null }) { Text("Отмена") } }
+        )
     }
 
     if (showCreateDialog) {

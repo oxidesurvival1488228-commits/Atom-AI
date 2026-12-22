@@ -287,7 +287,8 @@ object AtomProjectCloudTransfer {
             val current = existingFile ?: error(
                 "В выбранной папке не найден исходный файл $relativePath. Выберите папку, из которой был импортирован проект."
             )
-            require(existingSize != null && existingSize <= MAX_FILE_BYTES) {
+            val verifiedExistingSize = existingSize
+            require(verifiedExistingSize != null && verifiedExistingSize <= MAX_FILE_BYTES) {
                 "Не удалось безопасно проверить размер исходного файла $relativePath."
             }
             val currentText = resolver.openInputStream(current)?.bufferedReader(Charsets.UTF_8)?.use {

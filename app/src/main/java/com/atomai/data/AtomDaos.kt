@@ -88,6 +88,9 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC")
     suspend fun getMessageAttachments(messageId: String): List<AttachmentEntity>
 
+    @Query("SELECT * FROM attachments WHERE id = :attachmentId LIMIT 1")
+    suspend fun getAttachment(attachmentId: String): AttachmentEntity?
+
     @Upsert
     suspend fun upsert(attachment: AttachmentEntity)
 

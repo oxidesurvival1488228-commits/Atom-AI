@@ -120,6 +120,21 @@ class AtomRepository(private val database: AtomDatabase) {
         )
     }
 
+    suspend fun deleteMessageAndFollowing(messageId: String) {
+        val message = database.messageDao().getMessage(messageId) ?: return
+        val messages = database.messageDao().getMessages(message.chatId)
+        val startIndex = messages.indexOfFirst { it.id == messageId }
+        if (startIndex < 0) return
+        val removed = messages.drop(startIndex)
+        database.withTransaction {
+            removed.forEach { item ->
+                database.attachmentDao().deleteMessageFiles(item.id)
+                database.messageDao().delete(item.id)
+            }
+            database.chatDao().touch(message.chatId, System.currentTimeMillis())
+        }
+    }
+
     suspend fun addProjectFile(
         projectId: String,
         displayName: String,

@@ -101,7 +101,7 @@ No project license has been added. All third-party model and library terms remai
 - Preferred Architect model: **Atom Max 4.0** when its local model file is installed; fallback: **Atom Mini**. **Atom Code** remains the Executor.
 - If no Architect model is installed or it fails to initialize, Atom Code falls back to a single-model workflow and reports the fallback. It never pretends that the second model ran.
 - Other chat models keep the normal single-model workflow. This feature does not add model downloads; each required model must already be installed.
-- Current project tools remain read-only. The Executor can inspect imported project files, but cannot yet edit files, compile projects, or run arbitrary shell commands.
+- Project inspection is read-only until a proposed change is approved. The Executor can stage file edits and creation, but cannot compile projects or run arbitrary shell commands.
 
 
 ### Atom Code: reviewable project edits (initial write stage)
@@ -111,7 +111,8 @@ No project license has been added. All third-party model and library terms remai
 - Only active-project files are writable; chat-only attachments and binary assets remain read-only.
 - On approval, Atom verifies that the original file has not changed since the proposal was created, creates a timestamped backup under `.atom-backups`, then applies the replacement.
 - The Executor can also stage new text files with `project.propose_create`; relative paths are constrained to the active project, existing paths are rejected, and parent folders are created only after approval.
-- The planner role cannot stage edits or file creation. The executor cannot bypass the user approval dialog.
+- `project.list_backups` lists backups for the selected project file; `project.propose_restore` stages a restoration preview. Approval creates a fresh backup of the current version before restoring.
+- The planner role cannot stage edits, file creation or restoration. The executor cannot bypass the user approval dialog.
 - Current limits: text files up to 512 KiB, complete-file replacement rather than line-based patching, and one active in-memory proposal queue. Pending proposals are not durable across app process death.
 - No terminal, shell, compiler, APK rebuild/signing, or cloud build worker is connected yet.
 
@@ -123,6 +124,8 @@ The regular chat now uses a bounded tool-call loop over the same local-model con
 - `project.read_file` — reads supported text files by attachment ID (512 KB per file).
 - `project.search_files` — searches supported text files with bounded scan size and result count.\n- `project.propose_edit` — stages a complete replacement for an active-project text file; the app previews it and requires explicit approval before writing.
 - `project.propose_create` — stages a new supported text file at a relative path inside the active project; the app requires approval before creating it.
+- `project.list_backups` — lists backups belonging to the selected project file.
+- `project.propose_restore` — stages restoration from a listed backup; the user previews and approves it, and the current version is backed up first.
 - Tool access is restricted to the app-private directory assigned to the current chat/project; canonical-path checks prevent path traversal and access to unrelated files.
 - Tool calls use a structured `<atom_tool_call>...` marker and are executed by the application, not by shell or model-generated code.
 - A maximum of four tool calls is allowed per user request. File contents are treated as untrusted data.

@@ -35,8 +35,11 @@ object GitHubPawnProjectTransfer {
 
     fun supportedSource(path: String): Boolean {
         val clean = path.replace('\\', '/')
+        val segments = clean.split('/')
         val ext = clean.substringAfterLast('.', "").lowercase()
-        return ext in SOURCE_EXTENSIONS && clean.split('/').none { it == ".git" || it == "node_modules" }
+        return !clean.startsWith("/") &&
+            segments.none { it.isBlank() || it == "." || it == ".." || it == ".git" || it == "node_modules" } &&
+            ext in SOURCE_EXTENSIONS
     }
 
     suspend fun uploadBuildAndDownload(
@@ -71,16 +74,15 @@ object GitHubPawnProjectTransfer {
             val run = waitForWorkflow(dispatchedAt, uploadBranch, token, onProgress)
             val conclusion = run.optString("conclusion")
             val runId = run.getLong("id")
-            if (conclusion != "success") {
-                error("GitHub Actions завершился со статусом '$conclusion'. Откройте журнал workflow для диагностики (run $runId).")
-            }
-
-            onProgress("Скачиваю артефакт сборки…")
+            onProgress("Скачиваю результат сборки и журналы…")
             val artifact = findBuildArtifact(runId, token)
                 ?: error("Workflow завершился успешно, но артефакт pawn-build не найден.")
             val zip = downloadArtifact(artifact.getLong("id"), token)
             onProgress("Возвращаю .amx и журналы в выбранную папку…")
             val written = extractArtifact(context, treeUri, zip)
+            if (conclusion != "success") {
+                error("Сборка завершилась со статусом '$conclusion' (run $runId). Журналы и доступные результаты сохранены: $written файлов в Atom-Pawn-Build.")
+            }
             Result.success("Готово: загружено исходников — ${files.size}; создана ветка — $uploadBranch; сборка завершилась успешно; файлов результата сохранено — $written. Артефакты находятся в папке Atom-Pawn-Build.")
         } catch (cancelled: CancellationException) {
             throw cancelled

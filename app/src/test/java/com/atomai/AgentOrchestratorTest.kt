@@ -97,6 +97,31 @@ class AgentOrchestratorTest {
         }
     }
 
+
+    @Test
+    fun explanatoryQuestionsCannotTriggerBuildActions() {
+        listOf(
+            "Как запустить сборку APK?",
+            "Объясни, как собрать Android проект",
+            "Explain how to build an APK",
+            "Что означает команда compile для Gradle?"
+        ).forEach { request ->
+            assertTrue("Unexpected build tools for: $request", !BuildActionIntentPolicy.allowsBuildTools(request))
+            assertTrue("Unexpected build dispatch for: $request", !BuildActionIntentPolicy.allowsBuildDispatch(request))
+        }
+    }
+
+    @Test
+    fun politeDirectBuildRequestsAreRecognized() {
+        listOf(
+            "Пожалуйста, собери APK",
+            "Можешь собрать APK?",
+            "Could you build the Android project?"
+        ).forEach { request ->
+            assertTrue("Expected build dispatch for: $request", BuildActionIntentPolicy.allowsBuildDispatch(request))
+        }
+    }
+
     @Test
     fun generalQuestionsDoNotInventSpecialistRoute() {
         val plan = AgentOrchestrator.plan(

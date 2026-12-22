@@ -129,32 +129,41 @@ object AgentOrchestrator {
 
 /**
  * Build tools are privileged side effects. A model may request them only when
- * the current user message explicitly asks for a build-related operation.
+ * the current user message contains a direct build-action command.
  */
 object BuildActionIntentPolicy {
     private val buildTargets = listOf(
         "сборк", "компил", "apk", "aab", "gradle", "артефакт", "artifact", "build"
     )
-    private val actionWords = listOf(
-        "собер", "скомпилир", "компилир", "запусти", "запуск",
-        "проверь", "провер", "скачай", "загруз", "получи", "выгрузи",
-        "build", "compile", "assemble", "package", "check", "download"
+    private val buildVerbs = listOf(
+        "собери", "собрать", "соберите", "скомпилируй", "скомпилировать",
+        "скомпилируйте", "компилируй", "компилировать", "запусти", "запустить",
+        "запустите", "build", "compile", "assemble", "package"
     )
-    private val dispatchWords = listOf(
-        "собер", "скомпилир", "компилир", "запусти", "запуск",
-        "build", "compile", "assemble", "package"
+    private val otherActionVerbs = listOf(
+        "проверь", "проверьте", "проверить", "скачай", "скачать", "загрузи",
+        "загрузить", "получи", "получить", "выгрузи", "check", "download", "get"
     )
 
-    private fun containsAny(text: String, terms: List<String>): Boolean =
-        terms.any(text::contains)
+    private fun hasDirectCommand(text: String, verbs: List<String>): Boolean {
+        val verbPattern = verbs.joinToString("|") { Regex.escape(it) }
+        val command = Regex(
+            """(?:^|[,;.!?]\\s*|\\b(?:и|затем|потом|and|then)\\s+)(?:(?:пожалуйста|можешь|можете|please|can you|could you)\\s+)?(?:$verbPattern)(?=\\s|$|[,;.!?])"""
+        )
+        return command.containsMatchIn(text)
+    }
+
+    private fun hasBuildTarget(text: String): Boolean =
+        buildTargets.any(text::contains)
 
     fun allowsBuildTools(userMessage: String): Boolean {
         val normalized = userMessage.lowercase(Locale.ROOT)
-        return containsAny(normalized, actionWords) && containsAny(normalized, buildTargets)
+        return hasDirectCommand(normalized, buildVerbs + otherActionVerbs) &&
+            hasBuildTarget(normalized)
     }
 
     fun allowsBuildDispatch(userMessage: String): Boolean {
         val normalized = userMessage.lowercase(Locale.ROOT)
-        return containsAny(normalized, dispatchWords) && containsAny(normalized, buildTargets)
+        return hasDirectCommand(normalized, buildVerbs) && hasBuildTarget(normalized)
     }
 }

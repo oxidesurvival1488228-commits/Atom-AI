@@ -672,7 +672,7 @@ private fun ChatScreen(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
                                                 taskPlan.systemInstructions,
-                                                AtomToolEngine.systemInstructions(chat?.projectId),
+                                                AtomToolEngine.systemInstructions(),
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
                                                 skillSelection?.instructions.orEmpty(),
                                                 buildCharacterInstructions(context),

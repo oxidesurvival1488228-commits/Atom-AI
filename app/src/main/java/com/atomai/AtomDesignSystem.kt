@@ -27,27 +27,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * Atom's native design language: quiet contrast, deliberate spacing, soft surfaces
+ * Atom's native design language: editorial contrast, deliberate spacing, tactile surfaces
  * and motion that communicates state rather than decorating it.
  */
 object AtomDesignTokens {
-    val Night = Color(0xFF080D16)
-    val NightElevated = Color(0xFF142033)
-    val NightRaised = Color(0xFF1A2A40)
-    val NightSurface = Color(0xFF111B2A)
-    val Blue = Color(0xFF63A7FF)
-    val Cyan = Color(0xFF67E1E8)
-    val Violet = Color(0xFF9B8CFF)
-    val LightCanvas = Color(0xFFF3F7FC)
-    val LightSurface = Color(0xFFFFFFFF)
-    val LightRaised = Color(0xFFF8FAFE)
-    val LightAccent = Color(0xFFEAF2FF)
-    val OutlineDark = Color(0xFF26364B)
-    val OutlineLight = Color(0xFFDCE5F0)
+    // New Atom identity: warm paper, ink, and a restrained vermilion signal.
+    val Night = Color(0xFF11110F)
+    val NightElevated = Color(0xFF24231F)
+    val NightRaised = Color(0xFF302E29)
+    val NightSurface = Color(0xFF1B1A17)
+    val Blue = Color(0xFFE05A3F)
+    val Cyan = Color(0xFFB7A58A)
+    val Violet = Color(0xFF8D8A80)
+    val LightCanvas = Color(0xFFF4F1EA)
+    val LightSurface = Color(0xFFFFFEFA)
+    val LightRaised = Color(0xFFECE8DF)
+    val LightAccent = Color(0xFFF7DED5)
+    val OutlineDark = Color(0xFF39362F)
+    val OutlineLight = Color(0xFFDDD7CB)
 
-    val panelShape = RoundedCornerShape(24.dp)
-    val cardShape = RoundedCornerShape(20.dp)
-    val controlShape = RoundedCornerShape(14.dp)
+    val panelShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(14.dp)
+    val controlShape = RoundedCornerShape(10.dp)
 }
 
 @Composable

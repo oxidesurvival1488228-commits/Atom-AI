@@ -221,7 +221,7 @@ object AtomProjectCloudTransfer {
         projectRoot: java.io.File,
         relativePath: String
     ): Result<String> = runCatching {
-        val segments = relativePath.replace('\\\\', '/').split('/')
+        val segments = relativePath.replace('\\', '/').split('/')
         require(segments.isNotEmpty() && segments.all {
             it.isNotBlank() && it != "." && it != ".." && !it.startsWith(".") &&
                 it !in IGNORED_DIRS && !it.contains(':')

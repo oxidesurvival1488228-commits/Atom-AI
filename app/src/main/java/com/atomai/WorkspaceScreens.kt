@@ -383,7 +383,7 @@ private fun GitHubProjectBuildSection() {
         )
         Text(
             if (hasToken) "Token хранится зашифрованным через Android Keystore."
-            else "Нужен Fine-grained PAT с Actions: Read and write для репозитория Atom-AI. Исходный репозиторий должен быть публичным.",
+            else "Нужен Fine-grained PAT: Contents: Read and write для исходного репозитория и Actions: Read and write для Atom-AI. Исходный репозиторий должен быть публичным.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -426,16 +426,27 @@ private fun GitHubProjectBuildSection() {
                     }
                 }
                 running = true
-                status = "Отправляю запрос GitHub Actions…"
+                val selectedFolder = projectFolderUri?.let { Uri.parse(it) }
+                if (selectedFolder == null) {
+                    status = "Сначала выберите папку проекта."
+                    return@Button
+                }
+                status = "Подготавливаю снимок проекта…"
+                running = true
                 scope.launch {
-                    val result = AtomGitHubBuildClient.dispatchProjectBuild(
-                        context, sourceRepository, sourceRef, profile
+                    val result = AtomProjectCloudTransfer.uploadAndDispatch(
+                        context = context,
+                        treeUri = selectedFolder,
+                        repository = sourceRepository,
+                        baseRef = sourceRef,
+                        profile = profile,
+                        onProgress = { message -> status = message }
                     )
-                    status = result.fold({ it }, { it.message ?: "Не удалось запустить облачную сборку." })
+                    status = result.fold({ it }, { it.message ?: "Не удалось загрузить проект и запустить сборку." })
                     running = false
                 }
             }
-        ) { Text(if (running) "Запуск…" else "Запустить облачную сборку") }
+        ) { Text(if (running) "Загрузка и запуск…" else "Загрузить проект и собрать") }
         status?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

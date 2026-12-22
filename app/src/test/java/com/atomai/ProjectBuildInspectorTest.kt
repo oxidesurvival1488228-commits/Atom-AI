@@ -18,8 +18,8 @@ class ProjectBuildInspectorTest {
             listOf("gamemodes/main.pwn", "pawno/include/crmp.inc", "server.cfg")
         ).single()
         assertEquals("samp", profile.type)
-        assertTrue(profile.detectedFiles.contains("pawno/include/crmp.inc"))
-        assertTrue(profile.detectedFiles.contains("server.cfg"))
+        assertTrue("CRMP include must be detected", profile.detectedFiles.contains("pawno/include/crmp.inc"))
+        assertTrue("server.cfg must be detected", profile.detectedFiles.contains("server.cfg"))
         assertTrue(profile.note.contains("runtime"))
     }
 

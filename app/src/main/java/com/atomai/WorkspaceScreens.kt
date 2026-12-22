@@ -155,6 +155,8 @@ fun SettingsScreen(
     Column(modifier.fillMaxSize().padding(18.dp)) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
+        DownloadsAccessSection()
+        Spacer(Modifier.height(18.dp))
         Text("Оформление", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("light" to "Светлая", "black" to "Чёрная", "original" to "Оригинальная").forEach { (mode, label) ->

@@ -187,7 +187,7 @@ object ScultaBridgeClient {
     private fun endpoint(baseUrl: String, path: String): String {
         val trimmed = baseUrl.trim().trimEnd('/')
         val parsed = java.net.URI(trimmed)
-        require(parsed.scheme.equals("https", ignoreCase = true)) {
+        require(parsed.scheme?.equals("https", ignoreCase = true) == true) {
             "Для Sculta Bridge требуется HTTPS. Не публикуйте незащищённый HTTP endpoint."
         }
         require(!parsed.host.isNullOrBlank() && parsed.userInfo == null && parsed.query == null && parsed.fragment == null) {

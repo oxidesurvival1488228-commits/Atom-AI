@@ -381,6 +381,9 @@ private fun ChatScreen(
                 showModels -> ModelManagerScreen(
                     onSelectModel = { modelId ->
                         selectedModel = models.firstOrNull { it.id == modelId }
+                        activeChatId?.let { chatId ->
+                            scope.launch { repository.updateChatModel(chatId, modelId) }
+                        }
                         modelReloadKey++
                         showModels = false
                     },

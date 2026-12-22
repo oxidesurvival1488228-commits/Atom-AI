@@ -30,6 +30,14 @@ object ProjectBuildInspector {
             )
         }
 
+        val godot = matching { it == "project.godot" }
+        if (godot.isNotEmpty()) profiles += ProjectBuildProfile(
+            "godot", "Godot 2D / 3D game",
+            godot,
+            "godot --headless --editor --path . --import && godot --headless --path . --export-release \"Linux/X11\" build/game.x86_64",
+            "Обнаружен Godot-проект. Atom может создавать и редактировать GDScript, сцены и ресурсы; облачный экспорт Linux/X11 требует настроенного export_presets.cfg. Выбор 2D или 3D определяется структурой сцен и настройками проекта."
+        )
+
         val unity = matching { it == "projectsettings/projectversion.txt" }
         if (unity.isNotEmpty()) profiles += ProjectBuildProfile(
             "unity", "Unity project", unity,

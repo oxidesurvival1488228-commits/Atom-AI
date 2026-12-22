@@ -127,6 +127,39 @@ object AtomGitHubBuildClient {
         }
     }
 
+
+    suspend fun latestProjectBuildStatus(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = readToken(context)
+            val connection = (URL("https://api.github.com/repos/$TARGET_REPOSITORY/actions/workflows/project-cloud-build.yml/runs?per_page=20")
+                .openConnection() as HttpURLConnection)
+            try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 20_000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                connection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                val status = connection.responseCode
+                val response = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (status !in 200..299) throw IOException("GitHub API returned HTTP $status: $response")
+                val runs = JSONObject(response).optJSONArray("workflow_runs") ?: org.json.JSONArray()
+                if (runs.length() == 0) return@runCatching "Для универсальной облачной сборки пока нет запусков."
+                val run = runs.getJSONObject(0)
+                val runStatus = run.optString("status", "unknown")
+                val conclusion = run.optString("conclusion").takeIf { it.isNotBlank() && it != "null" } ?: "ещё не определён"
+                val title = run.optString("display_title", run.optString("name", "Atom project build"))
+                val url = run.optString("html_url")
+                "Последняя сборка: $title\\nСтатус: $runStatus\\nРезультат: $conclusion\\nRun ID: ${run.optLong("id")}\\nСсылка: $url"
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+
     private fun getOrCreateKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }

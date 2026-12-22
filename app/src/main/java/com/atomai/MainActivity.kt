@@ -791,26 +791,31 @@ private fun ChatScreen(
                                             val rollover = repository.rolloverIfNeeded(
                                                 chatId = chatId,
                                                 settings = rolloverSettings,
-                                                summarizer = MemorySummarizer { transcript, previousSummary ->
-                                                    val summarizerModel = selectedModel
-                                                        ?: error("Не выбрана модель для переноса контекста.")
-                                                    summarizeChatForContinuation(
-                                                        context = context,
-                                                        repository = repository,
-                                                        runtime = runtime,
-                                                        chatId = chatId,
-                                                        settings = appSettings.copy(
+                                                summarizer = object : MemorySummarizer {
+                                                    override suspend fun summarize(
+                                                        transcript: String,
+                                                        previousSummary: String?
+                                                    ): String {
+                                                        val summarizerModel = selectedModel
+                                                            ?: error("Не выбрана модель для переноса контекста.")
+                                                        return summarizeChatForContinuation(
+                                                            context = context,
+                                                            repository = repository,
+                                                            runtime = runtime,
+                                                            chatId = chatId,
+                                                            settings = appSettings.copy(
+                                                                contextLength = effectiveContextLength,
+                                                                systemPrompt = listOf(
+                                                                    appSettings.systemPrompt,
+                                                                    initialProjectInstructions
+                                                                ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                                            ),
+                                                            model = summarizerModel,
                                                             contextLength = effectiveContextLength,
-                                                            systemPrompt = listOf(
-                                                                appSettings.systemPrompt,
-                                                                initialProjectInstructions
-                                                            ).filter { it.isNotBlank() }.joinToString("\n\n")
-                                                        ),
-                                                        model = summarizerModel,
-                                                        contextLength = effectiveContextLength,
-                                                        transcriptOverride = transcript,
-                                                        previousMemoryOverride = previousSummary
-                                                    )
+                                                            transcriptOverride = transcript,
+                                                            previousMemoryOverride = previousSummary
+                                                        )
+                                                    }
                                                 }
                                             )
 

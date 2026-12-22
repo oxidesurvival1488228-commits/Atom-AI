@@ -530,7 +530,7 @@ private fun ChatScreen(
                     label = { Text("Проекты", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
                     selected = showProjects && !showAtomCode,
-                    onClick = { showProjects = true; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; scope.launch { drawerState.close() } },
+                    onClick = { showProjects = true; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; showAtomStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -549,7 +549,7 @@ private fun ChatScreen(
                             showLibrary = false
                             showSettings = false
                             showModels = false
-                            showSkillLibrary = false
+                            showSkillLibrary = false; showAtomStudio = false
                         } else {
                             showModels = true
                             showProjects = false
@@ -557,7 +557,7 @@ private fun ChatScreen(
                             showHistory = false
                             showLibrary = false
                             showSettings = false
-                            showSkillLibrary = false
+                            showSkillLibrary = false; showAtomStudio = false
                         }
                         scope.launch { drawerState.close() }
                     },
@@ -569,6 +569,7 @@ private fun ChatScreen(
                     selected = showSkillLibrary,
                     onClick = {
                         showSkillLibrary = true
+                        showAtomStudio = false
                         showProjects = false
                         showAtomCode = true
                         showHistory = false
@@ -585,10 +586,10 @@ private fun ChatScreen(
                     icon = { Icon(Icons.Filled.Build, contentDescription = null) },
                     selected = showAtomStudio,
                     onClick = {
-                        showAtomStudio = true
                         showProjects = false
                         showAtomCode = false
                         showSkillLibrary = false
+                        showAtomStudio = true
                         showHistory = false
                         showLibrary = false
                         showSettings = false
@@ -602,35 +603,35 @@ private fun ChatScreen(
                     label = { Text("История чатов", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.History, contentDescription = null) },
                     selected = showHistory,
-                    onClick = { showHistory = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { showHistory = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Библиотека файлов", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.FolderOpen, contentDescription = null) },
                     selected = showLibrary,
-                    onClick = { showLibrary = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { showLibrary = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Настройки", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     selected = showSettings,
-                    onClick = { showSettings = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showLibrary = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { showSettings = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showLibrary = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Launcher Studio", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Build, contentDescription = null) },
                     selected = showLauncherStudio,
-                    onClick = { showLauncherStudio = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
+                    onClick = { showLauncherStudio = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Модели", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Memory, contentDescription = null) },
                     selected = showModels,
-                    onClick = { requestedModelId = selectedModel?.id ?: "atom-mini"; showModels = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showLibrary = false; showSettings = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { requestedModelId = selectedModel?.id ?: "atom-mini"; showModels = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showLibrary = false; showSettings = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 Spacer(Modifier.height(12.dp))
@@ -786,7 +787,7 @@ private fun ChatScreen(
                         }
                         TextButton(
                             enabled = setupComplete,
-                            onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false }
+                            onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; showAtomStudio = false }
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = "Новый чат")
                         }
@@ -839,7 +840,7 @@ private fun ChatScreen(
                         requestedModelId = modelId
                         context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("initialModelSetupComplete", true).apply()
                         setupComplete = true
-                        showSkillLibrary = false
+                        showSkillLibrary = false; showAtomStudio = false
                         if (modelId == "atom-code") { showProjects = true; showAtomCode = true } else { showAtomCode = false }
                         activeChatId?.let { chatId ->
                             scope.launch { repository.updateChatModel(chatId, modelId) }

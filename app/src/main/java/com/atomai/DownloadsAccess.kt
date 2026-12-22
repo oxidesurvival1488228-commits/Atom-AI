@@ -36,8 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
 
 private data class DownloadDocument(
     val uri: Uri,
@@ -259,9 +258,17 @@ private fun isEditableText(doc: DownloadDocument): Boolean {
 private fun readDocumentText(context: Context, uri: Uri): String {
     val input = context.contentResolver.openInputStream(uri) ?: error("Файл недоступен")
     input.use { stream ->
-        val bytes = stream.readNBytes(2 * 1024 * 1024 + 1)
-        require(bytes.size <= 2 * 1024 * 1024) { "Файл больше 2 МБ; текстовый просмотр ограничен" }
-        return bytes.toString(Charsets.UTF_8)
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= 2 * 1024 * 1024) { "Файл больше 2 МБ; текстовый просмотр ограничен" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray().toString(Charsets.UTF_8)
     }
 }
 

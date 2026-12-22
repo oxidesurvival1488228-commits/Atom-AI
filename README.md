@@ -13,6 +13,7 @@ Atom AI is an Android-first local assistant. Model inference is designed to run 
 - Project workspaces with editable instructions, task lists, file storage, linked chats, and review/edit controls for project memory.
 - Chat history, message edit-and-continue, and retry controls.
 - Multi-file chat attachments stored in app-private storage, removable before sending, with image thumbnails.
+- Image input is sent to Gemma 4 E4B through the LiteRT-LM vision backend. Atom Mini and Atom Code remain text-only and retain attached images as local files.
 - Local text extraction for common source/code/text formats, PDF, DOCX, PPTX, XLSX, ODT, and text files inside ZIP archives. Extracted content is added to the local model prompt.
 - Context rollover: when the estimated context reaches the configured threshold, Atom AI summarizes earlier conversation, preserves the full original chat, and creates a linked continuation.
 - Project memory is shared across chats in the same project. Chat continuation memory follows the continuation chain and is independent of the selected model.
@@ -30,7 +31,7 @@ The downloads are checked against the configured expected byte count and SHA-256
 
 ## Current limitations
 
-- Images are stored and previewed locally, but image understanding is not yet wired into the text-only chat request path.
+- Image understanding is available only with Atom Max 4.0 (Gemma 4 E4B); the other two models are text-only.
 - DOC and legacy XLS are not parsed yet. Unsupported binary formats remain stored locally and are shown as attachments.
 - CPU thread count is stored in settings but is not yet passed into the LiteRT-LM backend. Context length currently controls rollover budgeting; the loaded model's own context support remains authoritative.
 - There is no voice mode.
@@ -42,7 +43,7 @@ The downloads are checked against the configured expected byte count and SHA-256
 - Android 9 (API 28) or newer
 - Android SDK 35
 - JDK 17
-- Gradle 8.13
+- Gradle 9.3.1
 - Android Studio with Kotlin 2.4 / AGP 8.13-compatible tooling
 
 ## Privacy

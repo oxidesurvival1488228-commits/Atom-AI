@@ -1,0 +1,25 @@
+package com.atomai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ProjectBuildInspectorTest {
+    @Test
+    fun detectsPawnAndGradleWithoutExecutingThem() {
+        val profiles = ProjectBuildInspector.inspect(listOf("gamemode/main.pwn", "include/a_samp.inc", "app/build.gradle.kts"))
+        assertEquals(listOf("pawn", "gradle"), profiles.map { it.type })
+        assertTrue(profiles.all { it.note.isNotBlank() })
+    }
+
+    @Test
+    fun detectsUnityProjectByProjectVersionMarker() {
+        val profiles = ProjectBuildInspector.inspect(listOf("Assets/Scripts/Player.cs", "ProjectSettings/ProjectVersion.txt"))
+        assertEquals("unity", profiles.single().type)
+    }
+
+    @Test
+    fun unknownFilesProduceNoBuildProfile() {
+        assertTrue(ProjectBuildInspector.inspect(listOf("README.md", "notes.txt")).isEmpty())
+    }
+}

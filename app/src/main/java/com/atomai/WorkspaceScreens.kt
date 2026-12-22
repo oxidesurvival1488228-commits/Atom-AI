@@ -440,7 +440,7 @@ private fun GitHubProjectBuildSection() {
                         repository = sourceRepository,
                         baseRef = sourceRef,
                         profile = profile,
-                        onProgress = { message -> status = message }
+                        onProgress = { message -> scope.launch { status = message } }
                     )
                     status = result.fold({ it }, { it.message ?: "Не удалось загрузить проект и запустить сборку." })
                     running = false

@@ -188,7 +188,7 @@ class AtomToolEngine(
         val backupDir = File(root, ".atom-backups").canonicalFile
         if (!backupDir.path.startsWith(root.path + File.separator)) return failure("Недопустимый путь резервных копий.")
         val rows = JSONArray()
-        backupDir.listFiles()?.filter { it.isFile && it.name.endsWith(".bak") && it.length() <= maxReadBytes }?.sortedByDescending { it.lastModified() }?.take(30)?.forEach {
+        backupDir.listFiles()?.filter { it.isFile && it.name.startsWith(target.name + ".") && it.name.endsWith(".bak") && it.length() <= maxReadBytes }?.sortedByDescending { it.lastModified() }?.take(30)?.forEach {
             rows.put(JSONObject().put("name", it.name).put("size_bytes", it.length()).put("modified", it.lastModified()))
         }
         return success(JSONObject().put("file", entry.displayName).put("current_path", target.name).put("backups", rows).toString())
@@ -199,7 +199,7 @@ class AtomToolEngine(
         if (projectId.isNullOrBlank()) return failure("Откройте активный проект.")
         val fileId = arguments.optString("file_id").trim()
         val backupName = arguments.optString("backup_name").trim()
-        if (backupName.isBlank() || backupName.contains('/') || backupName.contains('\\\\') || !backupName.endsWith(".bak")) return failure("Укажите только имя резервной копии из project.list_backups.")
+        if (backupName.isBlank() || backupName.contains('/') || backupName.contains('\\') || !backupName.endsWith(".bak")) return failure("Укажите только имя резервной копии из project.list_backups.")
         val entry = findAccessibleFile(fileId) ?: return failure("Файл не найден в активном проекте.")
         if (entry.projectId != projectId) return failure("Можно восстанавливать только файл активного проекта.")
         val target = safeAccessibleFile(entry) ?: return failure("Исходный файл недоступен.")

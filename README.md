@@ -80,3 +80,13 @@ No project license has been added. All third-party model and library terms remai
 - Edited workspaces can be exported as a ZIP through Android's document picker.
 - APK import remains analysis-only. It does not yet decode binary Android resources, decompile DEX, patch bytecode, re-sign, or rebuild APKs.
 - The in-app source editor does not execute untrusted Gradle scripts. A separate isolated build runner is required before source projects can be compiled from inside Atom.
+
+
+## Shared Agent Orchestrator (initial foundation)
+
+- Regular chat and Atom Code are designed to call the same `AgentOrchestrator` planning layer; specialist work does not require a separate conversation.
+- The router classifies tasks across CRMP/Pawn, game development, maps/assets, Android, launchers, servers, builds, testing, security, and general software work.
+- The selected route is included in the shared system prompt and enriches automatic SkillEngine selection.
+- The orchestrator carries the active project identifier and project instructions into the plan so future file/build tools can operate against one project context.
+- This is a routing and execution-contract foundation, not yet an autonomous tool executor. It does not add compilers, map editors, APK patching, cloud workers, or cross-chat synchronization by itself. Those integrations must be implemented and tested separately.
+- The prompt explicitly prevents Atom from claiming file edits, compilation, tests, uploads, or deployment unless an actual connected operation succeeds.

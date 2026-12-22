@@ -148,7 +148,7 @@ object BuildActionIntentPolicy {
     private fun hasDirectCommand(text: String, verbs: List<String>): Boolean {
         val verbPattern = verbs.joinToString("|") { Regex.escape(it) }
         val command = Regex(
-            """(?:^|[,;.!?]\\s*|\\b(?:и|затем|потом|and|then)\\s+)(?:(?:пожалуйста|можешь|можете|please|can you|could you)\\s+)?(?:$verbPattern)(?=\\s|$|[,;.!?])"""
+            """(?:^|[,;.!?]\s*|\b(?:и|затем|потом|and|then)\s+)(?:(?:пожалуйста|можешь|можете|please|can you|could you)\s+)?(?:$verbPattern)(?=\s|$|[,;.!?])"""
         )
         return command.containsMatchIn(text)
     }

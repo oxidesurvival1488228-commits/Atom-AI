@@ -103,9 +103,17 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        context.contentResolver.openOutputStream(uri).use { output ->
-                            requireNotNull(output) { "Не удалось открыть файл для экспорта." }
-                            ZipOutputStream(output).use { zip -> zipStudioWorkspace(current, zip) }
+                        val temporary = File(context.cacheDir, "launcher-export-${System.currentTimeMillis()}.zip")
+                        try {
+                            ZipOutputStream(temporary.outputStream().buffered()).use { zip ->
+                                zipStudioWorkspace(current, zip)
+                            }
+                            context.contentResolver.openOutputStream(uri).use { output ->
+                                requireNotNull(output) { "Не удалось открыть файл для экспорта." }
+                                temporary.inputStream().buffered().use { it.copyTo(output) }
+                            }
+                        } finally {
+                            temporary.delete()
                         }
                     }
                 }
@@ -289,7 +297,8 @@ private fun inspectLauncherArchive(context: Context, uri: Uri): Result<LauncherA
     require(extension == "apk" || extension == "zip") { "Поддерживаются APK и ZIP-архивы." }
     val directory = File(context.filesDir, "launcher-studio/imports").apply { mkdirs() }
     val target = File(directory, "${System.currentTimeMillis()}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
-    context.contentResolver.openInputStream(uri).use { input ->
+    try {
+        context.contentResolver.openInputStream(uri).use { input ->
         requireNotNull(input) { "Android не предоставил доступ к выбранному файлу." }
         target.outputStream().use { output ->
             val buffer = ByteArray(64 * 1024)
@@ -322,8 +331,19 @@ private fun inspectLauncherArchive(context: Context, uri: Uri): Result<LauncherA
             "${paths.count { it.contains("AndroidManifest.xml") }} AndroidManifest.xml"
         )
         val workspace = if (isApk) null else File(context.filesDir, "launcher-studio/workspaces/${System.currentTimeMillis()}").apply { mkdirs() }
-        if (workspace != null) extractStudioZip(target, workspace)
-        LauncherArchiveReport(target, name, if (isApk) "APK" else "ZIP исходников", entries.size, target.length(), highlights, paths.take(80), workspace)
+            if (workspace != null) {
+                try {
+                    extractStudioZip(target, workspace)
+                } catch (failure: Exception) {
+                    workspace.deleteRecursively()
+                    throw failure
+                }
+            }
+            LauncherArchiveReport(target, name, if (isApk) "APK" else "ZIP исходников", entries.size, target.length(), highlights, paths.take(80), workspace)
+        }
+    } catch (failure: Exception) {
+        target.delete()
+        throw failure
     }
 }
 

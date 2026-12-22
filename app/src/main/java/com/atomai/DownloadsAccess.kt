@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -186,7 +187,7 @@ fun DownloadsAccessSection() {
             text = {
                 Column {
                     OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Имя файла") })
-                    OutlinedTextField(value = newContent, onValueChange = { newContent = it }, label = { Text("Содержимое"), modifier = Modifier.fillMaxWidth() }, minLines = 4)
+                    OutlinedTextField(value = newContent, onValueChange = { newContent = it }, label = { Text("Содержимое") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
                 }
             },
             confirmButton = {

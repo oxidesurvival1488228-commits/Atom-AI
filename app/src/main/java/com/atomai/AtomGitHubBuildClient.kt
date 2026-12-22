@@ -116,7 +116,7 @@ object AtomGitHubBuildClient {
                 Regex("^[A-Za-z0-9_./-]{1,200}$").matches(branch)) {
                 "Недопустимое имя ветки или тега."
             }
-            require(selectedProfile in setOf("auto", "gradle", "android", "maven", "cmake", "node", "godot", "pawn")) {
+            require(selectedProfile in setOf("auto", "gradle", "android", "maven", "cmake", "node", "godot", "pawn", "samp")) {
                 "Неизвестный профиль сборки."
             }
             val token = readToken(context)

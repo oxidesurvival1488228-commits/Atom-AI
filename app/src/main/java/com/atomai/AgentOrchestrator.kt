@@ -79,7 +79,7 @@ object AgentOrchestrator {
 
     fun plan(task: String, projectId: String?, projectInstructions: String): AgentTaskPlan {
         val normalized = task.lowercase(Locale.ROOT)
-        val matched = routes.filter { (_, terms) -> terms.any(normalized::contains) }
+        val matched = routes.filter { (_, terms) -> terms.any { term -> normalized.contains(term) } }
             .map { it.first }
             .distinct()
         val domains = matched.ifEmpty { listOf(AgentDomain.GENERAL) }

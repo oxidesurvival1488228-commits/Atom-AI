@@ -31,6 +31,9 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE id = :chatId LIMIT 1")
     suspend fun getChat(chatId: String): ChatEntity?
 
+    @Query("SELECT * FROM chats WHERE isArchived = 0 ORDER BY updatedAt DESC")
+    fun observeAllChats(): Flow<List<ChatEntity>>
+
     @Upsert
     suspend fun upsert(chat: ChatEntity)
 
@@ -64,6 +67,9 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC")
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>>
 
+    @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
+    fun observeAllFiles(): Flow<List<AttachmentEntity>>
+
     @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC")
     fun observeMessageAttachments(messageId: String): Flow<List<AttachmentEntity>>
 
@@ -75,6 +81,9 @@ interface AttachmentDao {
 
     @Query("DELETE FROM attachments WHERE projectId = :projectId")
     suspend fun deleteProjectFiles(projectId: String)
+
+    @Query("DELETE FROM attachments WHERE messageId = :messageId")
+    suspend fun deleteMessageFiles(messageId: String)
 }
 
 @Dao

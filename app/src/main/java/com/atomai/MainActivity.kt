@@ -251,9 +251,39 @@ private suspend fun summarizeChatForContinuation(
     }
 
     if (chunkSummaries.size == 1) return chunkSummaries.single()
+
+    // Reduce summaries hierarchically so very long histories never send dozens of
+    // independently generated summaries into a single model context.
+    var summariesToMerge = chunkSummaries
+    var mergePass = 0
+    while (summariesToMerge.size > 3) {
+        mergePass++
+        val reduced = mutableListOf<String>()
+        summariesToMerge.chunked(3).forEachIndexed { groupIndex, group ->
+            runtime.startNewConversation(
+                """
+                    Merge these related continuity summaries into one compact intermediate record.
+                    Preserve exact identifiers, decisions, constraints, unresolved tasks, and chronology.
+                    Do not invent facts or claim unverified work was completed.
+                """.trimIndent(),
+                settings.temperature
+            ).getOrThrow()
+            val result = runtime.generate(
+                group.mapIndexed { index, value ->
+                    "SUMMARY ${groupIndex * 3 + index + 1}:\n$value"
+                }.joinToString("\n\n"),
+                exposeStream = false,
+                statusLabel = "Сжимаю память: проход $mergePass, группа ${groupIndex + 1}…"
+            ).getOrThrow().trim()
+            if (result.isBlank()) error("Не удалось объединить группу сводок памяти.")
+            reduced += result
+        }
+        summariesToMerge = reduced
+    }
+
     runtime.startNewConversation(
         """
-            Merge the following segment summaries into one durable continuity record.
+            Merge the following intermediate summaries into one durable continuity record.
             Remove duplication but do not discard exact identifiers, decisions, constraints,
             unresolved tasks, or next steps. Resolve chronology where possible; mark uncertainty.
             Never claim that unverified work was completed.
@@ -261,7 +291,7 @@ private suspend fun summarizeChatForContinuation(
         settings.temperature
     ).getOrThrow()
     val merged = runtime.generate(
-        chunkSummaries.mapIndexed { index, value -> "SEGMENT SUMMARY ${index + 1}:\n$value" }
+        summariesToMerge.mapIndexed { index, value -> "INTERMEDIATE SUMMARY ${index + 1}:\n$value" }
             .joinToString("\n\n"),
         exposeStream = false,
         statusLabel = "Объединяю память чата…"

@@ -64,6 +64,16 @@ class AtomToolProtocolTest {
         assertEquals("project.list_files", call?.name)
     }
     @Test
+    fun parsesNestedObjectsAndBracesInsideJsonStrings() {
+        val call = AtomToolProtocol.parse(
+            """<atom_tool_call>{"tool":"project.propose_create","arguments":{"content":"fun main() { println(\\\"ok\\\") }","metadata":{"nested":true}}}</atom_tool_call>"""
+        )
+        assertEquals("project.propose_create", call?.name)
+        assertEquals("""fun main() { println("ok") }""", call?.arguments?.optString("content"))
+        assertEquals(true, call?.arguments?.optJSONObject("metadata")?.optBoolean("nested"))
+    }
+
+    @Test
     fun parsesOnlyFirstToolCallWhenModelEmitsSeveral() {
         val call = AtomToolProtocol.parse(
             """<atom_tool_call>{"tool":"project.list_files","arguments":{}}</atom_tool_call>

@@ -51,6 +51,7 @@ data class ModelArtifact(
     val sha256: String,
     val licenseName: String,
     val gated: Boolean = false,
+    val supportsImages: Boolean = false,
     val modelPage: String
 )
 
@@ -87,6 +88,7 @@ private val modelArtifacts = listOf(
         expectedBytes = 3486040064L,
         sha256 = "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
         licenseName = "Apache 2.0",
+        supportsImages = true,
         modelPage = "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm"
     )
 )
@@ -130,7 +132,8 @@ fun ModelManagerScreen(
                     Text(artifact.title, style = MaterialTheme.typography.titleMedium)
                     Text(artifact.baseModel, style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "${formatModelSize(artifact.expectedBytes)} · ${artifact.licenseName}",
+                        "${formatModelSize(artifact.expectedBytes)} · ${artifact.licenseName}" +
+                            if (artifact.supportsImages) " · Анализ изображений" else " · Текстовая модель",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

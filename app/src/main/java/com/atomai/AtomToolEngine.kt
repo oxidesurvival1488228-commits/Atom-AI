@@ -21,7 +21,7 @@ data class AtomToolCall(
 
 object AtomToolProtocol {
     private val callPattern = Regex(
-        "<atom_tool_call>\\s*(\\{.*})\\s*</atom_tool_call>",
+        "<atom_tool_call>\\s*(\\{.*?})\\s*</atom_tool_call>",
         setOf(RegexOption.DOT_MATCHES_ALL)
     )
 

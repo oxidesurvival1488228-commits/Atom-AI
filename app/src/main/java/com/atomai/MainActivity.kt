@@ -128,7 +128,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialDarkTheme: Boolean, initialModelId: String) {
-    var darkTheme by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    var darkTheme by remember { mutableStateOf(initialDarkTheme) }
     val colors = if (darkTheme) {
         darkColorScheme(
             primary = Color(0xFF398CFF),
@@ -155,8 +156,13 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
             ChatScreen(
                 models = models,
                 repository = repository,
+                initialModelId = initialModelId,
                 darkTheme = darkTheme,
-                onThemeChange = { darkTheme = it }
+                onThemeChange = {
+                    darkTheme = it
+                    context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE)
+                        .edit().putBoolean("darkTheme", it).apply()
+                }
             )
         }
     }
@@ -167,6 +173,7 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
 private fun ChatScreen(
     models: List<AtomModel>,
     repository: AtomRepository,
+    initialModelId: String,
     darkTheme: Boolean,
     onThemeChange: (Boolean) -> Unit
 ) {
@@ -176,6 +183,12 @@ private fun ChatScreen(
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    LaunchedEffect(selectedModel?.id) {
+        selectedModel?.id?.let {
+            context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE)
+                .edit().putString("lastModelId", it).apply()
+        }
+    }
     val runtime = remember(context) { LocalModelRuntimeProvider.get(context) }
     val pendingFiles = remember { mutableStateListOf<PendingAttachment>() }
     val attachmentPicker = rememberLauncherForActivityResult(

@@ -60,15 +60,19 @@ fun DownloadsAccessSection() {
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            runCatching {
+            val persisted = runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
-            }.onFailure { status = "Android не разрешил сохранить доступ: ${it.message}" }
-            treeUri = uri
-            prefs.edit().putString("treeUri", uri.toString()).apply()
-            status = "Папка подключена"
+            }
+            persisted.onSuccess {
+                treeUri = uri
+                prefs.edit().putString("treeUri", uri.toString()).apply()
+                status = "Папка подключена"
+            }.onFailure {
+                status = "Android не разрешил сохранить доступ: ${it.message ?: "выберите папку повторно"}"
+            }
         }
     }
 

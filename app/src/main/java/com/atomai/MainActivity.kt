@@ -85,7 +85,8 @@ private data class AtomModel(
     val name: String,
     val baseModel: String,
     val description: String,
-    val contextLength: Int
+    val contextLength: Int,
+    val supportsImages: Boolean
 )
 
 private data class ChatMessage(
@@ -112,7 +113,8 @@ class MainActivity : ComponentActivity() {
                 name = item.getString("name"),
                 baseModel = item.getString("baseModel"),
                 description = item.getString("description"),
-                contextLength = item.optInt("contextLength", 4096)
+                contextLength = item.optInt("contextLength", 4096),
+                supportsImages = item.optBoolean("supportsImages", false)
             )
         }
     }.getOrElse { emptyList() }

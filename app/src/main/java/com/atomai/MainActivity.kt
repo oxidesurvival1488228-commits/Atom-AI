@@ -102,8 +102,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
-        val initialDarkTheme = getSharedPreferences("atom-ai-ui", MODE_PRIVATE).getBoolean("darkTheme", true)
-        setContent { AtomAiApp(models, repository, initialDarkTheme) }
+        val preferences = getSharedPreferences("atom-ai-ui", MODE_PRIVATE)
+        val initialDarkTheme = preferences.getBoolean("darkTheme", true)
+        val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
+        setContent { AtomAiApp(models, repository, initialDarkTheme, initialModelId) }
     }
 
     private fun loadModels(): List<AtomModel> = runCatching {
@@ -124,7 +126,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialDarkTheme: Boolean) {
+private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialDarkTheme: Boolean, initialModelId: String) {
     var darkTheme by remember { mutableStateOf(true) }
     val colors = if (darkTheme) {
         darkColorScheme(
@@ -167,7 +169,7 @@ private fun ChatScreen(
     darkTheme: Boolean,
     onThemeChange: (Boolean) -> Unit
 ) {
-    var selectedModel by remember(models) { mutableStateOf(models.firstOrNull()) }
+    var selectedModel by remember(models) { mutableStateOf(models.firstOrNull { it.id == initialModelId } ?: models.firstOrNull()) }
     var modelReloadKey by remember { mutableStateOf(0) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)

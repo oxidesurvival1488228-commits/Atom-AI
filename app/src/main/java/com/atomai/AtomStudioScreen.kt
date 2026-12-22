@@ -114,7 +114,7 @@ object AtomPluginRegistry {
         val normalized = task.lowercase()
         val scultaConfigured = context?.let { ScultaBridgeClient.configuredServerUrl(it) != null } == true
         val relevant = when {
-            listOf("3d", "sculta", "модель", "mesh", "glb", "gltf", "stl", "shader", "шейдер").any { normalized.contains(it) } ->
+            listOf("3d", "cad", "sculta", "модель", "mesh", "glb", "gltf", "stl", "shader", "шейдер").any { normalized.contains(it) } ->
                 integrations.filter { it.category.contains("3D") || it.id == "game-creator" }
             listOf("игр", "game", "unity", "unreal", "godot").any { normalized.contains(it) } ->
                 integrations.filter { it.id == "game-creator" || it.id == "sculta" }

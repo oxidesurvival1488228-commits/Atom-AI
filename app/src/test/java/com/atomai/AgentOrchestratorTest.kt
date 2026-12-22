@@ -155,4 +155,37 @@ class AgentOrchestratorTest {
         assertEquals(listOf(AgentDomain.GENERAL), plan.domains)
         assertTrue(plan.systemInstructions.contains("No project workspace is attached"))
     }
+
+    @Test
+    fun threeDimensionalModelingUsesDedicatedRoute() {
+        val plan = AgentOrchestrator.plan(
+            task = "Создай процедурную 3D модель и экспортируй её в GLB через Sculta",
+            projectId = null,
+            projectInstructions = ""
+        )
+
+        assertEquals(AgentDomain.THREE_D, plan.primaryDomain)
+        assertTrue(plan.domains.contains(AgentDomain.THREE_D))
+    }
+
+    @Test
+    fun gameDevelopmentStillSelectsGameRoute() {
+        val plan = AgentOrchestrator.plan(
+            task = "Создай игру на Godot с несколькими уровнями",
+            projectId = null,
+            projectInstructions = ""
+        )
+
+        assertEquals(AgentDomain.GAME, plan.primaryDomain)
+    }
+
+    @Test
+    fun threeDimensionalTaskDoesNotClaimScultaIsCallable() {
+        val instructions = AtomPluginRegistry.instructionsForTask("Создай 3D модель через Sculta")
+
+        assertTrue(instructions.contains("NOT CALLABLE"))
+        assertTrue(instructions.contains("adapter required"))
+        assertTrue(instructions.contains("Sculta"))
+    }
+
 }

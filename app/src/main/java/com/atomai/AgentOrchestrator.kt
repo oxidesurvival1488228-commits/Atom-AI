@@ -70,6 +70,7 @@ data class AgentTaskPlan(
 object AgentOrchestrator {
     private val routes = listOf(
         AgentDomain.CRMP to listOf("crmp", "крмп", "criminal russia", "sa-mp", "samp", "pawn", ".pwn", ".inc", "open.mp", "openmp", "gamemode", "filterscript"),
+        AgentDomain.THREE_D to listOf("3d", "three.js", "threejs", "sculta", "скульта", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
         AgentDomain.WORLD_ASSETS to listOf("карта", "map editor", "интерьер", "объект", "модель", "текстур", "скин", "кэш", "кеш", "asset", "collision", "коллизи"),
         AgentDomain.LAUNCHER to listOf("лаунчер", "launcher", "клиент", "обновлени", "установщик"),
         AgentDomain.ANDROID to listOf("android", "андроид", "jetpack compose", "kotlin", "manifest", "gradle android"),

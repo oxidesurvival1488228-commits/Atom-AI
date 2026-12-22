@@ -64,6 +64,18 @@ class AtomRepositoryContinuityTest {
     }
 
     @Test
+    fun latestMemoryUsesInsertionOrderWhenTimestampsMatch() = runBlocking {
+        val timestamp = System.currentTimeMillis()
+        val first = MemorySnapshotEntity("memory-first", "CHAT", "chat-1", "Старая", null, 2, timestamp)
+        val second = MemorySnapshotEntity("memory-second", "CHAT", "chat-1", "Новая", null, 2, timestamp)
+
+        database.memoryDao().upsert(first)
+        database.memoryDao().upsert(second)
+
+        assertEquals("Новая", database.memoryDao().latest("CHAT", "chat-1")?.summary)
+    }
+
+    @Test
     fun continuationIsNotCreatedForDeletedSourceChat() = runBlocking {
         val source = repository.createChat("Удалённый источник", "atom-mini")
         repository.deleteChat(source.id)

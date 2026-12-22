@@ -765,11 +765,12 @@ private fun ChatScreen(
                                 onClick = {
                                     val value = input.trim()
                                     val filesToSend = pendingFiles.toList()
+                                    val requestModel = selectedModel
                                     if (value.isNotEmpty()) {
                                         scope.launch {
                                             var chatId = activeChatId ?: repository.createChat(
                                                 title = value.take(48),
-                                                modelId = selectedModel?.id ?: "atom-mini"
+                                                modelId = requestModel?.id ?: "atom-mini"
                                             ).id.also { activeChatId = it }
                                             val originalUserMessage = repository.saveMessage(chatId, "user", value)
                                             runtime.reportStatus("Подготавливаю контекст…")
@@ -826,7 +827,7 @@ private fun ChatScreen(
                                                         transcript: String,
                                                         previousSummary: String?
                                                     ): String {
-                                                        val summarizerModel = selectedModel
+                                                        val summarizerModel = requestModel
                                                             ?: error("Не выбрана модель для переноса контекста.")
                                                         return summarizeChatForContinuation(
                                                             context = context,
@@ -921,7 +922,7 @@ private fun ChatScreen(
                                                 allowWriteProposals = true,
                                                 allowBuildActions = true
                                             )
-                                            val executorModel = selectedModel
+                                            val executorModel = requestModel
                                             val installedModelIds = models.filter { model ->
                                                 File(context.filesDir, "models/${model.id}.litertlm").isFile
                                             }.map { it.id }.toSet()

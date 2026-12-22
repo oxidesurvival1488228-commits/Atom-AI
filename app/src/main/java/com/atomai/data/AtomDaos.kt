@@ -79,13 +79,13 @@ interface MessageDao {
 
 @Dao
 interface AttachmentDao {
-    @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC")
+    @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC, rowid DESC")
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>>
 
-    @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC")
+    @Query("SELECT * FROM attachments WHERE projectId = :projectId ORDER BY createdAt DESC, rowid DESC")
     suspend fun getProjectFiles(projectId: String): List<AttachmentEntity>
 
-    @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
+    @Query("SELECT * FROM attachments ORDER BY createdAt DESC, rowid DESC")
     fun observeAllFiles(): Flow<List<AttachmentEntity>>
 
     @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC, rowid ASC")
@@ -139,7 +139,7 @@ interface SettingsDao {
 
 @Dao
 interface ProjectTaskDao {
-    @Query("SELECT * FROM project_tasks WHERE projectId = :projectId ORDER BY isDone ASC, updatedAt DESC")
+    @Query("SELECT * FROM project_tasks WHERE projectId = :projectId ORDER BY isDone ASC, updatedAt DESC, rowid DESC")
     fun observeTasks(projectId: String): Flow<List<ProjectTaskEntity>>
 
     @Upsert

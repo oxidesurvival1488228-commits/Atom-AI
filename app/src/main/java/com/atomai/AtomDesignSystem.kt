@@ -2,6 +2,8 @@ package com.atomai
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
@@ -109,7 +111,8 @@ fun AtomEntrance(
     AnimatedVisibility(
         visible = true,
         modifier = modifier,
-        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 14 })
+        enter = fadeIn(animationSpec = tween(320, easing = FastOutSlowInEasing)) +
+            slideInVertically(animationSpec = tween(360, easing = FastOutSlowInEasing), initialOffsetY = { it / 18 })
     ) {
         content()
     }

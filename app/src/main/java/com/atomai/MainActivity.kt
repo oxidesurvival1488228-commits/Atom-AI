@@ -372,13 +372,6 @@ private fun ChatScreen(
                                 onClick = {
                                     val value = input.trim()
                                     if (value.isNotEmpty()) {
-                                        messages.add(
-                                            ChatMessage(
-                                                id = "pending",
-                                                text = value,
-                                                fromUser = true
-                                            )
-                                        )
                                         scope.launch {
                                             val chatId = activeChatId ?: repository.createChat(
                                                 title = value.take(48),

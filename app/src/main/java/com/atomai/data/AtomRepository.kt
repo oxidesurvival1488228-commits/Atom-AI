@@ -24,6 +24,8 @@ class AtomRepository(private val database: AtomDatabase) {
 
     suspend fun saveSettings(settings: AppSettingsEntity) = database.settingsDao().upsert(settings)
     fun observeMessages(chatId: String): Flow<List<MessageEntity>> = database.messageDao().observeMessages(chatId)
+    suspend fun getMessages(chatId: String): List<MessageEntity> = database.messageDao().getMessages(chatId)
+    suspend fun getProject(projectId: String): ProjectEntity? = database.projectDao().getProject(projectId)
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeProjectFiles(projectId)
 
     suspend fun createProject(name: String, description: String = "", instructions: String = ""): ProjectEntity {
@@ -52,6 +54,10 @@ class AtomRepository(private val database: AtomDatabase) {
             createdAt = now,
             updatedAt = now
         ).also { database.chatDao().upsert(it) }
+    }
+
+    suspend fun updateChatModel(chatId: String, modelId: String) {
+        database.chatDao().updateModel(chatId, modelId, System.currentTimeMillis())
     }
 
     suspend fun saveMessage(chatId: String, role: String, content: String): MessageEntity {

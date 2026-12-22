@@ -254,27 +254,35 @@ private fun saveLauncherReport(context: Context, report: LauncherArchiveReport) 
 
 private fun loadLauncherReport(context: Context): LauncherArchiveReport? = runCatching {
     val raw = context.getSharedPreferences(LAUNCHER_STUDIO_PREFS, Context.MODE_PRIVATE)
-        .getString(LAUNCHER_STUDIO_REPORT_KEY, null) ?: return null
-    val value = JSONObject(raw)
-    val archive = File(value.getString("archive_path"))
-    if (!archive.isFile) return null
-    val workspacePath = value.optString("workspace_path").takeIf { it.isNotBlank() && it != "null" }
-    val workspace = workspacePath?.let(::File)?.takeIf { it.isDirectory }
-    fun strings(key: String): List<String> {
-        val array = value.optJSONArray(key) ?: return emptyList()
-        return (0 until array.length()).map { array.optString(it) }
+        .getString(LAUNCHER_STUDIO_REPORT_KEY, null)
+    if (raw == null) {
+        null
+    } else {
+        val value = JSONObject(raw)
+        val archive = File(value.getString("archive_path"))
+        if (!archive.isFile) {
+            null
+        } else {
+            val workspacePath = value.optString("workspace_path").takeIf { it.isNotBlank() && it != "null" }
+            val workspace = workspacePath?.let { File(it) }?.takeIf { it.isDirectory }
+            fun strings(key: String): List<String> {
+                val array = value.optJSONArray(key) ?: return emptyList()
+                return (0 until array.length()).map { array.optString(it) }
+            }
+            LauncherArchiveReport(
+                file = archive,
+                title = value.optString("title", archive.name),
+                kind = value.optString("kind", "ZIP исходников"),
+                entries = value.optInt("entries"),
+                bytes = value.optLong("bytes", archive.length()),
+                highlights = strings("highlights"),
+                sample = strings("sample"),
+                workspace = workspace
+            )
+        }
     }
-    LauncherArchiveReport(
-        file = archive,
-        title = value.optString("title", archive.name),
-        kind = value.optString("kind", "ZIP исходников"),
-        entries = value.optInt("entries"),
-        bytes = value.optLong("bytes", archive.length()),
-        highlights = strings("highlights"),
-        sample = strings("sample"),
-        workspace = workspace
-    )
 }.getOrNull()
+
 private fun inspectLauncherArchive(context: Context, uri: Uri): Result<LauncherArchiveReport> = runCatching {
     val name = queryStudioDisplayName(context, uri)
     val extension = name.substringAfterLast('.', "").lowercase()

@@ -23,8 +23,7 @@ object ProjectBuildInspector {
                     it.endsWith("server.json") || it.contains("plugins/")
             }
             val sampProject = pawnSources.any {
-                it.substringBeforeLast('/', "").equals("gamemodes", ignoreCase = true) ||
-                    it.substringBeforeLast('/', "").equals("filterscripts", ignoreCase = true)
+                it.substringBeforeLast('/', "").equals("gamemodes", ignoreCase = true)
             } || pawnSupport.any { it.substringAfterLast('/').equals("server.cfg", ignoreCase = true) }
             profiles += ProjectBuildProfile(
                 if (sampProject) "samp" else "pawn",

@@ -37,6 +37,15 @@ class AtomToolProtocolTest {
     }
 
     @Test
+    fun parsesNewFileProposalToolCall() {
+        val call = AtomToolProtocol.parse(
+            """<atom_tool_call>{"tool":"project.propose_create","arguments":{"path":"src/Main.kt","summary":"Add entry point","content":"fun main() {}"}}</atom_tool_call>"""
+        )
+        assertEquals("project.propose_create", call?.name)
+        assertEquals("src/Main.kt", call?.arguments?.optString("path"))
+    }
+
+    @Test
     fun parsesMarkerInsideSurroundingText() {
         val call = AtomToolProtocol.parse(
             """Preparing inspection. <atom_tool_call>{"tool":"project.list_files","arguments":{}}</atom_tool_call>"""

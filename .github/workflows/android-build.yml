@@ -31,6 +31,15 @@ jobs:
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
 
+      # Publish the APK before the optional emulator check so it remains
+      # downloadable even if the hosted emulator cannot boot.
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: atom-ai-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
       - name: Run emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -39,10 +48,3 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: gradle --no-daemon :app:connectedDebugAndroidTest
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: atom-ai-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error

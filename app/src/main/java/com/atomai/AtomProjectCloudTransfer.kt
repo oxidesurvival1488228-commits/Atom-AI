@@ -171,7 +171,7 @@ object AtomProjectCloudTransfer {
                         val parts = raw.trimEnd('/').split('/')
                         require(raw.length <= 1024 && !raw.startsWith("/") && parts.all {
                             it.isNotBlank() && it != "." && it != ".." && it.length <= 255 &&
-                                !it.startsWith(".") && it.none { char -> char.isISOControl() }
+                                it.none { char -> char.isISOControl() }
                         }) {
                             "Артефакт содержит небезопасный путь: ${entry.name}"
                         }
@@ -412,14 +412,15 @@ object AtomProjectCloudTransfer {
                     val name = cursor.getString(nameColumn) ?: continue
                     val extension = name.substringAfterLast('.', "").lowercase()
                     if (name in IGNORED_DIRS || name == ".env" || name.startsWith(".env.") ||
-                        name in SENSITIVE_FILE_NAMES || extension in SENSITIVE_EXTENSIONS) continue
+                        name.endsWith(".env") || name in SENSITIVE_FILE_NAMES ||
+                        extension in SENSITIVE_EXTENSIONS) continue
                     require(name.isNotBlank() && name.length <= 255 && name != "." && name != ".." &&
                         !name.contains('/') && !name.contains('\\') && name.none { it.isISOControl() }) {
                         "В проекте найдено имя файла с недопустимыми символами."
                     }
                     val relative = if (prefix.isEmpty()) name else "$prefix/$name"
                     val mime = cursor.getString(mimeColumn)
-                    if (relative.length > 1024) continue
+                    require(relative.length <= 1024) { "Путь файла проекта слишком длинный: $relative." }
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                         walk(id, relative, depth + 1)
                     } else {

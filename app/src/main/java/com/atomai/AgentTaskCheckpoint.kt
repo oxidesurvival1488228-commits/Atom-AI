@@ -29,6 +29,21 @@ data class AgentTaskCheckpoint(
             updatedAt = System.currentTimeMillis())
     }
 
+    /**
+     * Reopens a failed task safely. A saved Architect brief resumes at PLANNED;
+     * otherwise the workflow starts over so Architect can rebuild its plan.
+     */
+    fun resumeAfterFailure(): AgentTaskCheckpoint {
+        require(stage == AgentTaskStage.FAILED) {
+            "Возобновить можно только задачу, завершившуюся ошибкой."
+        }
+        return copy(
+            stage = if (architectBrief.isNotBlank()) AgentTaskStage.PLANNED else AgentTaskStage.STARTED,
+            error = "",
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
     fun toJson(): String = JSONObject()
         .put("version", 1).put("chat_id", chatId).put("task", task)
         .put("stage", stage.name).put("architect_brief", architectBrief)

@@ -71,4 +71,32 @@ class AgentTaskCheckpointTest {
             completed.fail("late error")
         }
     }
+
+    @Test fun failedExecutorResumesAtPlannedWhenArchitectBriefExists() {
+        val failed = AgentTaskCheckpoint.start("chat-1", "Задача")
+            .advance(AgentTaskStage.ARCHITECTING)
+            .advance(AgentTaskStage.PLANNED, "Сохранённый план")
+            .advance(AgentTaskStage.EXECUTING)
+            .fail("Runtime stopped")
+        val resumed = failed.resumeAfterFailure()
+        assertEquals(AgentTaskStage.PLANNED, resumed.stage)
+        assertEquals("Сохранённый план", resumed.architectBrief)
+        assertEquals("", resumed.error)
+        assertEquals(AgentTaskStage.EXECUTING, resumed.advance(AgentTaskStage.EXECUTING).stage)
+    }
+
+    @Test fun failedArchitectRestartsAtStartedWithoutBrief() {
+        val failed = AgentTaskCheckpoint.start("chat-1", "Задача")
+            .advance(AgentTaskStage.ARCHITECTING)
+            .fail("Architect stopped")
+        assertEquals(AgentTaskStage.STARTED, failed.resumeAfterFailure().stage)
+    }
+
+    @Test fun onlyFailedTasksCanBeResumed() {
+        val planned = AgentTaskCheckpoint.start("chat-1", "Задача")
+            .advance(AgentTaskStage.PLANNED)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            planned.resumeAfterFailure()
+        }
+    }
 }

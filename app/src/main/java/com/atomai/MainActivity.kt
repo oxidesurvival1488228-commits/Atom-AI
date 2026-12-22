@@ -933,8 +933,15 @@ private fun ChatScreen(
                                             val taskCheckpointPreferences = context.getSharedPreferences(
                                                 "atom-agent-task-checkpoints", Context.MODE_PRIVATE
                                             )
+                                            val previousTaskCheckpoint = taskCheckpointPreferences.getString(chatId, null)
+                                                ?.let(AgentTaskCheckpoint::fromJson)
+                                                ?.takeIf {
+                                                    it.chatId == chatId && it.task == value &&
+                                                        it.stage == AgentTaskStage.FAILED
+                                                }
                                             var taskCheckpoint = codeAgents?.let {
-                                                AgentTaskCheckpoint.start(chatId, value)
+                                                previousTaskCheckpoint?.resumeAfterFailure()
+                                                    ?: AgentTaskCheckpoint.start(chatId, value)
                                             }
                                             fun persistTaskCheckpoint() {
                                                 val checkpoint = taskCheckpoint ?: return
@@ -950,9 +957,10 @@ private fun ChatScreen(
                                                 persistTaskCheckpoint()
                                             }
                                             persistTaskCheckpoint()
-                                            var architectBrief: String? = null
+                                            var architectBrief: String? = taskCheckpoint?.architectBrief
+                                                ?.takeIf { it.isNotBlank() }
 
-                                            if (codeAgents?.usesTwoModels == true) {
+                                            if (codeAgents?.usesTwoModels == true && architectBrief.isNullOrBlank()) {
                                                 val architectModel = models.firstOrNull {
                                                     it.id == codeAgents.architectModelId
                                                 }
@@ -995,8 +1003,10 @@ private fun ChatScreen(
                                                     }
                                                 }
                                                 advanceTaskCheckpoint(AgentTaskStage.PLANNED, architectBrief)
-                                            } else if (codeAgents != null) {
+                                            } else if (codeAgents != null && taskCheckpoint?.stage == AgentTaskStage.STARTED) {
                                                 advanceTaskCheckpoint(AgentTaskStage.PLANNED)
+                                            } else if (!architectBrief.isNullOrBlank()) {
+                                                runtime.reportStatus("Возобновляю Atom Executor с сохранённым заданием Architect…")
                                             }
 
                                             val executorSystemPrompt = listOf(

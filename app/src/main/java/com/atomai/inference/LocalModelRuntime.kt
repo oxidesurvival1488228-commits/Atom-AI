@@ -163,7 +163,7 @@ class LocalModelRuntime(context: Context) {
                     add(Content.Text(prompt))
                     imagePaths.forEach { add(Content.ImageFile(it)) }
                 }
-                activeConversation.sendMessageStream(Contents.of(*contents.toTypedArray())).collect { chunk ->
+                activeConversation.sendMessageAsync(Contents.of(*contents.toTypedArray())).collect { chunk ->
                     val text = chunk.toString()
                     output.append(text)
                     if (exposeStream) mutableState.update { it.copy(response = output.toString()) }

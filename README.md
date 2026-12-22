@@ -23,9 +23,9 @@ Atom AI is an Android-first local assistant. Model inference is designed to run 
 
 | App name | Base model | Artifact | License / access |
 | --- | --- | --- | --- |
-| Atom Mini | Gemma 3 1B IT | 584 MB INT4 LiteRT-LM | Gemma terms; accept Hugging Face conditions, download manually, then import |
-| Atom Code | Qwen2.5-Coder-3B-Instruct | 3.43 GB LiteRT-LM | Apache 2.0; direct verified download |
-| Atom Max 4.0 | Gemma 4 E4B IT | 3.49 GB LiteRT-LM | Apache 2.0; direct verified download |
+| Atom Mini | Gemma 3 1B IT | 584 MB INT4 LiteRT-LM · 2K context cap | Gemma terms; accept Hugging Face conditions, download manually, then import |
+| Atom Code | Qwen2.5-Coder-3B-Instruct | 3.43 GB LiteRT-LM · conservative 4K cap | Apache 2.0; direct verified download |
+| Atom Max 4.0 | Gemma 4 E4B IT | 3.49 GB LiteRT-LM · up to 32K context | Apache 2.0; direct verified download |
 
 The downloads are checked against the configured expected byte count and SHA-256 before being activated. Model weights are not stored in this repository. The Gemma 3 model is gated by its license acceptance flow; the app does not embed a Hugging Face token.
 

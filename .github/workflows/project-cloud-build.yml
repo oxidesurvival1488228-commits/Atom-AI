@@ -248,7 +248,10 @@ jobs:
                 filename="$(basename "$relative")"
                 stem="${filename%.*}"
                 compiled="$OUTPUT/amx/$source_dir/$stem.amx"
-                target="$SERVER_ROOT/${relative%.*}.amx"
+                case "$source_dir" in
+                  "."|"gamemode") target="$SERVER_ROOT/gamemodes/$stem.amx" ;;
+                  *) target="$SERVER_ROOT/${relative%.*}.amx" ;;
+                esac
                 mkdir -p "$(dirname "$target")"
                 cp "$compiled" "$target"
               done < <(printf '%s\0' "${SOURCES[@]}")

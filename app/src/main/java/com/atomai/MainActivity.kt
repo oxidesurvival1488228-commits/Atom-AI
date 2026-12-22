@@ -713,7 +713,7 @@ private fun ChatBubble(
             if (message.fromUser) {
                 TextButton(onClick = { showEditDialog = true }) { Text("Изменить") }
             } else if (message.id != "atom-streaming") {
-                TextButton(onClick = onRetry) { Text("Повторить запрос") }
+                TextButton(onClick = onRetry) { Text("Вернуть запрос в поле") }
             }
         }
     }

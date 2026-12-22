@@ -162,9 +162,9 @@ object AtomProjectCloudTransfer {
         onProgress: (String) -> Unit
     ): String {
         val repoPath = "/repos/$repository"
-        val encodedRef = URLEncoder.encode("heads/$baseRef", "UTF-8").replace("+", "%20")
-        val baseReference = api("GET", "$repoPath/git/ref/$encodedRef", token)
-        val baseCommitSha = baseReference.getJSONObject("object").getString("sha")
+        val encodedRef = URLEncoder.encode(baseRef, "UTF-8").replace("+", "%20")
+        val baseReference = api("GET", "$repoPath/commits/$encodedRef", token)
+        val baseCommitSha = baseReference.getString("sha")
         val treeItems = JSONArray()
 
         files.forEachIndexed { index, file ->

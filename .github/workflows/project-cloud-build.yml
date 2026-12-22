@@ -21,6 +21,7 @@ on:
         options:
           - auto
           - gradle
+          - android
           - maven
           - cmake
           - node
@@ -46,17 +47,27 @@ jobs:
           persist-credentials: false
 
       - name: Set up Java
-        if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'maven' }}
+        if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'maven' }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        if: ${{ inputs.build_profile == 'gradle' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '')) }}
+        if: ${{ inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '')) }}
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
+
+      - name: Set up Android SDK
+        if: ${{ inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/app/build.gradle*') != '' || hashFiles('source/build.gradle*') != '')) }}
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        if: ${{ inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/app/build.gradle*') != '' || hashFiles('source/build.gradle*') != '')) }}
+        run: sdkmanager "platforms;android-35" "build-tools;36.0.0"
 
       - name: Set up Node.js
         if: ${{ inputs.build_profile == 'node' || (inputs.build_profile == 'auto' && hashFiles('source/package.json') != '') }}
@@ -78,7 +89,8 @@ jobs:
           cd source
           PROFILE="${{ inputs.build_profile }}"
           if [ "$PROFILE" = "auto" ]; then
-            if [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
+            if grep -RqsE 'com\\.android\\.(application|library)' --include='*.gradle' --include='*.gradle.kts' .; then PROFILE=android
+            elif [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
             elif [ -f pom.xml ]; then PROFILE=maven
             elif [ -f CMakeLists.txt ]; then PROFILE=cmake
             elif [ -f package.json ]; then PROFILE=node

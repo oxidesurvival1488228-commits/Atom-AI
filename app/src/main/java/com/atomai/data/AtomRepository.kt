@@ -222,12 +222,12 @@ class AtomRepository(private val database: AtomDatabase) {
     }
 
     suspend fun deleteMessageAndFollowing(messageId: String) {
-        val message = database.messageDao().getMessage(messageId) ?: return
-        val messages = database.messageDao().getMessages(message.chatId)
-        val startIndex = messages.indexOfFirst { it.id == messageId }
-        if (startIndex < 0) return
-        val removed = messages.drop(startIndex)
         database.withTransaction {
+            val message = database.messageDao().getMessage(messageId) ?: return@withTransaction
+            val messages = database.messageDao().getMessages(message.chatId)
+            val startIndex = messages.indexOfFirst { it.id == messageId }
+            if (startIndex < 0) return@withTransaction
+            val removed = messages.drop(startIndex)
             removed.forEach { item ->
                 deleteMessageAttachments(item.id)
                 database.messageDao().delete(item.id)
@@ -295,12 +295,17 @@ class AtomRepository(private val database: AtomDatabase) {
             createdAt = now
         )
 
-        database.withTransaction {
-            database.chatDao().upsert(nextChat)
-            database.memoryDao().upsert(snapshot)
-            database.messageDao().upsert(handoffNote)
+        val sourceStillExists = database.withTransaction {
+            if (database.chatDao().getChat(sourceChatId) == null) {
+                false
+            } else {
+                database.chatDao().upsert(nextChat)
+                database.memoryDao().upsert(snapshot)
+                database.messageDao().upsert(handoffNote)
+                true
+            }
         }
-        return nextChat
+        return nextChat.takeIf { sourceStillExists }
     }
 
     /**
@@ -362,10 +367,23 @@ class AtomRepository(private val database: AtomDatabase) {
             createdAt = now
         )
 
-        database.withTransaction {
-            database.memoryDao().upsert(snapshot)
-            database.chatDao().upsert(nextChat)
+        val created = database.withTransaction {
+            val currentChat = database.chatDao().getChat(chatId)
+            val currentMessages = database.messageDao().getMessages(chatId)
+            // Summarization can take time. Never attach a stale handoff to a
+            // deleted or concurrently modified source conversation.
+            if (currentChat == null || currentMessages.map { it.id } != messages.map { it.id }) {
+                false
+            } else {
+                database.memoryDao().upsert(snapshot)
+                database.chatDao().upsert(nextChat)
+                true
+            }
         }
-        return RolloverResult.Created(nextChat, snapshot)
+        return if (created) {
+            RolloverResult.Created(nextChat, snapshot)
+        } else {
+            RolloverResult.Failed("Исходный чат изменился во время переноса. Повторите отправку; исходная переписка сохранена.")
+        }
     }
 }

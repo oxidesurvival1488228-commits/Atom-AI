@@ -51,6 +51,27 @@ class AtomRepositoryContinuityTest {
     }
 
     @Test
+    fun messageOrderingIsStableWhenTimestampsMatch() = runBlocking {
+        val chat = repository.createChat("Порядок", "atom-mini")
+        val timestamp = System.currentTimeMillis()
+        val first = MessageEntity("first", chat.id, "user", "Первое", timestamp)
+        val second = MessageEntity("second", chat.id, "assistant", "Второе", timestamp)
+
+        database.messageDao().upsert(first)
+        database.messageDao().upsert(second)
+
+        assertEquals(listOf("first", "second"), repository.getMessages(chat.id).map { it.id })
+    }
+
+    @Test
+    fun continuationIsNotCreatedForDeletedSourceChat() = runBlocking {
+        val source = repository.createChat("Удалённый источник", "atom-mini")
+        repository.deleteChat(source.id)
+
+        assertNull(repository.createContinuationChat(source.id, "Не должна сохраниться"))
+    }
+
+    @Test
     fun deletingProjectRemovesChatContinuitySnapshots() = runBlocking {
         val project = repository.createProject("Тестовый проект")
         val parent = repository.createChat("Исходный чат", "atom-mini", project.id)

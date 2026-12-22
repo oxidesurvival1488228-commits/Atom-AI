@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProjectDao {
-    @Query("SELECT * FROM projects WHERE isArchived = 0 ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM projects WHERE isArchived = 0 ORDER BY updatedAt DESC, rowid DESC")
     fun observeProjects(): Flow<List<ProjectEntity>>
 
     @Query("SELECT * FROM projects WHERE id = :projectId LIMIT 1")
@@ -28,7 +28,7 @@ interface ProjectDao {
 
 @Dao
 interface ChatDao {
-    @Query("SELECT * FROM chats WHERE isArchived = 0 AND (:projectId IS NULL AND projectId IS NULL OR projectId = :projectId) ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM chats WHERE isArchived = 0 AND (:projectId IS NULL AND projectId IS NULL OR projectId = :projectId) ORDER BY updatedAt DESC, rowid DESC")
     fun observeChats(projectId: String?): Flow<List<ChatEntity>>
 
     @Query("SELECT * FROM chats WHERE projectId = :projectId")
@@ -37,7 +37,7 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE id = :chatId LIMIT 1")
     suspend fun getChat(chatId: String): ChatEntity?
 
-    @Query("SELECT * FROM chats WHERE isArchived = 0 ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM chats WHERE isArchived = 0 ORDER BY updatedAt DESC, rowid DESC")
     fun observeAllChats(): Flow<List<ChatEntity>>
 
     @Upsert
@@ -58,10 +58,10 @@ interface ChatDao {
 
 @Dao
 interface MessageDao {
-    @Query("SELECT * FROM messages WHERE chatId = :chatId ORDER BY createdAt ASC")
+    @Query("SELECT * FROM messages WHERE chatId = :chatId ORDER BY createdAt ASC, rowid ASC")
     fun observeMessages(chatId: String): Flow<List<MessageEntity>>
 
-    @Query("SELECT * FROM messages WHERE chatId = :chatId ORDER BY createdAt ASC")
+    @Query("SELECT * FROM messages WHERE chatId = :chatId ORDER BY createdAt ASC, rowid ASC")
     suspend fun getMessages(chatId: String): List<MessageEntity>
 
     @Query("SELECT * FROM messages WHERE id = :messageId LIMIT 1")
@@ -88,10 +88,10 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
     fun observeAllFiles(): Flow<List<AttachmentEntity>>
 
-    @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC")
+    @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC, rowid ASC")
     fun observeMessageAttachments(messageId: String): Flow<List<AttachmentEntity>>
 
-    @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC")
+    @Query("SELECT * FROM attachments WHERE messageId = :messageId ORDER BY createdAt ASC, rowid ASC")
     suspend fun getMessageAttachments(messageId: String): List<AttachmentEntity>
 
     @Query("SELECT * FROM attachments WHERE id = :attachmentId LIMIT 1")
@@ -112,10 +112,10 @@ interface AttachmentDao {
 
 @Dao
 interface MemoryDao {
-    @Query("SELECT * FROM memory_snapshots WHERE scopeType = :scopeType AND scopeId = :scopeId ORDER BY createdAt DESC LIMIT 1")
+    @Query("SELECT * FROM memory_snapshots WHERE scopeType = :scopeType AND scopeId = :scopeId ORDER BY createdAt DESC, rowid DESC LIMIT 1")
     suspend fun latest(scopeType: String, scopeId: String): MemorySnapshotEntity?
 
-    @Query("SELECT * FROM memory_snapshots WHERE scopeType = :scopeType AND scopeId = :scopeId ORDER BY createdAt DESC LIMIT 1")
+    @Query("SELECT * FROM memory_snapshots WHERE scopeType = :scopeType AND scopeId = :scopeId ORDER BY createdAt DESC, rowid DESC LIMIT 1")
     fun observeLatest(scopeType: String, scopeId: String): Flow<MemorySnapshotEntity?>
 
     @Upsert

@@ -33,7 +33,7 @@ The downloads are checked against the configured expected byte count and SHA-256
 
 - Image understanding is available only with Atom Max 4.0 (Gemma 4 E4B); the other two models are text-only.
 - DOC and legacy XLS are not parsed yet. Unsupported binary formats remain stored locally and are shown as attachments.
-- CPU thread count is stored in settings but is not yet passed into the LiteRT-LM backend. Context length currently controls rollover budgeting; the loaded model's own context support remains authoritative.
+- CPU thread count is applied when LiteRT-LM runs on the CPU backend. Context length controls rollover budgeting; the loaded model's own context support remains authoritative.
 - There is no voice mode.
 - A GitHub Actions debug build completed successfully for commit `27902a60c3c10b2f8a115a97f4747113813cfc40`; the `atom-ai-debug-apk` artifact is attached to [workflow run 50980172472](https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/runs/50980172472).
 - The APK is a debug build; release signing is not configured. Device-level runtime and performance testing on the Infinix Dimensity 8350 has not yet been performed.

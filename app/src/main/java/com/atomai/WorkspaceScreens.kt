@@ -59,14 +59,14 @@ fun ChatHistoryScreen(
     val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<ChatEntity?>(null) }
 
-    Column(modifier.fillMaxSize().padding(18.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
         AtomPageHeader(
             title = "История чатов",
             subtitle = "Все переписки, включая чаты внутри проектов."
         )
         Spacer(Modifier.height(14.dp))
         if (chats.isEmpty()) {
-            Text("История пока пуста.")
+            AtomPanel(modifier = Modifier.fillMaxWidth()) { Text("История пока пуста. Создайте новый чат — он появится здесь.", modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(chats, key = { it.id }) { chat ->
@@ -144,7 +144,7 @@ fun FileLibraryScreen(
         )
         Spacer(Modifier.height(14.dp))
         if (files.isEmpty()) {
-            Text("Библиотека пока пуста. Добавляйте документы в проектах или к сообщениям.")
+            AtomPanel(modifier = Modifier.fillMaxWidth()) { Text("Библиотека пока пуста. Добавляйте документы в проектах или к сообщениям.", modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(files, key = { it.id }) { file ->
@@ -551,7 +551,7 @@ fun SettingsScreen(
     fun saveCharacter(key: String, value: Int) { characterPrefs.edit().putInt(key, value).apply() }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         AtomPageHeader(

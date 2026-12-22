@@ -249,13 +249,20 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
             return failure("Не удалось создать внутреннюю папку для 3D-артефактов.")
         }
-        val output = File(outputDirectory, "atom-model-${System.currentTimeMillis()}.glb")
+        val output = File(outputDirectory, "atom-model-${UUID.randomUUID()}.glb")
         output.writeBytes(exported.bytes)
+        val previewBytes = runCatching { ScultaBridgeClient.exportPreviewPng(serverUrl, code) }.getOrNull()
+        val previewFile = previewBytes?.let { bytes ->
+            val previewDirectory = File(appContext.filesDir, "sculta/previews")
+            if (!previewDirectory.exists() && !previewDirectory.mkdirs()) null
+            else File(previewDirectory, "atom-preview-${UUID.randomUUID()}.png").also { it.writeBytes(bytes) }
+        }
         return success(
             JSONObject()
                 .put("status", "generated")
                 .put("file_name", output.name)
                 .put("internal_path", output.absolutePath)
+                .put("preview_path", previewFile?.absolutePath ?: JSONObject.NULL)
                 .put("size_bytes", exported.bytes.size)
                 .put("watertight", exported.watertight)
                 .put("non_manifold_edges", exported.nonManifoldEdges)

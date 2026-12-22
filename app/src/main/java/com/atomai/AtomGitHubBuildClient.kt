@@ -39,6 +39,16 @@ object AtomGitHubBuildClient {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("source_ref", "main") ?: "main"
 
+    fun saveProjectTreeUri(context: Context, uri: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("project_tree_uri", uri)
+            .apply()
+    }
+
+    fun loadProjectTreeUri(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("project_tree_uri", null)
+
     fun hasToken(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(TOKEN_KEY)
 

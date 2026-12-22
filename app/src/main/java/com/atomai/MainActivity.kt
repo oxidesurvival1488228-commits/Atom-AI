@@ -57,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -460,6 +462,14 @@ private fun ChatScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                if (file.mimeType.startsWith("image/")) {
+                                    AsyncImage(
+                                        model = File(file.localPath),
+                                        contentDescription = file.displayName,
+                                        modifier = Modifier.size(48.dp),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
                                 Text(
                                     "${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
                                     modifier = Modifier.weight(1f),
@@ -658,11 +668,22 @@ private fun ChatBubble(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(message.text, color = MaterialTheme.colorScheme.onSurface)
                     attachments.forEach { file ->
-                        Text(
-                            "📎 ${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (file.mimeType.startsWith("image/")) {
+                                AsyncImage(
+                                    model = File(file.localPath),
+                                    contentDescription = file.displayName,
+                                    modifier = Modifier.size(44.dp),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(
+                                "📎 ${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

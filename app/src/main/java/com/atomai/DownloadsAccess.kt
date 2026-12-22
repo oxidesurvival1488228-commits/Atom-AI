@@ -264,7 +264,7 @@ private fun readDocumentText(context: Context, uri: Uri): String {
             val count = stream.read(buffer)
             if (count < 0) break
             total += count
-            require(total <= 2 * 1024 * 1024) { "Файл больше 2 МБ; текстовый просмотр ограничен" }
+            require(total <= 8 * 1024 * 1024) { "Файл больше 8 МБ; текстовый просмотр ограничен" }
             output.write(buffer, 0, count)
         }
         return output.toByteArray().toString(Charsets.UTF_8)

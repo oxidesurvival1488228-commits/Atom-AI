@@ -749,7 +749,7 @@ private fun RichAnswerContent(answer: String) {
 
 @Composable
 private fun MermaidFlowPreview(source: String) {
-    val nodePattern = Regex("""[A-Za-z0-9_]+\\s*\\[([^]]+)]""")
+    val nodePattern = Regex("""[A-Za-z0-9_]+\s*\[([^]]+)]""")
     val nodes = nodePattern.findAll(source).map { it.groupValues[1].trim() }.distinct().take(18).toList()
     if (nodes.isEmpty()) {
         Text(source, color = MaterialTheme.colorScheme.onSurface)

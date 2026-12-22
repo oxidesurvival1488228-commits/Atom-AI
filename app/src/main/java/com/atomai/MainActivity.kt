@@ -541,15 +541,11 @@ private fun ChatScreen(
                                                 currentMessages.forEach { addAll(repository.getMessageAttachments(it.id)) }
                                             }
                                             val imagePaths = if (selectedModel?.supportsImages == true) {
-                                                referenceAttachments.filter { it.mimeType.startsWith("image/") }.map { it.localPath }
+                                                filesToSend.filter { it.mimeType.startsWith("image/") }.map { it.localPath }
                                             } else {
                                                 emptyList()
                                             }
-                                            val textReferenceAttachments = if (selectedModel?.supportsImages == true) {
-                                                referenceAttachments.filterNot { it.mimeType.startsWith("image/") }
-                                            } else {
-                                                referenceAttachments
-                                            }
+                                            val textReferenceAttachments = referenceAttachments.filterNot { it.localPath in imagePaths }
                                             val attachmentContext = AttachmentContextBuilder.build(
                                                 context = context,
                                                 attachments = textReferenceAttachments,

@@ -104,6 +104,16 @@ No project license has been added. All third-party model and library terms remai
 - Current project tools remain read-only. The Executor can inspect imported project files, but cannot yet edit files, compile projects, or run arbitrary shell commands.
 
 
+### Atom Code: reviewable project edits (initial write stage)
+
+- Atom Executor can call `project.propose_edit` with a complete replacement for an imported text file in the active project.
+- Proposals are staged in memory and shown in an in-app approval dialog with before/after previews. No project file is changed before the user explicitly approves.
+- Only active-project files are writable; chat-only attachments and binary assets remain read-only.
+- On approval, Atom verifies that the original file has not changed since the proposal was created, creates a timestamped backup under `.atom-backups`, then applies the replacement.
+- The planner role cannot stage edits. The executor cannot bypass the user approval dialog.
+- Current limits: text files up to 512 KiB, complete-file replacement rather than line-based patching, and one active in-memory proposal queue. Pending proposals are not durable across app process death.
+- No terminal, shell, compiler, APK rebuild/signing, or cloud build worker is connected yet.
+
 ## Atom Tool Engine (first executable tools)
 
 The regular chat now uses a bounded tool-call loop over the same local-model conversation. The first tool set is deliberately read-only:

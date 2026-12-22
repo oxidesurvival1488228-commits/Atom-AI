@@ -282,7 +282,7 @@ private fun GitHubPawnBuildSection() {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
-            "Безопасные ограничения: только .pwn/.pawn/.inc; до 200 файлов, 1 МБ на файл и 5 МБ суммарно. Результаты сохраняются в Atom-Pawn-Build внутри выбранной папки. Поддерживаются публичные репозитории; приватные исходники не отправляются. GitHub Actions применяет собственные лимиты.",
+            "Безопасные ограничения: только .pwn/.pawn/.inc; до 2 000 файлов, 10 МБ на файл и 100 МБ суммарно. Результаты сохраняются в Atom-Pawn-Build внутри выбранной папки. Поддерживаются публичные репозитории; приватные исходники не отправляются. GitHub Actions применяет собственные лимиты.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

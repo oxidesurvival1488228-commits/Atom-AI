@@ -90,3 +90,18 @@ No project license has been added. All third-party model and library terms remai
 - The orchestrator carries the active project identifier and project instructions into the plan so future file/build tools can operate against one project context.
 - This is a routing and execution-contract foundation, not yet an autonomous tool executor. It does not add compilers, map editors, APK patching, cloud workers, or cross-chat synchronization by itself. Those integrations must be implemented and tested separately.
 - The prompt explicitly prevents Atom from claiming file edits, compilation, tests, uploads, or deployment unless an actual connected operation succeeds.
+
+
+## Atom Tool Engine (first executable tools)
+
+The regular chat now uses a bounded tool-call loop over the same local-model conversation. The first tool set is deliberately read-only:
+
+- `project.list_files` — lists files imported into the current chat and its active project.
+- `project.read_file` — reads supported text files by attachment ID (512 KB per file).
+- `project.search_files` — searches supported text files with bounded scan size and result count.
+- Tool access is restricted to the app-private directory assigned to the current chat/project; canonical-path checks prevent path traversal and access to unrelated files.
+- Tool calls use a structured `<atom_tool_call>...` marker and are executed by the application, not by shell or model-generated code.
+- A maximum of four tool calls is allowed per user request. File contents are treated as untrusted data.
+- The same chat pipeline is used regardless of whether the user thinks of the task as general assistance or coding work.
+
+Not implemented yet: file creation/editing, diff approval UI, shell/terminal execution, compilers, APK patching/signing, game asset format adapters, cloud build workers, Git operations, or deployment. The current tool engine does not execute arbitrary project scripts.

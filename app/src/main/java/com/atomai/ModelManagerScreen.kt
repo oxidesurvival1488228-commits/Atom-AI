@@ -3,7 +3,7 @@ package com.atomai
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -197,6 +197,8 @@ private suspend fun downloadModel(
     val directory = File(context.filesDir, "models").apply { mkdirs() }
     val destination = File(directory, "${artifact.id}.litertlm")
     val temporary = File(directory, "${artifact.id}.litertlm.part")
+    ensureModelStorage(directory, artifact.expectedBytes)
+    temporary.delete()
     val connection = (URL(artifact.downloadUrl).openConnection() as HttpURLConnection).apply {
         connectTimeout = 30_000
         readTimeout = 90_000
@@ -231,8 +233,7 @@ private suspend fun downloadModel(
         if (!actualHash.equals(artifact.sha256, ignoreCase = true)) {
             error("SHA-256 не совпал. Файл отклонён.")
         }
-        if (destination.exists()) destination.delete()
-        if (!temporary.renameTo(destination)) error("Не удалось сохранить проверенную модель.")
+        promoteVerifiedModel(temporary, destination)
     } catch (error: Exception) {
         temporary.delete()
         throw error
@@ -247,6 +248,8 @@ private suspend fun importModelFile(context: Context, uri: Uri, artifact: ModelA
         val destinationDir = File(context.filesDir, "models").apply { mkdirs() }
         val temporary = File(destinationDir, "${artifact.id}.import.part")
         val destination = File(destinationDir, "${artifact.id}.litertlm")
+        ensureModelStorage(destinationDir, artifact.expectedBytes)
+        temporary.delete()
         val digest = MessageDigest.getInstance("SHA-256")
         var received = 0L
         resolver.openInputStream(uri)?.use { input ->
@@ -271,9 +274,34 @@ private suspend fun importModelFile(context: Context, uri: Uri, artifact: ModelA
             temporary.delete()
             error("SHA-256 не совпал. Файл отклонён.")
         }
-        if (destination.exists()) destination.delete()
-        if (!temporary.renameTo(destination)) error("Не удалось сохранить модель.")
+        promoteVerifiedModel(temporary, destination)
     }
+
+private fun ensureModelStorage(directory: File, requiredBytes: Long) {
+    val available = StatFs(directory.absolutePath).availableBytes
+    val safetyReserve = 256L * 1024L * 1024L
+    if (available < requiredBytes + safetyReserve) {
+        error(
+            "Недостаточно свободной памяти. Нужно примерно ${formatModelSize(requiredBytes + safetyReserve)}, " +
+                "доступно ${formatModelSize(available)}. Освободите место и повторите."
+        )
+    }
+}
+
+/** Replace an installed model only after the new file has passed size and SHA-256 checks. */
+private fun promoteVerifiedModel(temporary: File, destination: File) {
+    val backup = File(destination.parentFile, destination.name + ".backup")
+    backup.delete()
+    val hadPrevious = destination.exists()
+    if (hadPrevious && !destination.renameTo(backup)) {
+        error("Не удалось безопасно подготовить замену установленной модели.")
+    }
+    if (!temporary.renameTo(destination)) {
+        if (hadPrevious) backup.renameTo(destination)
+        error("Не удалось сохранить проверенную модель. Предыдущая версия сохранена.")
+    }
+    backup.delete()
+}
 
 private fun formatModelSize(bytes: Long): String =
     String.format("%.2f GB", bytes / 1_000_000_000.0)

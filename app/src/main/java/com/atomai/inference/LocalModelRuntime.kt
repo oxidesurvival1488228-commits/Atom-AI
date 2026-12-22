@@ -208,8 +208,12 @@ class LocalModelRuntime(context: Context) {
             }
         }
 
+    fun reportStatus(message: String?) {
+        mutableState.update { it.copy(status = message) }
+    }
+
     fun reportError(message: String) {
-        mutableState.update { it.copy(error = message) }
+        mutableState.update { it.copy(status = null, error = message) }
     }
 
     suspend fun close() = withContext(dispatcher) {

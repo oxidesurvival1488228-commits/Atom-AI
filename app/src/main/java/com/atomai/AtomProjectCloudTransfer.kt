@@ -60,6 +60,7 @@ object AtomProjectCloudTransfer {
             val commitSha = uploadSnapshot(repo, ref, branch, files, token, onProgress)
             onProgress("Отправляю ветку $branch на облачную сборку…")
             dispatch(repo, branch, selectedProfile, token)
+            AtomGitHubBuildClient.saveLastProjectBuild(context, repo, branch, selectedProfile)
             Result.success(
                 "Исходники загружены в $repo, ветка $branch (commit ${commitSha.take(10)}). " +
                     "Запущена облачная сборка профиля $selectedProfile. " +

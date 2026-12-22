@@ -183,13 +183,6 @@ private fun ChatScreen(
             runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature)
         }
     }
-    LaunchedEffect(activeChatId) {
-        activeChatId?.let { chatId ->
-            repository.getChat(chatId)?.let { chat ->
-                models.firstOrNull { it.id == chat.modelId }?.let { selectedModel = it }
-            }
-        }
-    }
     var input by remember { mutableStateOf("") }
     var showProjects by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -197,6 +190,13 @@ private fun ChatScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showModels by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeChatId) {
+        activeChatId?.let { chatId ->
+            repository.getChat(chatId)?.let { chat ->
+                models.firstOrNull { it.id == chat.modelId }?.let { selectedModel = it }
+            }
+        }
+    }
     val messageFlow = remember(activeChatId) {
         activeChatId?.let { repository.observeMessages(it) } ?: flowOf<List<MessageEntity>>(emptyList())
     }

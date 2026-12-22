@@ -20,19 +20,66 @@ data class AtomToolCall(
 )
 
 object AtomToolProtocol {
-    private val callPattern = Regex(
-        "<atom_tool_call>\\s*(\\{.*?})\\s*</atom_tool_call>",
-        setOf(RegexOption.DOT_MATCHES_ALL)
-    )
+    private const val OPEN_MARKER = "<atom_tool_call>"
+    private const val CLOSE_MARKER = "</atom_tool_call>"
 
     fun parse(modelOutput: String): AtomToolCall? {
-        val raw = callPattern.find(modelOutput)?.groupValues?.getOrNull(1) ?: return null
+        val markerStart = modelOutput.indexOf(OPEN_MARKER)
+        if (markerStart < 0) return null
+
+        val jsonStart = modelOutput.indexOfFirstNonWhitespace(markerStart + OPEN_MARKER.length)
+        if (jsonStart < 0 || modelOutput[jsonStart] != '{') return null
+
+        val jsonEnd = findJsonObjectEnd(modelOutput, jsonStart) ?: return null
+        if (modelOutput.indexOf(CLOSE_MARKER, jsonEnd) < 0) return null
+
+        val raw = modelOutput.substring(jsonStart, jsonEnd)
         return runCatching {
             val json = JSONObject(raw)
             val name = json.optString("tool").trim()
             require(name.isNotBlank())
             AtomToolCall(name, json.optJSONObject("arguments") ?: JSONObject())
         }.getOrNull()
+    }
+
+    private fun String.indexOfFirstNonWhitespace(fromIndex: Int): Int {
+        for (index in fromIndex until length) {
+            if (!this[index].isWhitespace()) return index
+        }
+        return -1
+    }
+
+    /**
+     * Finds the matching outer brace while respecting JSON strings and escapes.
+     * A non-greedy regex truncates nested argument objects and string values.
+     */
+    private fun findJsonObjectEnd(source: String, start: Int): Int? {
+        var depth = 0
+        var inString = false
+        var escaped = false
+
+        for (index in start until source.length) {
+            val char = source[index]
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    char == '\\' -> escaped = true
+                    char == '"' -> inString = false
+                }
+                continue
+            }
+
+            when (char) {
+                '"' -> inString = true
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return index + 1
+                    if (depth < 0) return null
+                }
+            }
+        }
+        return null
     }
 }
 

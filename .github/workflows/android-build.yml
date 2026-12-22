@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: Build and publish a debug APK (manual request only)
+        required: true
+        default: true
+        type: boolean
 
 concurrency:
   group: android-build-main
@@ -33,11 +39,13 @@ jobs:
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
       - name: Assemble debug APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk }}
         run: gradle --no-daemon :app:assembleDebug
 
       # Publish the APK before the optional emulator check so it remains
       # downloadable even if the hosted emulator cannot boot.
       - name: Upload debug APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk }}
         uses: actions/upload-artifact@v4
         with:
           name: atom-ai-debug-apk
@@ -45,6 +53,7 @@ jobs:
           if-no-files-found: error
 
       - name: Run emulator smoke test
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

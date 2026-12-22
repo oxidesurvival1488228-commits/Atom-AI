@@ -1,0 +1,135 @@
+name: Atom project cloud build
+run-name: Build ${{ inputs.source_repository }}@${{ inputs.source_ref }} (${{ inputs.build_profile }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repository:
+        description: Public GitHub repository in owner/name format
+        required: true
+        type: string
+      source_ref:
+        description: Branch, tag or commit
+        required: true
+        default: main
+        type: string
+      build_profile:
+        description: Project build system
+        required: true
+        default: auto
+        type: choice
+        options:
+          - auto
+          - gradle
+          - maven
+          - cmake
+          - node
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atom-project-build-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout public project source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository }}
+          ref: ${{ inputs.source_ref }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Java
+        if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'maven' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        if: ${{ inputs.build_profile == 'gradle' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '')) }}
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Set up Node.js
+        if: ${{ inputs.build_profile == 'node' || (inputs.build_profile == 'auto' && hashFiles('source/package.json') != '') }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install CMake toolchain
+        if: ${{ inputs.build_profile == 'cmake' || (inputs.build_profile == 'auto' && hashFiles('source/CMakeLists.txt') != '') }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends cmake ninja-build build-essential
+
+      - name: Detect and run selected build profile
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source
+          PROFILE="${{ inputs.build_profile }}"
+          if [ "$PROFILE" = "auto" ]; then
+            if [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
+            elif [ -f pom.xml ]; then PROFILE=maven
+            elif [ -f CMakeLists.txt ]; then PROFILE=cmake
+            elif [ -f package.json ]; then PROFILE=node
+            else
+              echo "Auto-detection found no supported build marker." >&2
+              exit 2
+            fi
+          fi
+          echo "profile=$PROFILE" >> "$GITHUB_OUTPUT"
+          mkdir -p "$GITHUB_WORKSPACE/build-output"
+          case "$PROFILE" in
+            gradle)
+              if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --no-daemon build
+              else gradle --no-daemon build
+              fi
+              find . -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.aar' -o -name '*.jar' \) -not -path './.git/*' -exec cp --parents '{}' "$GITHUB_WORKSPACE/build-output/" \;
+              ;;
+            maven)
+              mvn --batch-mode --no-transfer-progress package
+              find . -path '*/target/*' -type f \( -name '*.jar' -o -name '*.war' -o -name '*.ear' \) -exec cp --parents '{}' "$GITHUB_WORKSPACE/build-output/" \;
+              ;;
+            cmake)
+              cmake -S . -B "$GITHUB_WORKSPACE/build-output/cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release
+              cmake --build "$GITHUB_WORKSPACE/build-output/cmake" --parallel 2
+              ;;
+            node)
+              if [ -f package-lock.json ]; then npm ci
+              elif [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
+              elif [ -f yarn.lock ]; then corepack enable && yarn install --immutable
+              else npm install
+              fi
+              npm run build --if-present
+              for dir in dist build out; do
+                if [ -d "$dir" ]; then mkdir -p "$GITHUB_WORKSPACE/build-output/$dir"; cp -a "$dir/." "$GITHUB_WORKSPACE/build-output/$dir/"; fi
+              done
+              ;;
+            *)
+              echo "Unsupported build profile: $PROFILE" >&2
+              exit 2
+              ;;
+          esac
+          if [ -z "$(find "$GITHUB_WORKSPACE/build-output" -type f -print -quit)" ]; then
+            echo "Build completed but no recognized output artifact was found." >&2
+            exit 3
+          fi
+
+      - name: Upload build artifacts
+        if: always() && steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: atom-project-${{ steps.build.outputs.profile }}-${{ github.run_number }}
+          path: build-output/
+          if-no-files-found: error
+          retention-days: 14

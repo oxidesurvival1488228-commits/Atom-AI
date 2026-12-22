@@ -236,6 +236,12 @@ jobs:
               SERVER_ROOT="$(dirname "$SERVER_BIN")"
               chmod +x "$SERVER_BIN"
 
+              for runtime_dir in scriptfiles plugins components models filterscripts; do
+                if [ -d "$GITHUB_WORKSPACE/source/$runtime_dir" ]; then
+                  cp -a "$GITHUB_WORKSPACE/source/$runtime_dir" "$SERVER_ROOT/"
+                fi
+              done
+
               while IFS= read -r -d '' source; do
                 relative="${source#./}"
                 source_dir="$(dirname "$relative")"
@@ -247,11 +253,6 @@ jobs:
                 cp "$compiled" "$target"
               done < <(printf '%s\0' "${SOURCES[@]}")
 
-              for runtime_dir in scriptfiles plugins components models filterscripts; do
-                if [ -d "$GITHUB_WORKSPACE/source/$runtime_dir" ]; then
-                  cp -a "$GITHUB_WORKSPACE/source/$runtime_dir" "$SERVER_ROOT/"
-                fi
-              done
               if [ -f "$GITHUB_WORKSPACE/source/config.json" ]; then
                 cp "$GITHUB_WORKSPACE/source/config.json" "$SERVER_ROOT/config.json"
               elif [ -f "$GITHUB_WORKSPACE/source/server.cfg" ]; then

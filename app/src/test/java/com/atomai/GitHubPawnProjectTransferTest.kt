@@ -22,6 +22,6 @@ class GitHubPawnProjectTransferTest {
 
     @Test
     fun normalizesWindowsSeparators() {
-        assertTrue(GitHubPawnProjectTransfer.supportedSource("pawno\\\\include\\\\a_samp.inc"))
+        assertTrue(GitHubPawnProjectTransfer.supportedSource("pawno\\include\\a_samp.inc"))
     }
 }

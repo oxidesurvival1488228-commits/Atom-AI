@@ -210,12 +210,6 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         }
     }
 
-    companion object {
-        private const val MAX_PENDING_EDITS = 20
-        private const val MAX_PENDING_BYTES = 24L * 1024L * 1024L
-    }
-
-
     suspend fun execute(call: AtomToolCall): AtomToolResult = withContext(Dispatchers.IO) {
         try {
             when (call.name) {
@@ -624,6 +618,9 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
     private fun failure(message: String) = AtomToolResult(false, message)
 
     companion object {
+        private const val MAX_PENDING_EDITS = 20
+        private const val MAX_PENDING_BYTES = 24L * 1024L * 1024L
+
         fun systemInstructions(): String {
             return """
                 ATOM TOOL ENGINE

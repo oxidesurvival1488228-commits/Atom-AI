@@ -5,6 +5,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.util.zip.ZipInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -71,6 +74,169 @@ object AtomProjectCloudTransfer {
         } catch (error: Exception) {
             Result.failure(error)
         }
+    }
+
+
+    suspend fun downloadLatestArtifact(
+        context: Context,
+        treeUri: Uri,
+        onProgress: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val lastBuild = AtomGitHubBuildClient.loadLastProjectBuild(context)
+                ?: error("Atom ещё не запускал облачную сборку проекта.")
+            val token = AtomGitHubBuildClient.readToken(context)
+            val repositoryPath = "/repos/$TARGET_REPOSITORY"
+            fun apiGet(path: String): JSONObject {
+                val connection = (URL("https://api.github.com$path").openConnection() as HttpURLConnection)
+                try {
+                    connection.connectTimeout = 20_000
+                    connection.readTimeout = 45_000
+                    connection.setRequestProperty("Accept", "application/vnd.github+json")
+                    connection.setRequestProperty("Authorization", "Bearer $token")
+                    connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    connection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                    val code = connection.responseCode
+                    val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) error("GitHub API HTTP $code: $body")
+                    return JSONObject(body)
+                } finally { connection.disconnect() }
+            }
+            onProgress("Ищу запуск сборки проекта…")
+            val runs = apiGet("$repositoryPath/actions/workflows/project-cloud-build.yml/runs?per_page=50")
+                .optJSONArray("workflow_runs") ?: JSONArray()
+            val expectedTitle = "${lastBuild.first}@${lastBuild.second}"
+            val run = (0 until runs.length()).map { runs.getJSONObject(it) }
+                .firstOrNull { it.optString("display_title").contains(expectedTitle) }
+                ?: error("Запуск для ${lastBuild.first}@${lastBuild.second} пока не найден.")
+            if (run.optString("status") != "completed" || run.optString("conclusion") != "success") {
+                error("Сборка ещё не завершилась успешно. Статус: ${run.optString("status")}; результат: ${run.optString("conclusion")}.")
+            }
+            val runId = run.getLong("id")
+            val artifacts = apiGet("$repositoryPath/actions/runs/$runId/artifacts?per_page=50")
+                .optJSONArray("artifacts") ?: JSONArray()
+            val artifact = (0 until artifacts.length()).map { artifacts.getJSONObject(it) }
+                .firstOrNull { !it.optBoolean("expired") }
+                ?: error("Успешная сборка не содержит доступных артефактов.")
+            val artifactId = artifact.getLong("id")
+            val artifactName = artifact.optString("name", "build-artifact")
+            onProgress("Скачиваю артефакт $artifactName…")
+            val downloadUrl = "https://api.github.com$repositoryPath/actions/artifacts/$artifactId/zip"
+            val redirectConnection = (URL(downloadUrl).openConnection() as HttpURLConnection)
+            val location: String
+            try {
+                redirectConnection.instanceFollowRedirects = false
+                redirectConnection.connectTimeout = 20_000
+                redirectConnection.readTimeout = 30_000
+                redirectConnection.setRequestProperty("Accept", "application/vnd.github+json")
+                redirectConnection.setRequestProperty("Authorization", "Bearer $token")
+                redirectConnection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                redirectConnection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                val code = redirectConnection.responseCode
+                if (code !in 300..399) error("GitHub не выдал ссылку на ZIP артефакта (HTTP $code).")
+                location = redirectConnection.getHeaderField("Location")
+                    ?: error("GitHub не вернул временную ссылку на артефакт.")
+            } finally { redirectConnection.disconnect() }
+
+            val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+            val rootDocument = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+            val folderName = "Atom-Build-${lastBuild.second.take(48).replace('/', '-')}"
+            val outputFolder = findOrCreateDirectory(context, treeUri, rootDocument, folderName)
+            val artifactConnection = (URL(location).openConnection() as HttpURLConnection)
+            var downloaded = 0L
+            var extracted = 0L
+            var entries = 0
+            try {
+                artifactConnection.connectTimeout = 20_000
+                artifactConnection.readTimeout = 60_000
+                artifactConnection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                if (artifactConnection.responseCode !in 200..299) {
+                    error("Не удалось скачать артефакт (HTTP ${artifactConnection.responseCode}).")
+                }
+                ZipInputStream(BufferedInputStream(artifactConnection.inputStream)).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        entries++
+                        require(entries <= 500) { "В артефакте больше 500 элементов." }
+                        val raw = entry.name.replace('\\\\', '/')
+                        val parts = raw.split('/').filter { it.isNotEmpty() }
+                        require(parts.isNotEmpty() && parts.none { it == "." || it == ".." || it.startsWith(".") }) {
+                            "Артефакт содержит небезопасный путь: ${entry.name}"
+                        }
+                        var parent = outputFolder
+                        for (segment in parts.dropLast(1)) {
+                            parent = findOrCreateDirectory(context, treeUri, parent, segment)
+                        }
+                        if (entry.isDirectory) {
+                            findOrCreateDirectory(context, treeUri, parent, parts.last())
+                        } else {
+                            val fileUri = DocumentsContract.createDocument(
+                                context.contentResolver,
+                                parent,
+                                "application/octet-stream",
+                                parts.last()
+                            ) ?: error("Не удалось создать файл ${entry.name} в папке результата.")
+                            try {
+                                context.contentResolver.openOutputStream(fileUri, "w")?.use { rawOutput ->
+                                    BufferedOutputStream(rawOutput).use { output ->
+                                        val buffer = ByteArray(16 * 1024)
+                                        while (true) {
+                                            val count = zip.read(buffer)
+                                            if (count < 0) break
+                                            downloaded += count
+                                            extracted += count
+                                            require(downloaded <= 200L * 1024L * 1024L &&
+                                                extracted <= 200L * 1024L * 1024L) {
+                                                "Артефакт превышает лимит 200 МБ."
+                                            }
+                                            output.write(buffer, 0, count)
+                                        }
+                                    }
+                                } ?: error("Не удалось записать файл ${entry.name}.")
+                            } catch (error: Exception) {
+                                runCatching { DocumentsContract.deleteDocument(context.contentResolver, fileUri) }
+                                throw error
+                            }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+            } finally { artifactConnection.disconnect() }
+            Result.success("Артефакт $artifactName распакован в папку $folderName выбранного каталога. Элементов: $entries; данных: ${downloaded / (1024 * 1024)} МБ.")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    private fun findOrCreateDirectory(
+        context: Context,
+        treeUri: Uri,
+        parentUri: Uri,
+        name: String
+    ): Uri {
+        val parentId = DocumentsContract.getDocumentId(parentUri)
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        context.contentResolver.query(
+            children,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE),
+            null, null, null
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameColumn) == name &&
+                    cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(idColumn))
+                }
+            }
+        }
+        return DocumentsContract.createDocument(
+            context.contentResolver, parentUri, DocumentsContract.Document.MIME_TYPE_DIR, name
+        ) ?: error("Не удалось создать папку $name.")
     }
 
     private fun readProject(context: Context, treeUri: Uri): List<SourceFile> {

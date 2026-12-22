@@ -113,7 +113,7 @@ No project license has been added. All third-party model and library terms remai
 - The Executor can also stage new text files with `project.propose_create`; relative paths are constrained to the active project, existing paths are rejected, and parent folders are created only after approval.
 - `project.list_backups` lists backups for the selected project file; `project.propose_restore` stages a restoration preview. Approval creates a fresh backup of the current version before restoring.
 - The planner role cannot stage edits, file creation or restoration. The executor cannot bypass the user approval dialog.
-- Current limits: text files up to 512 KiB, complete-file replacement rather than line-based patching, and one active in-memory proposal queue. Pending proposals are not durable across app process death.
+- Current limits: text files up to 8 MiB, complete-file replacement rather than line-based patching, and one active in-memory proposal queue. File search scans up to 32 MiB per request. Pending proposals are not durable across app process death.
 - No terminal, shell, compiler, APK rebuild/signing, or cloud build worker is connected yet.
 
 ## Pawn cloud compiler
@@ -128,7 +128,7 @@ A separate GitHub Actions workflow compiles `.pwn` and `.pawn` files without run
 
 Atom Tool Engine also exposes `project.inspect_build`: it identifies Pawn, Gradle/Android, Unity, CMake, Maven, Node.js and .NET project markers from the imported project tree and returns command examples. This is inspection only; no build scripts or shell commands run on the phone.
 
-Atom's Android settings now provide a complete Pawn transfer flow: choose a local folder with the Storage Access Framework, upload only `.pwn`, `.pawn` and `.inc` files to a new branch via Git's data API, trigger this workflow, poll the matching run, download its artifact and extract `.amx` plus logs into `Atom-Pawn-Build` under the selected folder. Limits: 200 files, 1 MiB per file, 5 MiB total source, 40 MiB downloaded artifact. The workflow still compiles Pawn only; Java, C/C++, Unity and APK builds need separate runners.
+Atom's Android settings now provide a complete Pawn transfer flow: choose a local folder with the Storage Access Framework, upload only `.pwn`, `.pawn` and `.inc` files to a new branch via Git's data API, trigger this workflow, poll the matching run, download its artifact and extract `.amx` plus logs into `Atom-Pawn-Build` under the selected folder. Transfer limits: 2,000 source files, 10 MiB per file, 100 MiB total source, and 200 MiB downloaded/extracted artifact. The workflow still compiles Pawn only; Java, C/C++, Unity and APK builds need separate runners.
 
 ## Запуск Pawn-сборки из Android-приложения
 
@@ -139,14 +139,14 @@ Atom's Android settings now provide a complete Pawn transfer flow: choose a loca
 - Выберите локальную папку проекта и нажмите «Загрузить проект, собрать и вернуть .amx». Atom создаст отдельную ветку с исходниками, запустит `workflow_dispatch`, дождётся результата и автоматически сохранит `.amx` и логи в `Atom-Pawn-Build`.
 - При необходимости откройте GitHub Actions по ссылке из настроек и проверьте журналы запуска.
 
-Ограничения: поддерживаются публичные репозитории; приватные исходники не передаются. Передаются только `.pwn`, `.pawn` и `.inc`; лимиты — 200 файлов, 1 МиБ на файл, 5 МиБ суммарно; размер скачиваемого артефакта ограничен 40 МиБ. Токен нужен для записи исходников и запуска workflow. Учитывайте бесплатные лимиты GitHub Actions.
+Ограничения: поддерживаются публичные репозитории; приватные исходники не передаются. Передаются только `.pwn`, `.pawn` и `.inc`; лимиты — 2 000 файлов, 10 МиБ на файл, 100 МиБ суммарно; скачиваемый и распакованный артефакт ограничен 200 МиБ. Токен нужен для записи исходников и запуска workflow. Учитывайте бесплатные лимиты GitHub Actions.
 
 ## Atom Tool Engine (first executable tools)
 
 The regular chat now uses a bounded tool-call loop over the same local-model conversation. The Executor can inspect files and stage changes for explicit user approval:
 
 - `project.list_files` — lists files imported into the current chat and its active project.
-- `project.read_file` — reads supported text files by attachment ID (512 KB per file).
+- `project.read_file` — reads supported text files by attachment ID (8 MB per file).
 - `project.search_files` — searches supported text files with bounded scan size and result count.
 - `project.propose_edit` — stages a complete replacement for an active-project text file; the app previews it and requires explicit approval before writing.
 - `project.propose_create` — stages a new supported text file at a relative path inside the active project; the app requires approval before creating it.

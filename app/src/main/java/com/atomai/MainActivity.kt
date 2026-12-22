@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -654,6 +655,18 @@ private fun ChatScreen(
             },
             containerColor = Color.Transparent
         ) { innerPadding ->
+            Crossfade(
+                targetState = when {
+                    showProjects -> "projects"
+                    showHistory -> "history"
+                    showLibrary -> "library"
+                    showModels -> "models"
+                    showLauncherStudio -> "launcher"
+                    showSettings -> "settings"
+                    else -> "chat"
+                },
+                label = "main-screen-transition"
+            ) { _ ->
             when {
                 showProjects -> ProjectsScreen(
                     repository = repository,
@@ -1160,6 +1173,7 @@ private fun ChatScreen(
                         }
                     }
                 }
+            }
             }
             }
         }

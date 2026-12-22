@@ -157,18 +157,19 @@ jobs:
           import configparser
           config = configparser.ConfigParser()
           config.read("export_presets.cfg")
-          for section in config.sections():
-              if section.startswith("preset.") and config.get(section, "name", fallback="").strip():
-                  print(config.get(section, "name").strip())
-                  break
+          names = [
+              config.get(section, "name", fallback="").strip()
+              for section in config.sections()
+              if section.startswith("preset.")
+          ]
+          preset = next((name for name in names if "linux" in name.lower() or "x11" in name.lower()), "")
+          if not preset:
+              raise SystemExit("No Linux/X11 export preset found. Add one in Godot's Export dialog.")
+          print(preset)
           PY
           )"
-              if [ -z "$PRESET" ]; then
-                echo "No named export preset was found in export_presets.cfg." >&2
-                exit 2
-              fi
               mkdir -p "$GITHUB_WORKSPACE/build-output"
-              godot --headless --path . --export-release "$PRESET" "$GITHUB_WORKSPACE/build-output/game"
+              godot --headless --path . --export-release "$PRESET" "$GITHUB_WORKSPACE/build-output/game.x86_64"
               ;;
             node)
               if [ -f package-lock.json ]; then npm ci

@@ -446,6 +446,7 @@ private fun ChatScreen(
     }
     var input by remember { mutableStateOf("") }
     var showProjects by remember { mutableStateOf(false) }
+    var showAtomCode by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -518,20 +519,20 @@ private fun ChatScreen(
                     label = { Text("Новый чат", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null) },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels && !showLauncherStudio,
-                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Проекты", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
-                    selected = showProjects && selectedModel?.id != "atom-code",
-                    onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
+                    selected = showProjects && !showAtomCode,
+                    onClick = { showProjects = true; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Atom Code", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Code, contentDescription = null) },
-                    selected = showProjects && selectedModel?.id == "atom-code",
+                    selected = showAtomCode,
                     onClick = {
                         requestedModelId = "atom-code"
                         val codeModel = models.firstOrNull { it.id == "atom-code" }
@@ -539,6 +540,7 @@ private fun ChatScreen(
                         if (codeModel != null && installedCode.isFile && installedCode.length() == 3433083824L) {
                             selectedModel = codeModel
                             showProjects = true
+                            showAtomCode = true
                             showHistory = false
                             showLibrary = false
                             showSettings = false
@@ -546,6 +548,7 @@ private fun ChatScreen(
                         } else {
                             showModels = true
                             showProjects = false
+                            showAtomCode = false
                             showHistory = false
                             showLibrary = false
                             showSettings = false
@@ -724,7 +727,7 @@ private fun ChatScreen(
         ) { innerPadding ->
             Crossfade(
                 targetState = when {
-                    showProjects -> if (selectedModel?.id == "atom-code") "atom-code" else "projects"
+                    showProjects -> if (showAtomCode) "atom-code" else "projects"
                     showHistory -> "history"
                     showLibrary -> "library"
                     showModels -> "models"
@@ -737,9 +740,9 @@ private fun ChatScreen(
             when {
                 showProjects -> ProjectsScreen(
                     repository = repository,
-                    defaultModelId = selectedModel?.id ?: "atom-mini",
-                    screenTitle = if (selectedModel?.id == "atom-code") "Atom Code" else "Проекты",
-                    screenSubtitle = if (selectedModel?.id == "atom-code") "Среда разработки · проекты, исходники и сборки" else "Рабочие пространства с отдельной памятью и файлами",
+                    defaultModelId = if (showAtomCode) "atom-code" else "atom-mini",
+                    screenTitle = if (showAtomCode) "Atom Code" else "Проекты",
+                    screenSubtitle = if (showAtomCode) "Среда разработки · проекты, исходники и сборки" else "Рабочие пространства с отдельной памятью и файлами",
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     onOpenChat = { chatId -> activeChatId = chatId; showProjects = false; showHistory = false; showLibrary = false; showSettings = false }
                 )
@@ -758,7 +761,7 @@ private fun ChatScreen(
                         requestedModelId = modelId
                         context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("initialModelSetupComplete", true).apply()
                         setupComplete = true
-                        if (modelId == "atom-code") showProjects = true
+                        if (modelId == "atom-code") { showProjects = true; showAtomCode = true } else { showAtomCode = false }
                         activeChatId?.let { chatId ->
                             scope.launch { repository.updateChatModel(chatId, modelId) }
                         }

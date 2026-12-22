@@ -90,7 +90,14 @@ class AtomToolEngine(
     private suspend fun inspectBuild(): AtomToolResult {
         val files = accessibleFiles().filter { !projectId.isNullOrBlank() && it.projectId == projectId }
         if (files.isEmpty()) return failure("В активном проекте пока нет импортированных файлов для анализа сборки.")
-        val profile = ProjectBuildInspector.inspect(files.map { it.displayName })
+        val root = File(appContext.filesDir, "projects/$projectId").canonicalFile
+        val projectPaths = files.map { entry ->
+            val source = safeAccessibleFile(entry)
+            if (source != null && source.canonicalPath.startsWith(root.path + File.separator)) {
+                source.relativeTo(root).invariantSeparatorsPath
+            } else entry.displayName
+        }
+        val profile = ProjectBuildInspector.inspect(projectPaths)
         val json = JSONArray()
         profile.forEach { item ->
             json.put(JSONObject()

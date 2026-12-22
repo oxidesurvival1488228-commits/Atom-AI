@@ -39,6 +39,10 @@ class AtomRepository(private val database: AtomDatabase) {
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeProjectFiles(projectId)
     suspend fun getProjectFiles(projectId: String): List<AttachmentEntity> = database.attachmentDao().getProjectFiles(projectId)
     suspend fun getMessageAttachments(messageId: String): List<AttachmentEntity> = database.attachmentDao().getMessageAttachments(messageId)
+    suspend fun getChatFiles(chatId: String): List<AttachmentEntity> =
+        database.messageDao().getMessages(chatId).flatMap { message ->
+            database.attachmentDao().getMessageAttachments(message.id)
+        }
     fun observeProjectMemory(projectId: String): Flow<MemorySnapshotEntity?> = database.memoryDao().observeLatest("PROJECT", projectId)
     suspend fun saveMemory(snapshot: MemorySnapshotEntity, summary: String) {
         database.memoryDao().upsert(snapshot.copy(summary = summary, tokenEstimate = ContextWindowPolicy.estimateTokens(summary), createdAt = System.currentTimeMillis()))

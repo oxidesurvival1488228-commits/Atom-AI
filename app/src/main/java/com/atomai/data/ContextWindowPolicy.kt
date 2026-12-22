@@ -8,8 +8,14 @@ object ContextWindowPolicy {
     fun effectiveContextLength(requestedTokens: Int, modelLimitTokens: Int): Int =
         minOf(requestedTokens.coerceAtLeast(1), modelLimitTokens.coerceAtLeast(1))
 
+    /**
+     * Conservative fallback estimate used only for rollover decisions.
+     * The model tokenizer is not exposed by the current runtime; three characters
+     * per token (rounded up) reduces under-counting for Cyrillic and mixed-language
+     * conversations compared with the common English-oriented 4-char heuristic.
+     */
     fun estimateTokens(text: String): Int =
-        (text.length / 4.0).toInt().coerceAtLeast(0)
+        if (text.isEmpty()) 0 else (text.length + 2) / 3
 
     fun rolloverThreshold(
         contextLength: Int,

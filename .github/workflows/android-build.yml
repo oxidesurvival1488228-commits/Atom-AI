@@ -39,13 +39,11 @@ jobs:
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
       - name: Assemble debug APK
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]')) }}
         run: gradle --no-daemon :app:assembleDebug
 
       # Publish the APK before the optional emulator check so it remains
       # downloadable even if the hosted emulator cannot boot.
       - name: Upload debug APK
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]')) }}
         uses: actions/upload-artifact@v4
         with:
           name: atom-ai-debug-apk
@@ -53,7 +51,6 @@ jobs:
           if-no-files-found: error
 
       - name: Run emulator smoke test
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]')) }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

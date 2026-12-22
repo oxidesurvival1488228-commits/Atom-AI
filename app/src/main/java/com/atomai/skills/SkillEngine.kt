@@ -71,9 +71,9 @@ object SkillEngine {
         SkillSource("yevhens-hue", "claude-skills-starter-kit", setOf("ai", "security", "testing", "programming", "backend", "automation", "docs"), "AI and security skills"),
         SkillSource("anthropics", "skills", setOf("documents", "docs"), "Document and productivity skills"),
         SkillSource("dashersw", "liquid-glass-js", setOf("design"), "Liquid glass visual effects"),
-        SkillSource("paper-design", "liquid-logo", setOf("design", "media"), "Animated visual identity"),
-        SkillSource("ruucm", "shadergradient", setOf("design", "media"), "Shader and gradient design"),
-        SkillSource("pmndrs", "react-three-fiber", setOf("design", "media", "games"), "Interactive 3D graphics"),
+        SkillSource("paper-design", "liquid-logo", setOf("design", "media", "three_d"), "Animated visual identity"),
+        SkillSource("ruucm", "shadergradient", setOf("design", "media", "three_d"), "Shader and gradient design"),
+        SkillSource("pmndrs", "react-three-fiber", setOf("design", "media", "games", "three_d"), "Interactive 3D graphics"),
         SkillSource("fockus", "claude-skill-find-skill", setOf("discovery"), "Skill discovery"),
         SkillSource("fabioKoruja00", "claude-skill-find-skill", setOf("discovery"), "Skill discovery"),
         SkillSource("Emily27-alt", "find-skill", setOf("discovery"), "Skill discovery"),
@@ -102,7 +102,8 @@ object SkillEngine {
         "documents" to listOf("pdf", "docx", "xlsx", "excel", "word", "документ", "таблиц", "презентац", "csv", "архив", "zip"),
         "security" to listOf("безопас", "уязвим", "шифр", "авторизац", "токен", "owasp", "защит"),
         "automation" to listOf("автомат", "workflow", "сценар", "расписан", "фонов", "повторяющ"),
-        "media" to listOf("изображен", "картин", "видео", "аудио", "график", "3d", "моделирован", "текстур", "логотип"),
+        "three_d" to listOf("3d", "three.js", "threejs", "sculta", "скульта", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
+        "media" to listOf("изображен", "картин", "видео", "аудио", "график", "моделирован", "текстур", "логотип"),
         "testing" to listOf("тест", "провер", "debug", "ошибк", "отлад", "quality", "lint"),
         "docs" to listOf("документац", "readme", "описан проекта", "техническ анализ", "архитектур")
     )
@@ -159,7 +160,7 @@ object SkillEngine {
     private fun catalogCategory(source: SkillSource, path: String): String {
         val normalized = path.lowercase(Locale.ROOT)
         val inferred = listOf(
-            "android", "design", "web", "games", "ai", "backend", "git", "build",
+            "android", "design", "web", "games", "three_d", "ai", "backend", "git", "build",
             "documents", "security", "automation", "media", "testing", "docs",
             "pawn", "samp", "crmp", "openmp", "plugins"
         ).firstOrNull { normalized.contains(it) }

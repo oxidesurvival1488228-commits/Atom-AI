@@ -660,6 +660,7 @@ private fun ChatScreen(
                                                 projectInstructions,
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
                                                 skillSelection?.instructions.orEmpty(),
+                                                buildCharacterInstructions(context),
                                                 if (visualizationsEnabled) VISUALIZATION_RESPONSE_INSTRUCTIONS else ""
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
@@ -970,4 +971,28 @@ private fun LiquidAtom(
             center = Offset(center.x + radius * 0.12f, center.y - radius * 0.10f)
         )
     }
+}
+
+
+private fun buildCharacterInstructions(context: Context): String {
+    val prefs = context.getSharedPreferences("atom-ai-character", Context.MODE_PRIVATE)
+    val style = prefs.getString("style", "По умолчанию") ?: "По умолчанию"
+    fun level(key: String, default: Int) = prefs.getInt(key, default).coerceIn(0, 100)
+    fun scale(value: Int, low: String, medium: String, high: String): String =
+        when {
+            value < 34 -> low
+            value < 68 -> medium
+            else -> high
+        }
+    return """
+        Настройки характера Atom (соблюдай их в каждом ответе):
+        Стиль: $style.
+        Дружелюбие: ${scale(level("friendliness", 55), "сдержанное и нейтральное", "доброжелательное", "очень тёплое и общительное")}.
+        Энтузиазм: ${scale(level("enthusiasm", 65), "спокойный", "умеренно энергичный", "выраженно энергичный")}.
+        Структура: ${scale(level("structure", 55), "предпочитай обычный текст", "используй структуру по необходимости", "активно используй заголовки и списки")}.
+        Эмодзи: ${scale(level("emojis", 15), "не используй", "используй изредка", "используй уместно и регулярно")}.
+        Подробность: ${scale(level("detail", 55), "отвечай кратко", "давай сбалансированные объяснения", "раскрывай тему подробно")}.
+        Юмор: ${scale(level("humor", 30), "без шуток и иронии", "лёгкий юмор иногда уместен", "добавляй уместный юмор и мягкую иронию")}.
+        Эти предпочтения регулируют только подачу, а не точность, безопасность или честность ответа.
+    """.trimIndent()
 }

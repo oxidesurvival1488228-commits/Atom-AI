@@ -125,7 +125,7 @@ fun AtomStudioScreen(modifier: Modifier = Modifier) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AtomSectionTitle("3D и моделирование")
                 Text(
-                    "Внешний Sculta-сервер удалён. Atom может помогать проектировать геометрию, писать Blender Python-скрипты и готовить форматы моделей, но фактический экспорт зависит от доступного локального инструмента.",
+                    "Atom помогает проектировать геометрию, писать Blender Python-скрипты и готовить форматы моделей. Фактический экспорт выполняется через доступный локальный инструмент.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

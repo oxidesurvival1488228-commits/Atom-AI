@@ -141,31 +141,69 @@ object AtomGitHubBuildClient {
     suspend fun latestProjectBuildStatus(context: Context): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val token = readToken(context)
-            val connection = (URL("https://api.github.com/repos/$TARGET_REPOSITORY/actions/workflows/project-cloud-build.yml/runs?per_page=20")
-                .openConnection() as HttpURLConnection)
-            try {
-                connection.requestMethod = "GET"
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 20_000
-                connection.setRequestProperty("Accept", "application/vnd.github+json")
-                connection.setRequestProperty("Authorization", "Bearer $token")
-                connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                connection.setRequestProperty("User-Agent", "Atom-AI-Android")
-                val status = connection.responseCode
-                val response = (if (status in 200..299) connection.inputStream else connection.errorStream)
-                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
-                if (status !in 200..299) throw IOException("GitHub API returned HTTP $status: $response")
-                val runs = JSONObject(response).optJSONArray("workflow_runs") ?: org.json.JSONArray()
-                if (runs.length() == 0) return@runCatching "Для универсальной облачной сборки пока нет запусков."
-                val run = runs.getJSONObject(0)
-                val runStatus = run.optString("status", "unknown")
-                val conclusion = run.optString("conclusion").takeIf { it.isNotBlank() && it != "null" } ?: "ещё не определён"
-                val title = run.optString("display_title", run.optString("name", "Atom project build"))
-                val url = run.optString("html_url")
-                "Последняя сборка: $title\\nСтатус: $runStatus\\nРезультат: $conclusion\\nRun ID: ${run.optLong("id")}\\nСсылка: $url"
-            } finally {
-                connection.disconnect()
+            fun get(path: String): String {
+                val connection = (URL("https://api.github.com$path").openConnection() as HttpURLConnection)
+                try {
+                    connection.requestMethod = "GET"
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 45_000
+                    connection.setRequestProperty("Accept", "application/vnd.github+json")
+                    connection.setRequestProperty("Authorization", "Bearer $token")
+                    connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    connection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                    val code = connection.responseCode
+                    val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) throw IOException("GitHub API HTTP $code: $response")
+                    return response
+                } finally {
+                    connection.disconnect()
+                }
             }
+
+            val runs = JSONObject(get(
+                "/repos/$TARGET_REPOSITORY/actions/workflows/project-cloud-build.yml/runs?per_page=20"
+            )).optJSONArray("workflow_runs") ?: org.json.JSONArray()
+            if (runs.length() == 0) return@runCatching "Для универсальной облачной сборки пока нет запусков."
+            val run = runs.getJSONObject(0)
+            val runId = run.optLong("id")
+            val runStatus = run.optString("status", "unknown")
+            val conclusion = run.optString("conclusion").takeIf { it.isNotBlank() && it != "null" } ?: "ещё не определён"
+            val title = run.optString("display_title", run.optString("name", "Atom project build"))
+            val url = run.optString("html_url")
+            val report = StringBuilder()
+                .append("Последняя сборка: $title\\n")
+                .append("Статус: $runStatus\\nРезультат: $conclusion\\n")
+                .append("Run ID: $runId\\nСсылка: $url")
+
+            if (runStatus == "completed") {
+                val jobs = JSONObject(get(
+                    "/repos/$TARGET_REPOSITORY/actions/runs/$runId/jobs?per_page=50"
+                )).optJSONArray("jobs") ?: org.json.JSONArray()
+                val failedJobs = (0 until jobs.length()).map { jobs.getJSONObject(it) }
+                    .filter { it.optString("conclusion") == "failure" }
+                failedJobs.forEach { job ->
+                    val jobId = job.optLong("id")
+                    report.append("\\n\\nОшибка в задаче: ").append(job.optString("name"))
+                    val logs = runCatching {
+                        get("/repos/$TARGET_REPOSITORY/actions/jobs/$jobId/logs")
+                    }.getOrDefault("Не удалось получить журнал задачи.")
+                    val compact = logs.takeLast(12_000)
+                    report.append("\\nЖурнал (последние символы):\\n").append(compact)
+                }
+                val artifacts = JSONObject(get(
+                    "/repos/$TARGET_REPOSITORY/actions/runs/$runId/artifacts?per_page=50"
+                )).optJSONArray("artifacts") ?: org.json.JSONArray()
+                for (index in 0 until artifacts.length()) {
+                    val artifact = artifacts.getJSONObject(index)
+                    if (!artifact.optBoolean("expired")) {
+                        report.append("\\nАртефакт: ")
+                            .append(artifact.optString("name"))
+                            .append(" (ID ").append(artifact.optLong("id")).append(")")
+                    }
+                }
+            }
+            report.toString()
         }
     }
 

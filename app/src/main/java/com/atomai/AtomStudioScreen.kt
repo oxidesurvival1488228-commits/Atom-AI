@@ -168,13 +168,11 @@ plate = box(80, 40, 8)
             .orEmpty()
             .filter { it.isFile && it.extension.equals("glb", ignoreCase = true) }
             .sortedByDescending { it.lastModified() }
-    }
-    LaunchedEffect(Unit) {
-        refreshGeneratedArtifacts()
         previewFile = File(context.filesDir, "sculta/previews").listFiles()
             .orEmpty().filter { it.isFile && it.extension.equals("png", true) }
             .maxByOrNull { it.lastModified() }
     }
+    LaunchedEffect(Unit) { refreshGeneratedArtifacts() }
 
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("model/gltf-binary")

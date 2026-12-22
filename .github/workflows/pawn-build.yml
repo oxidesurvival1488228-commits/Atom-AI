@@ -1,0 +1,117 @@
+name: Pawn cloud compile
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.pwn'
+      - '**.pawn'
+      - '**.inc'
+      - '.github/workflows/pawn-build.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.pwn'
+      - '**.pawn'
+      - '**.inc'
+      - '.github/workflows/pawn-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pawn-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-pawn:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout project sources
+        uses: actions/checkout@v4
+        with:
+          path: project
+
+      - name: Checkout pinned Pawn Community Compiler
+        uses: actions/checkout@v4
+        with:
+          repository: pawn-lang/compiler
+          ref: 134ad7a836c581546665340aedb59efd4636e269
+          path: pawn-compiler
+
+      - name: Install isolated compiler build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends cmake make gcc-multilib g++-multilib
+
+      - name: Build Pawn compiler
+        run: |
+          cmake -S pawn-compiler/source/compiler -B "$RUNNER_TEMP/pawn-compiler-build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS=-m32 \
+            -DCMAKE_EXE_LINKER_FLAGS=-m32 \
+            -DCMAKE_SHARED_LINKER_FLAGS=-m32
+          cmake --build "$RUNNER_TEMP/pawn-compiler-build" --target pawncc --parallel 2
+          test -x "$RUNNER_TEMP/pawn-compiler-build/pawncc"
+          "$RUNNER_TEMP/pawn-compiler-build/pawncc" 2>&1 | head -n 8 || true
+
+      - name: Compile Pawn source files
+        id: compile
+        shell: bash
+        run: |
+          set -uo pipefail
+          cd project
+          COMPILER="$RUNNER_TEMP/pawn-compiler-build/pawncc"
+          OUTPUT="$GITHUB_WORKSPACE/pawn-build"
+          mkdir -p "$OUTPUT"
+          mapfile -d '' SOURCES < <(
+            find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) \
+              -not -path './.git/*' -not -path './.github/*' -print0 | sort -z
+          )
+          if [ "${#SOURCES[@]}" -eq 0 ]; then
+            echo "No .pwn or .pawn sources were found." | tee "$OUTPUT/summary.txt"
+            echo "compiled=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mapfile -d '' INCLUDE_DIRS < <(find . -type d -iname include -not -path './.git/*' -print0 | sort -z)
+          failures=0
+          compiled=0
+          for source in "${SOURCES[@]}"; do
+            relative="${source#./}"
+            source_dir="$(dirname "$relative")"
+            filename="$(basename "$relative")"
+            stem="${filename%.*}"
+            target_dir="$OUTPUT/$source_dir"
+            mkdir -p "$target_dir"
+            target="$target_dir/$stem.amx"
+            log="$target_dir/$stem.log"
+            args=("-i$GITHUB_WORKSPACE/project/$source_dir" "-i$GITHUB_WORKSPACE/pawn-compiler/include")
+            for include_dir in "${INCLUDE_DIRS[@]}"; do
+              args+=("-i$GITHUB_WORKSPACE/project/$include_dir")
+            done
+            echo "Compiling $relative"
+            if (cd "$GITHUB_WORKSPACE/project/$source_dir" && "$COMPILER" "$filename" "${args[@]}" "-o$target") >"$log" 2>&1; then
+              compiled=$((compiled + 1))
+              echo "SUCCESS: $relative -> ${target#"$GITHUB_WORKSPACE/"}" | tee -a "$OUTPUT/summary.txt"
+            else
+              failures=$((failures + 1))
+              echo "FAILED: $relative (see ${log#"$GITHUB_WORKSPACE/"})" | tee -a "$OUTPUT/summary.txt"
+              cat "$log"
+            fi
+          done
+          echo "Compiled: $compiled; failed: $failures" | tee -a "$OUTPUT/summary.txt"
+          echo "compiled=$compiled" >> "$GITHUB_OUTPUT"
+          echo "failures=$failures" >> "$GITHUB_OUTPUT"
+          test "$failures" -eq 0
+
+      - name: Upload AMX files and compiler logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pawn-build-${{ github.run_number }}
+          path: pawn-build/
+          if-no-files-found: warn
+          retention-days: 14

@@ -174,7 +174,9 @@ private suspend fun summarizeChatForContinuation(
     chatId: String,
     settings: AppSettingsEntity,
     model: AtomModel,
-    contextLength: Int
+    contextLength: Int,
+    transcriptOverride: String? = null,
+    previousMemoryOverride: String? = null
 ): String {
     val chat = repository.getChat(chatId) ?: error("Исходный чат не найден.")
     val messages = repository.getMessages(chatId)
@@ -191,14 +193,17 @@ private suspend fun summarizeChatForContinuation(
         textAttachments,
         (contextLength * 2).coerceAtMost(64_000)
     )
-    val sourceText = buildString {
-        append("COMPLETE CHAT TRANSCRIPT (chronological):\n")
+    val transcript = transcriptOverride ?: buildString {
         messages.forEach { message ->
             append(message.role)
             append(": ")
             append(message.content)
             append("\n\n")
         }
+    }
+    val sourceText = buildString {
+        append("COMPLETE CHAT TRANSCRIPT (chronological):\n")
+        append(transcript)
         if (attachmentContext.isNotBlank()) {
             append("\nREFERENCE FILES AND ATTACHMENTS:\n")
             append(attachmentContext)
@@ -209,7 +214,7 @@ private suspend fun summarizeChatForContinuation(
     require(chunks.size <= 48) {
         "История слишком велика для одного переноса (${chunks.size} фрагментов). Старый чат сохранён; сначала используйте автоматическое продолжение или перенесите историю частями."
     }
-    val previousMemory = repository.latestMemoryForChat(chatId)?.summary.orEmpty()
+    val previousMemory = previousMemoryOverride ?: repository.latestMemoryForChat(chatId)?.summary.orEmpty()
     val summaryInstruction = """
         You are preparing durable continuity memory for a new chat.
         Summarize only facts supported by the supplied conversation and files.
@@ -786,31 +791,26 @@ private fun ChatScreen(
                                                 chatId = chatId,
                                                 settings = rolloverSettings,
                                                 summarizer = MemorySummarizer { transcript, previousSummary ->
-                                                    runtime.startNewConversation(
-                                                        "Create a concise factual continuity summary. Preserve user preferences, decisions, constraints, unresolved tasks, and important details. Include important facts from attached reference files. Do not invent facts.\n" +
-                                                            appSettings.systemPrompt,
-                                                        appSettings.temperature
-                                                    ).getOrThrow()
-                                                    val summaryInput = buildString {
-                                                        if (!previousSummary.isNullOrBlank()) {
-                                                            append("Previous continuity summary:\n")
-                                                            append(previousSummary)
-                                                            append("\n\n")
-                                                        }
-                                                        append("Conversation transcript to summarize:\n")
-                                                        append(transcript)
-                                                        if (attachmentContext.isNotBlank()) {
-                                                            append("\n\nReference files:\n")
-                                                            append(attachmentContext)
-                                                        }
-                                                    }
-                                                    runtime.generate(
-                                                        summaryInput,
-                                                        exposeStream = false,
-                                                        statusLabel = "Сжимаю контекст…",
-                                                        imagePaths = imagePaths
-                                                    ).getOrThrow()
-                                                }
+                                                    val summarizerModel = selectedModel
+                                                        ?: error("Не выбрана модель для переноса контекста.")
+                                                    summarizeChatForContinuation(
+                                                        context = context,
+                                                        repository = repository,
+                                                        runtime = runtime,
+                                                        chatId = chatId,
+                                                        settings = appSettings.copy(
+                                                            contextLength = effectiveContextLength,
+                                                            systemPrompt = listOf(
+                                                                appSettings.systemPrompt,
+                                                                initialProjectInstructions
+                                                            ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                                        ),
+                                                        model = summarizerModel,
+                                                        contextLength = effectiveContextLength,
+                                                        transcriptOverride = transcript,
+                                                        previousMemoryOverride = previousSummary
+                                                    )
+                                                }}
                                             )
 
                                             if (rollover is RolloverResult.Failed) {

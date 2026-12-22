@@ -42,6 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
+import com.atomai.data.AtomDatabaseProvider
+import com.atomai.data.AtomRepository
+import com.atomai.data.MessageEntity
 import org.json.JSONArray
 
 private data class AtomModel(
@@ -70,7 +75,7 @@ private data class AtomModel(
 )
 
 private data class ChatMessage(
-    val id: Long,
+    val id: String,
     val text: String,
     val fromUser: Boolean
 )
@@ -79,7 +84,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val models = loadModels()
-        setContent { AtomAiApp(models) }
+        val repository = AtomRepository(AtomDatabaseProvider.get(this))
+        setContent { AtomAiApp(models, repository) }
     }
 
     private fun loadModels(): List<AtomModel> = runCatching {
@@ -98,7 +104,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AtomAiApp(models: List<AtomModel>) {
+private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository) {
     var darkTheme by remember { mutableStateOf(true) }
     val colors = if (darkTheme) {
         darkColorScheme(
@@ -125,6 +131,7 @@ private fun AtomAiApp(models: List<AtomModel>) {
         ) {
             ChatScreen(
                 models = models,
+                repository = repository,
                 darkTheme = darkTheme,
                 onThemeChange = { darkTheme = it }
             )
@@ -136,6 +143,7 @@ private fun AtomAiApp(models: List<AtomModel>) {
 @Composable
 private fun ChatScreen(
     models: List<AtomModel>,
+    repository: AtomRepository,
     darkTheme: Boolean,
     onThemeChange: (Boolean) -> Unit
 ) {
@@ -144,7 +152,13 @@ private fun ChatScreen(
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
-    val messages = remember { mutableStateListOf<ChatMessage>() }
+    var showProjects by remember { mutableStateOf(false) }
+    var activeChatId by remember { mutableStateOf<String?>(null) }
+    val messageFlow = remember(activeChatId) {
+        activeChatId?.let { repository.observeMessages(it) } ?: flowOf<List<MessageEntity>>(emptyList())
+    }
+    val storedMessages by messageFlow.collectAsState(initial = emptyList())
+    val messages = storedMessages.map { ChatMessage(it.id, it.content, it.role == "user") }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -167,8 +181,14 @@ private fun ChatScreen(
                 )
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
-                    selected = true,
-                    onClick = { messages.clear() },
+                    selected = !showProjects,
+                    onClick = { activeChatId = null; showProjects = false },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("▦  Проекты") },
+                    selected = showProjects,
+                    onClick = { showProjects = true },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -265,7 +285,7 @@ private fun ChatScreen(
                         }
                     },
                     actions = {
-                        TextButton(onClick = { messages.clear() }) {
+                        TextButton(onClick = { activeChatId = null; showProjects = false }) {
                             Text("＋", style = MaterialTheme.typography.titleLarge)
                         }
                     }
@@ -273,7 +293,13 @@ private fun ChatScreen(
             },
             containerColor = Color.Transparent
         ) { innerPadding ->
-            Column(
+            if (showProjects) {
+                ProjectsScreen(
+                    repository = repository,
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    onOpenChat = { chatId -> activeChatId = chatId; showProjects = false }
+                )
+            } else Column(
                 modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -348,11 +374,18 @@ private fun ChatScreen(
                                     if (value.isNotEmpty()) {
                                         messages.add(
                                             ChatMessage(
-                                                id = System.currentTimeMillis(),
+                                                id = "pending",
                                                 text = value,
                                                 fromUser = true
                                             )
                                         )
+                                        scope.launch {
+                                            val chatId = activeChatId ?: repository.createChat(
+                                                title = value.take(48),
+                                                modelId = selectedModel?.id ?: "atom-mini"
+                                            ).id.also { activeChatId = it }
+                                            repository.saveMessage(chatId, "user", value)
+                                        }
                                         input = ""
                                     }
                                 }

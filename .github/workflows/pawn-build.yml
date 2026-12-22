@@ -55,7 +55,8 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS=-m32
           cmake --build "$RUNNER_TEMP/pawn-compiler-build" --target pawncc --parallel 2
           test -x "$RUNNER_TEMP/pawn-compiler-build/pawncc"
-          "$RUNNER_TEMP/pawn-compiler-build/pawncc" 2>&1 | head -n 8 || true
+          LD_LIBRARY_PATH="$RUNNER_TEMP/pawn-compiler-build:${LD_LIBRARY_PATH:-}" \\
+            "$RUNNER_TEMP/pawn-compiler-build/pawncc" 2>&1 | head -n 8 || true
 
       - name: Compile Pawn source files
         id: compile
@@ -64,6 +65,7 @@ jobs:
           set -uo pipefail
           cd project
           COMPILER="$RUNNER_TEMP/pawn-compiler-build/pawncc"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/pawn-compiler-build:${LD_LIBRARY_PATH:-}"
           OUTPUT="$GITHUB_WORKSPACE/pawn-build"
           mkdir -p "$OUTPUT"
           mapfile -d '' SOURCES < <(

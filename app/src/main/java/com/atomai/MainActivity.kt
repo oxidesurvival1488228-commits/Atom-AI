@@ -635,7 +635,7 @@ private fun ChatScreen(
                                 ) {
                                     TextButton(
                                         onClick = { modelMenuExpanded = true },
-                                        enabled = models.isNotEmpty()
+                                        enabled = models.isNotEmpty() && setupComplete
                                     ) {
                                         Text(
                                             selectedModel?.name ?: "Atom AI",
@@ -650,18 +650,41 @@ private fun ChatScreen(
                                 onDismissRequest = { modelMenuExpanded = false }
                             ) {
                                 models.forEach { model ->
+                                    val expectedBytes = when (model.id) {
+                                        "atom-mini" -> 1597922856L
+                                        "atom-code" -> 3433083824L
+                                        "atom-max-4" -> 3486040064L
+                                        else -> -1L
+                                    }
+                                    val modelFile = File(context.filesDir, "models/${model.id}.litertlm")
+                                    val installed = expectedBytes > 0L && modelFile.isFile && modelFile.length() == expectedBytes
                                     DropdownMenuItem(
                                         text = {
                                             Column {
                                                 Text(model.name, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    if (installed) "Установлена" else "Требуется загрузка",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         },
                                         onClick = {
-                                            selectedModel = model
-                                            activeChatId?.let { chatId ->
-                                                scope.launch { repository.updateChatModel(chatId, model.id) }
-                                            }
                                             modelMenuExpanded = false
+                                            if (installed) {
+                                                selectedModel = model
+                                                activeChatId?.let { chatId ->
+                                                    scope.launch { repository.updateChatModel(chatId, model.id) }
+                                                }
+                                            } else {
+                                                requestedModelId = model.id
+                                                showModels = true
+                                                showProjects = false
+                                                showAtomCode = false
+                                                showHistory = false
+                                                showLibrary = false
+                                                showSettings = false
+                                            }
                                         }
                                     )
                                 }

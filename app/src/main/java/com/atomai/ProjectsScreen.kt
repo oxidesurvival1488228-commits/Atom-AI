@@ -51,6 +51,8 @@ import kotlinx.coroutines.withContext
 fun ProjectsScreen(
     repository: AtomRepository,
     defaultModelId: String,
+    screenTitle: String = "Проекты",
+    screenSubtitle: String = "Рабочие пространства с отдельной памятью и файлами",
     onOpenChat: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -74,8 +76,8 @@ fun ProjectsScreen(
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
         AtomPageHeader(
-            title = "Проекты",
-            subtitle = "Рабочие пространства с отдельной памятью и файлами",
+            title = screenTitle,
+            subtitle = screenSubtitle,
             action = { Button(onClick = { showCreateDialog = true }) { Text("＋ Создать") } }
         )
         Spacer(Modifier.height(16.dp))

@@ -17,6 +17,6 @@ object ContextWindowPolicy {
         thresholdPercent: Int = 80
     ): Int {
         val availableTokens = (contextLength - reservedResponseTokens).coerceAtLeast(1)
-        return availableTokens * thresholdPercent.coerceIn(50, 95) / 100
+        return (availableTokens * thresholdPercent.coerceIn(50, 95) / 100).coerceAtLeast(1)
     }
 }

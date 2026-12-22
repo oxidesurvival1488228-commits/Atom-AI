@@ -191,7 +191,7 @@ object SkillEngine {
                 cached.readText()
             } else {
                 val rawUrl = "https://raw.githubusercontent.com/${source.owner}/${source.repo}/$branch/$path"
-                request(rawUrl)?.take(MAX_SKILL_CHARS)?.also { cached.writeText(it) }
+                request(rawUrl, MAX_SKILL_CHARS)?.take(MAX_SKILL_CHARS)?.also { cached.writeText(it) }
             }
             content?.takeIf { it.isNotBlank() }?.let { "${source.fullName}/$path" to it }
         }
@@ -217,7 +217,7 @@ object SkillEngine {
                     val metadata = request("https://api.github.com/repos/$fullName") ?: continue
                     val branch = JSONObject(metadata).optString("default_branch").ifBlank { "main" }
                     val raw = "https://raw.githubusercontent.com/$fullName/$branch/$path"
-                    val body = request(raw) ?: continue
+                    val body = request(raw, MAX_SKILL_CHARS) ?: continue
                     val safeName = "$fullName/$path"
                     val cache = File(context.filesDir, "skills/cache/discovered_${safeName.replace('/', '_')}")
                     cache.parentFile?.mkdirs()
@@ -230,7 +230,7 @@ object SkillEngine {
         return results
     }
 
-    private fun request(address: String): String? {
+    private fun request(address: String, maxChars: Int = 2_000_000): String? {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8000
             readTimeout = 12000
@@ -240,7 +240,7 @@ object SkillEngine {
         }
         return try {
             if (connection.responseCode !in 200..299) return null
-            connection.inputStream.bufferedReader().use { it.readText().take(MAX_SKILL_CHARS + 1) }
+            connection.inputStream.bufferedReader().use { it.readText().take(maxChars + 1) }
         } catch (_: Exception) {
             null
         } finally {

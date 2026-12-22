@@ -1,0 +1,135 @@
+package com.atomai
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+object AtomGitHubBuildClient {
+    private const val PREFS = "atom-github-build"
+    private const val TOKEN_KEY = "encrypted_pat"
+    private const val KEY_ALIAS = "atom_github_actions_pat_v1"
+    private const val TARGET_REPOSITORY = "oxidesurvival1488228-commits/Atom-AI"
+    private const val WORKFLOW = "pawn-build.yml"
+    private const val ACTIONS_URL = "https://github.com/$TARGET_REPOSITORY/actions/workflows/$WORKFLOW"
+
+    fun saveSettings(context: Context, repository: String, ref: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("source_repository", repository.trim())
+            .putString("source_ref", ref.trim().ifBlank { "main" })
+            .apply()
+    }
+
+    fun loadRepository(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("source_repository", "") ?: ""
+
+    fun loadRef(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("source_ref", "main") ?: "main"
+
+    fun hasToken(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(TOKEN_KEY)
+
+    fun saveToken(context: Context, token: String) {
+        require(token.isNotBlank()) { "Введите GitHub token." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.iv + cipher.doFinal(token.trim().toByteArray(Charsets.UTF_8))
+        val encoded = Base64.encodeToString(encrypted, Base64.NO_WRAP)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(TOKEN_KEY, encoded)
+            .apply()
+    }
+
+    fun clearToken(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN_KEY).apply()
+    }
+
+    private fun readToken(context: Context): String {
+        val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(TOKEN_KEY, null) ?: error("Сначала сохраните GitHub token.")
+        val payload = Base64.decode(encoded, Base64.NO_WRAP)
+        require(payload.size > 12) { "Сохранённый token повреждён. Сохраните его заново." }
+        val iv = payload.copyOfRange(0, 12)
+        val encrypted = payload.copyOfRange(12, payload.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    suspend fun dispatchPawnBuild(context: Context, repository: String, ref: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val repo = repository.trim()
+                val branch = ref.trim().ifBlank { "main" }
+                require(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo)) {
+                    "Укажите репозиторий в формате owner/repository."
+                }
+                require(!branch.startsWith("/") && !branch.contains("..") &&
+                    Regex("^[A-Za-z0-9_./-]{1,200}$").matches(branch)) {
+                    "Недопустимое имя ветки или тега."
+                }
+                val token = readToken(context)
+                val connection = (URL("https://api.github.com/repos/$TARGET_REPOSITORY/actions/workflows/$WORKFLOW/dispatches")
+                    .openConnection() as HttpURLConnection)
+                try {
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 20_000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Accept", "application/vnd.github+json")
+                    connection.setRequestProperty("Authorization", "Bearer $token")
+                    connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    connection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    val body = JSONObject()
+                        .put("ref", "main")
+                        .put("inputs", JSONObject()
+                            .put("source_repository", repo)
+                            .put("source_ref", branch))
+                        .toString()
+                    connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    val status = connection.responseCode
+                    if (status != HttpURLConnection.HTTP_NO_CONTENT) {
+                        val details = runCatching {
+                            (connection.errorStream ?: connection.inputStream)
+                                .bufferedReader().use { it.readText() }
+                        }.getOrDefault("GitHub did not return an error description.")
+                        throw IOException("GitHub API returned HTTP $status: $details")
+                    }
+                    "Запуск принят GitHub Actions. Репозиторий: $repo, ref: $branch. Откройте Actions, дождитесь завершения и скачайте артефакт Pawn (.amx) из результата workflow."
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        }
+}

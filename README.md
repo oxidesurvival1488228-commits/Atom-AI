@@ -70,3 +70,13 @@ No project license has been added. All third-party model and library terms remai
 - The initial stage does **not** decompile or patch APK bytecode, edit binary game assets, or produce a rebuilt APK yet. Those require dedicated format-aware tooling, a controlled build pipeline, signing configuration, and explicit review before writing output.
 - Game cache and asset editing is planned as format-specific adapters; CRMP/SA-MP clients do not share one universal cache format.
 - Android-to-iOS is a separate porting workflow, not APK conversion. It requires an iOS-compatible implementation and a macOS/Xcode signing/build environment.
+
+
+### Launcher Studio: source workspace editing (stage 2)
+
+- ZIP source archives are copied into Atom's private app storage and extracted into a separate workspace; the original archive is retained unchanged.
+- Extraction rejects path traversal and enforces archive, entry-count, per-file, and total expanded-size limits.
+- A bounded workspace file browser supports editing common text/source formats (Kotlin, Java, XML, Gradle, properties, JSON, YAML, Pawn, C/C++, Swift, and documentation) up to 2 MiB per file.
+- Edited workspaces can be exported as a ZIP through Android's document picker.
+- APK import remains analysis-only. It does not yet decode binary Android resources, decompile DEX, patch bytecode, re-sign, or rebuild APKs.
+- The in-app source editor does not execute untrusted Gradle scripts. A separate isolated build runner is required before source projects can be compiled from inside Atom.

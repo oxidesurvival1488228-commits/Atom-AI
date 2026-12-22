@@ -49,26 +49,26 @@ private data class SkillSource(
 object SkillEngine {
     private const val MAX_SKILL_CHARS = 9000
     private const val MAX_TOTAL_CHARS = 18000
-    private const val MAX_CANDIDATES_PER_SOURCE = 4
+    private const val MAX_CANDIDATES_PER_SOURCE = 2
 
     // Curated design skills are first so they win the bounded selection budget.
     private val sources = listOf(
         SkillSource("emilkowalski", "skills", setOf("design"), "Emil Kowalski — design engineering and interaction polish"),
         SkillSource("pbakaus", "impeccable", setOf("design"), "Impeccable — frontend and native UI design direction"),
         SkillSource("Leonxlnx", "taste-skill", setOf("design"), "Taste Skill — art direction and anti-generic frontend design"),
-        SkillSource("skillsdirectory", "awesome-ai-skills", setOf("design", "git", "automation", "docs"), "Design and general AI skills"),
+        SkillSource("skillsdirectory", "awesome-ai-skills", setOf("design", "git", "automation", "docs", "programming", "backend", "testing", "web"), "Design and general AI skills"),
         SkillSource("bynne2602", "webapp-ui-design", setOf("design", "web"), "Web interface design"),
         SkillSource("aaryavvatts-lab", "fulldesign", setOf("design", "media"), "Visual design"),
-        SkillSource("markPie29", "marky-skills", setOf("design", "web", "backend", "security"), "Product and engineering skills"),
+        SkillSource("markPie29", "marky-skills", setOf("design", "web", "backend", "security", "programming", "android", "ai", "testing", "automation", "git", "docs"), "Product and engineering skills"),
         SkillSource("haidrrrry", "compose-kotlin-agent-skills", setOf("android", "build", "testing"), "Android and Kotlin"),
-        SkillSource("0xfurai", "claude-code-subagents", setOf("android", "programming"), "Coding agents"),
-        SkillSource("Smaiil", "awesome-claude-agents", setOf("programming", "web", "backend"), "Engineering agents"),
-        SkillSource("copilot-agent-kit", "copilot-agent-kit", setOf("web"), "Web development agents"),
-        SkillSource("gamedev-skills", "awesome-gamedev-agent-skills", setOf("games", "media"), "Game development"),
+        SkillSource("0xfurai", "claude-code-subagents", setOf("android", "programming", "web", "backend", "ai", "security", "testing", "build", "automation", "git", "games", "media"), "Coding agents"),
+        SkillSource("Smaiil", "awesome-claude-agents", setOf("programming", "web", "backend", "android", "ai", "security", "testing", "build", "automation", "git", "documents", "docs"), "Engineering agents"),
+        SkillSource("copilot-agent-kit", "copilot-agent-kit", setOf("web", "programming", "backend", "testing", "security", "automation", "git"), "Web development agents"),
+        SkillSource("gamedev-skills", "awesome-gamedev-agent-skills", setOf("games", "media", "design", "programming", "testing", "build"), "Game development"),
         SkillSource("pawn-lang", "compiler", setOf("pawn", "samp", "crmp", "openmp", "build", "plugins"), "Pawn compiler and diagnostics"),
         SkillSource("pawn-lang", "YSI-Includes", setOf("pawn", "samp", "crmp", "plugins"), "Pawn language and SA-MP includes"),
         SkillSource("openmultiplayer", "omp-stdlib", setOf("pawn", "samp", "openmp", "plugins"), "Official open.mp Pawn includes"),
-        SkillSource("yevhens-hue", "claude-skills-starter-kit", setOf("ai", "security", "testing"), "AI and security skills"),
+        SkillSource("yevhens-hue", "claude-skills-starter-kit", setOf("ai", "security", "testing", "programming", "backend", "automation", "docs"), "AI and security skills"),
         SkillSource("anthropics", "skills", setOf("documents", "docs"), "Document and productivity skills"),
         SkillSource("dashersw", "liquid-glass-js", setOf("design"), "Liquid glass visual effects"),
         SkillSource("paper-design", "liquid-logo", setOf("design", "media"), "Animated visual identity"),
@@ -122,13 +122,15 @@ object SkillEngine {
     suspend fun loadCatalog(context: Context, forceRefresh: Boolean = false): List<SkillCatalogEntry> =
         withContext(Dispatchers.IO) {
             val uniqueSources = sources.distinctBy { it.fullName }
-            val results = coroutineScope {
-                uniqueSources.map { source ->
-                    async(Dispatchers.IO) {
-                        runCatching { catalogForSource(context, source, forceRefresh) }
-                            .getOrDefault(emptyList())
-                    }
-                }.awaitAll()
+            val results = uniqueSources.chunked(4).flatMap { batch ->
+                coroutineScope {
+                    batch.map { source ->
+                        async(Dispatchers.IO) {
+                            runCatching { catalogForSource(context, source, forceRefresh) }
+                                .getOrDefault(emptyList())
+                        }
+                    }.awaitAll()
+                }
             }
             results.flatten().distinctBy { it.id }.sortedWith(
                 compareBy<SkillCatalogEntry> { !it.isAgentSkill }
@@ -258,17 +260,15 @@ object SkillEngine {
         }.distinctBy { it.fullName }
 
         val loaded = LinkedHashMap<String, String>()
-        val sourceResults = coroutineScope {
-            matchingSources.map { source ->
-                async(Dispatchers.IO) {
-                    runCatching { loadBestSkills(context, source, normalized) }.getOrDefault(emptyList())
+        for (source in matchingSources) {
+            if (loaded.size >= 8 || loaded.values.sumOf { it.length } >= MAX_TOTAL_CHARS) break
+            val candidates = runCatching { loadBestSkills(context, source, normalized) }
+                .getOrDefault(emptyList())
+            candidates.forEach { (name, body) ->
+                if (body.isNotBlank() && loaded.size < 8 &&
+                    loaded.values.sumOf { it.length } < MAX_TOTAL_CHARS) {
+                    loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
                 }
-            }.awaitAll()
-        }
-        sourceResults.flatten().forEach { (name, body) ->
-            if (body.isNotBlank() && loaded.size < 8 &&
-                loaded.values.sumOf { it.length } < MAX_TOTAL_CHARS) {
-                loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
             }
         }
 

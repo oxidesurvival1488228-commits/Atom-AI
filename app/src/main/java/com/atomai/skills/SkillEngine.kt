@@ -154,6 +154,16 @@ object SkillEngine {
             body?.takeIf { it.isNotBlank() }?.let { SkillDocument(entry, it) }
         }
 
+    private fun catalogCategory(source: SkillSource, path: String): String {
+        val normalized = path.lowercase(Locale.ROOT)
+        val inferred = listOf(
+            "android", "design", "web", "games", "ai", "backend", "git", "build",
+            "documents", "security", "automation", "media", "testing", "docs",
+            "pawn", "samp", "crmp", "openmp", "plugins"
+        ).firstOrNull { normalized.contains(it) }
+        return inferred ?: source.categories.sorted().firstOrNull() ?: "other"
+    }
+
     private fun catalogForSource(
         context: Context,
         source: SkillSource,
@@ -190,32 +200,51 @@ object SkillEngine {
         val tree = runCatching { JSONObject(treeJson).optJSONArray("tree") }.getOrNull()
             ?: return emptyList()
 
-        val paths = mutableListOf<Pair<String, Boolean>>()
-        for (index in 0 until tree.length()) {
-            val path = tree.optJSONObject(index)?.optString("path").orEmpty()
-            if (path.isBlank()) continue
-            val name = path.substringAfterLast('/')
-            when {
-                name.equals("SKILL.md", ignoreCase = true) ||
-                    name.equals("AGENTS.md", ignoreCase = true) -> paths += path to true
-                path.equals("README.md", ignoreCase = true) ||
-                    path.equals("readme.md", ignoreCase = true) -> paths += path to false
-            }
+        val allPaths = (0 until tree.length()).mapNotNull { index ->
+            tree.optJSONObject(index)?.optString("path")?.takeIf { it.isNotBlank() }
         }
+        val hasCanonicalSkillRoot = allPaths.any { it.startsWith("skill/") }
+        val paths = allPaths.filter { path ->
+            val name = path.substringAfterLast('/')
+            val segments = path.split('/')
+            val inSkillTree = segments.any { it == "skill" || it == "skills" }
+            val inAgentTree = segments.any { it == "agents" || it == "subagents" }
+            val rootGuidance = path.equals("AGENTS.md", true) ||
+                path.equals("README.md", true) || path.equals("readme.md", true)
+            val markdown = name.endsWith(".md", true) || name.endsWith(".mdx", true)
+            val duplicateAdapterCopy = hasCanonicalSkillRoot &&
+                (path.startsWith(".agents/skills/") || path.startsWith(".claude/skills/"))
+            (markdown && (inSkillTree || inAgentTree || rootGuidance)) && !duplicateAdapterCopy
+        }.distinct()
 
-        return paths.map { (path, isSkill) ->
-            val leaf = if (isSkill) path.substringBeforeLast('/').substringAfterLast('/') else source.repo
+        return paths.map { path ->
+            val name = path.substringAfterLast('/')
+            val segments = path.split('/')
+            val inAgentTree = segments.any { it == "agents" || it == "subagents" }
+            val skillDefinition = name.equals("SKILL.md", true) ||
+                name.equals("AGENTS.md", true) ||
+                inAgentTree ||
+                (segments.firstOrNull() == "skills" && segments.size == 3 &&
+                    !name.equals("README.md", true))
+            val leaf = when {
+                name.equals("SKILL.md", true) || name.equals("AGENTS.md", true) ->
+                    path.substringBeforeLast('/').substringAfterLast('/')
+                inAgentTree -> name.substringBeforeLast('.')
+                segments.firstOrNull() == "skills" && segments.size == 3 ->
+                    name.substringBeforeLast('.')
+                else -> source.repo
+            }
             val title = leaf.replace('-', ' ').replace('_', ' ')
                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
             SkillCatalogEntry(
                 id = source.fullName + ":" + path,
                 source = source.fullName,
                 sourceLabel = source.label,
-                category = source.categories.sorted().firstOrNull() ?: "other",
+                category = catalogCategory(source, path),
                 path = path,
                 title = title,
                 branch = branch,
-                isAgentSkill = isSkill
+                isAgentSkill = skillDefinition
             )
         }
     }
@@ -309,30 +338,49 @@ object SkillEngine {
                 ?.also { treeFile.writeText(it) } ?: return emptyList()
         }
         val tree = JSONObject(treeJson).optJSONArray("tree") ?: return emptyList()
-        val skillPaths = mutableListOf<String>()
+        val markdownPaths = mutableListOf<String>()
         for (i in 0 until tree.length()) {
-            val item = tree.optJSONObject(i) ?: continue
-            val path = item.optString("path")
-            val fileName = path.substringAfterLast('/')
-            if (fileName.equals("SKILL.md", true) || fileName.equals("AGENTS.md", true) ||
-                ("discovery" !in source.categories && path.equals("README.md", true))) {
-                skillPaths.add(path)
+            val path = tree.optJSONObject(i)?.optString("path").orEmpty()
+            val name = path.substringAfterLast('/')
+            val segments = path.split('/')
+            val inSkillTree = segments.any { it == "skill" || it == "skills" }
+            val inAgentTree = segments.any { it == "agents" || it == "subagents" }
+            val rootReadme = path.equals("README.md", true) || path.equals("readme.md", true)
+            val isSkillDefinition = name.equals("SKILL.md", true) ||
+                name.equals("AGENTS.md", true) ||
+                inAgentTree ||
+                (segments.firstOrNull() == "skills" && segments.size == 3 &&
+                    name.endsWith(".md", true) && !name.equals("README.md", true))
+            val isReference = inSkillTree && (name.endsWith(".md", true) || name.endsWith(".mdx", true))
+            if (isSkillDefinition || isReference ||
+                ("discovery" !in source.categories && rootReadme)) {
+                markdownPaths.add(path)
             }
         }
-        val terms = task.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 4 }.toSet()
-        val selectedPaths = skillPaths.sortedByDescending { path ->
-            terms.count { path.lowercase(Locale.ROOT).contains(it) }
-        }.take(MAX_CANDIDATES_PER_SOURCE)
+        val terms = task.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }.toSet()
+        val selectedPaths = markdownPaths.distinct().sortedWith(
+            compareByDescending<String> { path ->
+                when {
+                    path.substringAfterLast('/').equals("SKILL.md", true) -> 4
+                    path.substringAfterLast('/').equals("AGENTS.md", true) -> 3
+                    path.split('/').any { it == "agents" || it == "subagents" } -> 2
+                    path.startsWith("skills/") -> 1
+                    else -> 0
+                }
+            }.thenByDescending { path ->
+                terms.count { path.lowercase(Locale.ROOT).contains(it) }
+            }
+        ).take(MAX_CANDIDATES_PER_SOURCE)
         return selectedPaths.mapNotNull { path ->
-            val cacheName = "${source.owner}_${source.repo}_${path.replace('/', '_')}.md"
+            val cacheName = source.owner + "_" + source.repo + "_" + path.replace('/', '_') + ".md"
             val cached = File(cacheDir, cacheName)
             val content = if (cached.isFile && cached.length() > 0) {
                 cached.readText()
             } else {
-                val rawUrl = "https://raw.githubusercontent.com/${source.owner}/${source.repo}/$branch/$path"
+                val rawUrl = "https://raw.githubusercontent.com/" + source.owner + "/" + source.repo + "/" + branch + "/" + path
                 request(rawUrl, MAX_SKILL_CHARS)?.take(MAX_SKILL_CHARS)?.also { cached.writeText(it) }
             }
-            content?.takeIf { it.isNotBlank() }?.let { "${source.fullName}/$path" to it }
+            content?.takeIf { it.isNotBlank() }?.let { source.fullName + "/" + path to it }
         }
     }
 

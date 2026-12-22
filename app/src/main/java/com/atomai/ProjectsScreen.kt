@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,17 +73,11 @@ fun ProjectsScreen(
     }
 
     Column(modifier = modifier.fillMaxSize().padding(18.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("Проекты", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Рабочие пространства с отдельной памятью и файлами",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Button(onClick = { showCreateDialog = true }) { Text("＋ Создать") }
-        }
+        AtomPageHeader(
+            title = "Проекты",
+            subtitle = "Рабочие пространства с отдельной памятью и файлами",
+            action = { Button(onClick = { showCreateDialog = true }) { Text("＋ Создать") } }
+        )
         Spacer(Modifier.height(16.dp))
         if (projects.isEmpty()) {
             Text(
@@ -93,8 +88,20 @@ fun ProjectsScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(projects, key = { it.id }) { project ->
-                    Card(onClick = { selectedProject = project }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
+                    AtomEntrance(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        onClick = { selectedProject = project },
+                        modifier = Modifier.fillMaxWidth().animateContentSize(),
+                        shape = AtomDesignTokens.cardShape,
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        )
+                    ) {
+                        Column(Modifier.padding(18.dp)) {
                             Text(project.name, style = MaterialTheme.typography.titleMedium)
                             if (project.description.isNotBlank()) {
                                 Spacer(Modifier.height(4.dp))
@@ -108,6 +115,7 @@ fun ProjectsScreen(
                             )
                             TextButton(onClick = { projectToDelete = project }) { Text("Удалить проект") }
                         }
+                    }
                     }
                 }
             }
@@ -197,10 +205,10 @@ private fun ProjectWorkspaceScreen(
 
     Column(modifier = modifier.fillMaxSize().padding(18.dp)) {
         TextButton(onClick = onBack) { Text("← Все проекты") }
-        Text(project.name, style = MaterialTheme.typography.headlineSmall)
-        if (project.description.isNotBlank()) {
-            Text(project.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        AtomPageHeader(
+            title = project.name,
+            subtitle = project.description.ifBlank { "Рабочее пространство проекта" }
+        )
         Spacer(Modifier.height(14.dp))
         Text("Инструкции проекта", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(

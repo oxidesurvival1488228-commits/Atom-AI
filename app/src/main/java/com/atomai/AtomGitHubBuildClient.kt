@@ -52,6 +52,22 @@ object AtomGitHubBuildClient {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("project_tree_uri", null)
 
+    fun saveLastProjectBuild(context: Context, repository: String, ref: String, profile: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("last_build_repository", repository)
+            .putString("last_build_ref", ref)
+            .putString("last_build_profile", profile)
+            .apply()
+    }
+
+    fun loadLastProjectBuild(context: Context): Triple<String, String, String>? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val repository = prefs.getString("last_build_repository", null) ?: return null
+        val ref = prefs.getString("last_build_ref", null) ?: return null
+        val profile = prefs.getString("last_build_profile", "auto") ?: "auto"
+        return Triple(repository, ref, profile)
+    }
+
     fun hasToken(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(TOKEN_KEY)
 
@@ -200,11 +216,16 @@ object AtomGitHubBuildClient {
                 }
             }
 
+            val lastBuild = loadLastProjectBuild(context)
+                ?: return@runCatching "Atom пока не запускал сборку локального снимка проекта."
             val runs = JSONObject(get(
-                "/repos/$TARGET_REPOSITORY/actions/workflows/project-cloud-build.yml/runs?per_page=20"
+                "/repos/$TARGET_REPOSITORY/actions/workflows/project-cloud-build.yml/runs?per_page=50"
             )).optJSONArray("workflow_runs") ?: org.json.JSONArray()
-            if (runs.length() == 0) return@runCatching "Для универсальной облачной сборки пока нет запусков."
-            val run = runs.getJSONObject(0)
+            val expectedTitle = "${lastBuild.first}@${lastBuild.second}"
+            val run = (0 until runs.length())
+                .map { runs.getJSONObject(it) }
+                .firstOrNull { it.optString("display_title").contains(expectedTitle) }
+                ?: return@runCatching "Запуск для ${lastBuild.first}@${lastBuild.second} ещё не появился в GitHub Actions."
             val runId = run.optLong("id")
             val runStatus = run.optString("status", "unknown")
             val conclusion = run.optString("conclusion").takeIf { it.isNotBlank() && it != "null" } ?: "ещё не определён"

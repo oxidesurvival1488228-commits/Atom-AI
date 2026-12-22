@@ -43,6 +43,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import org.json.JSONArray
+import org.json.JSONObject
 
 private data class LauncherArchiveReport(
     val file: File,
@@ -61,11 +63,13 @@ private data class StudioFile(val file: File, val relativePath: String, val byte
 fun LauncherStudioScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedMode by remember { mutableStateOf("apk") }
-    var report by remember { mutableStateOf<LauncherArchiveReport?>(null) }
+    var report by remember(context) { mutableStateOf(loadLauncherReport(context)) }
+    var selectedMode by remember { mutableStateOf(if (report?.kind == "APK") "apk" else "source") }
     var status by remember { mutableStateOf("Выберите APK лаунчера или ZIP-архив исходного проекта.") }
     var busy by remember { mutableStateOf(false) }
-    var workspaceFiles by remember { mutableStateOf<List<StudioFile>>(emptyList()) }
+    var workspaceFiles by remember(report?.workspace) {
+        mutableStateOf(report?.workspace?.let { listStudioFiles(it) }.orEmpty())
+    }
     var editingFile by remember { mutableStateOf<StudioFile?>(null) }
     var editorText by remember { mutableStateOf("") }
     var editorStatus by remember { mutableStateOf("") }
@@ -78,6 +82,7 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
                 val result = withContext(Dispatchers.IO) { inspectLauncherArchive(context, uri) }
                 result.onSuccess { item ->
                     report = item
+                    saveLauncherReport(context, item)
                     selectedMode = if (item.kind == "APK") "apk" else "source"
                     workspaceFiles = item.workspace?.let { listStudioFiles(it) }.orEmpty()
                     status = if (item.workspace != null) "Исходники распакованы в изолированную рабочую папку. Оригинал не изменён."
@@ -230,6 +235,46 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
     }
 }
 
+private const val LAUNCHER_STUDIO_PREFS = "atom-launcher-studio"
+private const val LAUNCHER_STUDIO_REPORT_KEY = "active_report"
+
+private fun saveLauncherReport(context: Context, report: LauncherArchiveReport) {
+    val value = JSONObject()
+        .put("archive_path", report.file.absolutePath)
+        .put("title", report.title)
+        .put("kind", report.kind)
+        .put("entries", report.entries)
+        .put("bytes", report.bytes)
+        .put("highlights", JSONArray(report.highlights))
+        .put("sample", JSONArray(report.sample))
+        .put("workspace_path", report.workspace?.absolutePath ?: JSONObject.NULL)
+    context.getSharedPreferences(LAUNCHER_STUDIO_PREFS, Context.MODE_PRIVATE)
+        .edit().putString(LAUNCHER_STUDIO_REPORT_KEY, value.toString()).apply()
+}
+
+private fun loadLauncherReport(context: Context): LauncherArchiveReport? = runCatching {
+    val raw = context.getSharedPreferences(LAUNCHER_STUDIO_PREFS, Context.MODE_PRIVATE)
+        .getString(LAUNCHER_STUDIO_REPORT_KEY, null) ?: return null
+    val value = JSONObject(raw)
+    val archive = File(value.getString("archive_path"))
+    if (!archive.isFile) return null
+    val workspacePath = value.optString("workspace_path").takeIf { it.isNotBlank() && it != "null" }
+    val workspace = workspacePath?.let(::File)?.takeIf { it.isDirectory }
+    fun strings(key: String): List<String> {
+        val array = value.optJSONArray(key) ?: return emptyList()
+        return (0 until array.length()).map { array.optString(it) }
+    }
+    LauncherArchiveReport(
+        file = archive,
+        title = value.optString("title", archive.name),
+        kind = value.optString("kind", "ZIP исходников"),
+        entries = value.optInt("entries"),
+        bytes = value.optLong("bytes", archive.length()),
+        highlights = strings("highlights"),
+        sample = strings("sample"),
+        workspace = workspace
+    )
+}.getOrNull()
 private fun inspectLauncherArchive(context: Context, uri: Uri): Result<LauncherArchiveReport> = runCatching {
     val name = queryStudioDisplayName(context, uri)
     val extension = name.substringAfterLast('.', "").lowercase()

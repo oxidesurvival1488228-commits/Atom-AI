@@ -37,6 +37,7 @@ import java.io.File
 
 enum class AtomIntegrationState {
     READY,
+    REMOTE_SERVICE_REQUIRED,
     ADAPTER_REQUIRED,
     REFERENCE_ONLY
 }
@@ -68,7 +69,7 @@ object AtomPluginRegistry {
             id = "sculta",
             name = "Sculta 3D",
             category = "3D и геометрия",
-            state = AtomIntegrationState.ADAPTER_REQUIRED,
+            state = AtomIntegrationState.REMOTE_SERVICE_REQUIRED,
             description = "HTTPS-клиент Sculta Server добавлен. Для генерации требуется ваш приватный Sculta HTTP worker; Android не запускает npm/npx MCP-команду как настольная ОС.",
             source = "https://github.com/wrong-nebula/sculta"
         ),
@@ -127,7 +128,8 @@ object AtomPluginRegistry {
                 plugin.id == "sculta" && scultaConfigured ->
                     "CONFIGURED — call sculta.generate_glb with a Sculta-Pipe code argument; connectivity is checked during execution"
                 plugin.state == AtomIntegrationState.READY -> "CALLABLE"
-                plugin.state == AtomIntegrationState.ADAPTER_REQUIRED -> "NOT CALLABLE — adapter/server required"
+                plugin.state == AtomIntegrationState.REMOTE_SERVICE_REQUIRED -> "NOT CALLABLE — configure private HTTPS server"
+                plugin.state == AtomIntegrationState.ADAPTER_REQUIRED -> "NOT CALLABLE — adapter required"
                 else -> "REFERENCE ONLY — not an executable tool"
             }
             "- ${plugin.name}: $availability. ${plugin.description}"
@@ -344,7 +346,8 @@ plate = box(80, 40, 8)
                         Text(
                             when (item.state) {
                                 AtomIntegrationState.READY -> "Готово"
-                                AtomIntegrationState.ADAPTER_REQUIRED -> "Требуется сервер или адаптер"
+                                AtomIntegrationState.REMOTE_SERVICE_REQUIRED -> "Требуется сервер"
+                                AtomIntegrationState.ADAPTER_REQUIRED -> "Требуется адаптер"
                                 AtomIntegrationState.REFERENCE_ONLY -> "Справочный источник"
                             },
                             style = MaterialTheme.typography.labelSmall,

@@ -69,6 +69,8 @@ import com.atomai.data.AtomDatabaseProvider
 import com.atomai.data.AtomRepository
 import com.atomai.data.MessageEntity
 import com.atomai.data.AppSettingsEntity
+import com.atomai.data.MemorySummarizer
+import com.atomai.data.RolloverResult
 import com.atomai.inference.LocalModelRuntime
 import org.json.JSONArray
 
@@ -165,6 +167,13 @@ private fun ChatScreen(
         selectedModel?.let { model ->
             val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
             runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature)
+        }
+    }
+    LaunchedEffect(activeChatId) {
+        activeChatId?.let { chatId ->
+            repository.getChat(chatId)?.let { chat ->
+                models.firstOrNull { it.id == chat.modelId }?.let { selectedModel = it }
+            }
         }
     }
     var input by remember { mutableStateOf("") }
@@ -294,6 +303,9 @@ private fun ChatScreen(
                                         },
                                         onClick = {
                                             selectedModel = model
+                                            activeChatId?.let { chatId ->
+                                                scope.launch { repository.updateChatModel(chatId, model.id) }
+                                            }
                                             modelMenuExpanded = false
                                         }
                                     )
@@ -429,13 +441,65 @@ private fun ChatScreen(
                                     val value = input.trim()
                                     if (value.isNotEmpty()) {
                                         scope.launch {
-                                            val chatId = activeChatId ?: repository.createChat(
+                                            var chatId = activeChatId ?: repository.createChat(
                                                 title = value.take(48),
                                                 modelId = selectedModel?.id ?: "atom-mini"
                                             ).id.also { activeChatId = it }
                                             repository.saveMessage(chatId, "user", value)
-                                            runtime.generate(value).onSuccess { answer ->
+
+                                            val rollover = repository.rolloverIfNeeded(
+                                                chatId = chatId,
+                                                settings = appSettings,
+                                                summarizer = MemorySummarizer { transcript, previousSummary ->
+                                                    runtime.startNewConversation(
+                                                        "Create a concise factual continuity summary. Preserve user preferences, decisions, constraints, unresolved tasks, and important details. Do not invent facts.\n" +
+                                                            appSettings.systemPrompt,
+                                                        appSettings.temperature
+                                                    ).getOrThrow()
+                                                    val summaryInput = buildString {
+                                                        if (!previousSummary.isNullOrBlank()) {
+                                                            append("Previous continuity summary:\n")
+                                                            append(previousSummary)
+                                                            append("\n\n")
+                                                        }
+                                                        append("Conversation transcript to summarize:\n")
+                                                        append(transcript)
+                                                    }
+                                                    runtime.generate(summaryInput).getOrThrow()
+                                                }
+                                            )
+
+                                            if (rollover is RolloverResult.Failed) {
+                                                runtime.reportError(rollover.reason)
+                                                return@launch
+                                            }
+                                            if (rollover is RolloverResult.Created) {
+                                                chatId = rollover.continuation.id
+                                                activeChatId = chatId
+                                                repository.saveMessage(chatId, "user", value)
+                                            }
+
+                                            val chat = repository.getChat(chatId)
+                                            val projectInstructions = chat?.projectId
+                                                ?.let { repository.getProject(it)?.instructions }
+                                                .orEmpty()
+                                            val memorySummary = repository.latestMemoryForChat(chatId)?.summary.orEmpty()
+                                            val systemPrompt = listOf(
+                                                appSettings.systemPrompt,
+                                                projectInstructions,
+                                                if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else ""
+                                            ).filter { it.isNotBlank() }.joinToString("\n\n")
+
+                                            runtime.startNewConversation(systemPrompt, appSettings.temperature)
+                                                .onFailure { runtime.reportError(it.message ?: "Не удалось подготовить диалог.") }
+                                                .getOrElse { return@launch }
+                                            val transcript = repository.getMessages(chatId).joinToString("\n\n") {
+                                                "${it.role}: ${it.content}"
+                                            }
+                                            runtime.generate(transcript).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
+                                            }.onFailure {
+                                                runtime.reportError(it.message ?: "Ошибка генерации.")
                                             }
                                         }
                                         input = ""

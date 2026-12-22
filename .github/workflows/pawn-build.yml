@@ -16,6 +16,16 @@ on:
       - '**.inc'
       - '.github/workflows/pawn-build.yml'
   workflow_dispatch:
+    inputs:
+      source_repository:
+        description: Public GitHub repository in owner/name format (leave blank to compile this repository)
+        required: false
+        type: string
+      source_ref:
+        description: Branch, tag or commit in the source repository
+        required: false
+        default: main
+        type: string
 
 permissions:
   contents: read
@@ -33,6 +43,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: project
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref || github.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Checkout pinned Pawn Community Compiler
         uses: actions/checkout@v4

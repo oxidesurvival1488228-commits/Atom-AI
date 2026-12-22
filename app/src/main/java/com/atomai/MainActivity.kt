@@ -1384,18 +1384,47 @@ private fun ChatBubble(
         verticalAlignment = Alignment.Top
     ) {
         if (!message.fromUser) {
-            LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = darkTheme, isGenerating = message.id == "atom-streaming")
-            Spacer(Modifier.width(8.dp))
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    LiquidAtom(
+                        modifier = Modifier.size(30.dp),
+                        darkTheme = darkTheme,
+                        isGenerating = message.id == "atom-streaming"
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
         }
         Column(modifier = Modifier.fillMaxWidth(0.86f).animateContentSize()) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-                else MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
-                shadowElevation = if (message.fromUser) 8.dp else 2.dp
+                shape = if (message.fromUser) RoundedCornerShape(22.dp, 22.dp, 8.dp, 22.dp)
+                    else RoundedCornerShape(8.dp, 22.dp, 22.dp, 22.dp),
+                color = if (message.fromUser) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                ),
+                shadowElevation = if (message.fromUser) 3.dp else 1.dp
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(message.text, color = MaterialTheme.colorScheme.onSurface)
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (message.fromUser) "ВЫ" else "ATOM",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (message.fromUser) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.tertiary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        message.text,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                     attachments.forEach { file ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (file.mimeType.startsWith("image/")) {
@@ -1407,8 +1436,15 @@ private fun ChatBubble(
                                 )
                                 Spacer(Modifier.width(8.dp))
                             }
+                            Icon(
+                                Icons.Filled.AttachFile,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
                             Text(
-                                "📎 ${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
+                                "${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -1,0 +1,268 @@
+package com.atomai
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.atomai.data.AtomRepository
+import com.atomai.data.ProjectEntity
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.withContext
+
+@Composable
+fun ProjectsScreen(
+    repository: AtomRepository,
+    onOpenChat: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val projects by repository.observeProjects().collectAsState(initial = emptyList())
+    var selectedProject by remember { mutableStateOf<ProjectEntity?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    if (selectedProject != null) {
+        ProjectWorkspaceScreen(
+            project = selectedProject!!,
+            repository = repository,
+            onBack = { selectedProject = null },
+            onOpenChat = onOpenChat,
+            modifier = modifier
+        )
+        return
+    }
+
+    Column(modifier = modifier.fillMaxSize().padding(18.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("Проекты", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Рабочие пространства с отдельной памятью и файлами",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Button(onClick = { showCreateDialog = true }) { Text("＋ Создать") }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (projects.isEmpty()) {
+            Text(
+                "Пока нет проектов. Создайте проект, чтобы объединить связанные чаты, инструкции и документы.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(projects, key = { it.id }) { project ->
+                    Card(onClick = { selectedProject = project }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(project.name, style = MaterialTheme.typography.titleMedium)
+                            if (project.description.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(project.description, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Открыть рабочее пространство  →",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        var name by remember { mutableStateOf("") }
+        var description by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text("Новый проект") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Название") }, singleLine = true)
+                    OutlinedTextField(description, { description = it }, label = { Text("Описание") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        selectedProject = repository.createProject(name, description)
+                        showCreateDialog = false
+                    }
+                }, enabled = name.isNotBlank()) { Text("Создать") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProjectWorkspaceScreen(
+    project: ProjectEntity,
+    repository: AtomRepository,
+    onBack: () -> Unit,
+    onOpenChat: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val chats by repository.observeProjectChats(project.id).collectAsState(initial = emptyList())
+    val files by repository.observeProjectFiles(project.id).collectAsState(initial = emptyList())
+    var instructions by remember(project.id) { mutableStateOf(project.instructions) }
+
+    val filePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        uris.forEach { uri ->
+            scope.launch {
+                runCatching { copyIntoProjectStorage(context, uri, project.id) }
+                    .onSuccess { saved ->
+                        repository.addProjectFile(
+                            projectId = project.id,
+                            displayName = saved.name,
+                            mimeType = saved.mimeType,
+                            sizeBytes = saved.size,
+                            localPath = saved.path
+                        )
+                    }
+            }
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize().padding(18.dp)) {
+        TextButton(onClick = onBack) { Text("← Все проекты") }
+        Text(project.name, style = MaterialTheme.typography.headlineSmall)
+        if (project.description.isNotBlank()) {
+            Text(project.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("Инструкции проекта", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = instructions,
+            onValueChange = { instructions = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Правила и контекст для всех чатов проекта…") },
+            minLines = 2,
+            maxLines = 5
+        )
+        TextButton(onClick = {
+            scope.launch { repository.updateProject(project.copy(instructions = instructions)) }
+        }) { Text("Сохранить инструкции") }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Файлы проекта", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("＋ Добавить") }
+        }
+        if (files.isEmpty()) {
+            Text("Файлы проекта появятся здесь.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            files.forEach { file ->
+                Text("▤  ${file.displayName}  ·  ${formatBytes(file.sizeBytes)}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Чаты проекта", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = {
+                scope.launch {
+                    val chat = repository.createChat(
+                        title = "Новый чат",
+                        modelId = "atom-mini",
+                        projectId = project.id
+                    )
+                    onOpenChat(chat.id)
+                }
+            }) { Text("＋ Новый чат") }
+        }
+        if (chats.isEmpty()) {
+            Text("Создайте первый чат проекта.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(chats, key = { it.id }) { chat ->
+                    Card(onClick = { onOpenChat(chat.id) }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(chat.title, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "${chat.modelId}  ·  открыть чат",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class SavedProjectFile(
+    val name: String,
+    val mimeType: String,
+    val size: Long,
+    val path: String
+)
+
+private suspend fun copyIntoProjectStorage(
+    context: Context,
+    uri: Uri,
+    projectId: String
+): SavedProjectFile = withContext(Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val displayName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
+    val safeName = displayName.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+    val directory = File(context.filesDir, "projects/$projectId").apply { mkdirs() }
+    val destination = File(directory, "${System.currentTimeMillis()}_$safeName")
+    resolver.openInputStream(uri)?.use { input ->
+        destination.outputStream().use { output -> input.copyTo(output) }
+    } ?: error("Не удалось открыть выбранный файл")
+    SavedProjectFile(
+        name = displayName,
+        mimeType = resolver.getType(uri) ?: "application/octet-stream",
+        size = destination.length(),
+        path = destination.absolutePath
+    )
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes Б"
+    bytes < 1024 * 1024 -> "${bytes / 1024} КБ"
+    else -> String.format("%.1f МБ", bytes / (1024f * 1024f))
+}

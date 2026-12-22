@@ -44,6 +44,7 @@ jobs:
           repository: ${{ inputs.source_repository }}
           ref: ${{ inputs.source_ref }}
           path: source
+          token: ''
           persist-credentials: false
 
       - name: Set up Java

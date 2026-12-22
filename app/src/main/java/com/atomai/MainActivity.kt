@@ -859,7 +859,7 @@ private fun ChatScreen(
                         Text("Показан фрагмент. Полный файл будет заменён после подтверждения.",
                             color = MaterialTheme.colorScheme.error)
                     }
-                    Text("Исходная версия будет сохранена в .atom-backups.",
+                    Text(if (nextPendingEdit.isNewFile) "Файл и необходимые папки будут созданы только после подтверждения." else "Исходная версия будет сохранена в .atom-backups.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },

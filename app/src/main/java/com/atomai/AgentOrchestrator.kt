@@ -75,7 +75,6 @@ object AgentOrchestrator {
         AgentDomain.LAUNCHER to listOf("лаунчер", "launcher", "клиент", "обновлени", "установщик"),
         AgentDomain.ANDROID to listOf("android", "андроид", "jetpack compose", "kotlin", "manifest", "gradle android"),
         AgentDomain.SERVER to listOf("сервер", "server", "backend", "база данных", "mysql", "postgres", "api", "linux", "деплой", "deploy"),
-        AgentDomain.THREE_D to listOf("3d", "three.js", "threejs", "sculta", "скульта", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
         AgentDomain.GAME to listOf("игр", "unity", "unreal", "godot", "game", "игров", "multiplayer", "мультиплеер", "движок"),
         AgentDomain.BUILD to listOf("собер", "компил", "build", "compile", "gradle", "apk", "aab", "release"),
         AgentDomain.TESTING to listOf("тест", "провер", "ошибк", "debug", "отлад", "диагност"),

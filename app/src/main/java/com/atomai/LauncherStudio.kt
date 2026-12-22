@@ -150,7 +150,7 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
                         LazyColumn(Modifier.fillMaxWidth().height(250.dp)) {
                             items(workspaceFiles, key = { it.relativePath }) { entry ->
                                 Column(Modifier.fillMaxWidth().clickable {
-                                    if (isStudioTextFile(entry.file) && entry.bytes <= 2L * 1024L * 1024L) {
+                                    if (isStudioTextFile(entry.file) && entry.bytes <= 8L * 1024L * 1024L) {
                                         scope.launch {
                                             val loaded = withContext(Dispatchers.IO) { runCatching { entry.file.readText(Charsets.UTF_8) } }
                                             loaded.onSuccess { editorText = it; editingFile = entry; editorStatus = "Изменения сохраняются только в рабочей копии." }

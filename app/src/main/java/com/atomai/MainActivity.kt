@@ -1,6 +1,7 @@
 package com.atomai
 
 import android.os.Bundle
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -42,6 +43,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -60,11 +62,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
 import com.atomai.data.AtomDatabaseProvider
 import com.atomai.data.AtomRepository
 import com.atomai.data.MessageEntity
+import com.atomai.data.AppSettingsEntity
+import com.atomai.inference.LocalModelRuntime
 import org.json.JSONArray
 
 private data class AtomModel(
@@ -151,11 +156,23 @@ private fun ChatScreen(
     var modelMenuExpanded by remember { mutableStateOf(false) }
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val runtime = remember(context) { LocalModelRuntime(context) }
+    val runtimeState by runtime.state.collectAsState()
+    val storedSettings by repository.observeSettings().collectAsState(initial = null)
+    val appSettings = storedSettings ?: AppSettingsEntity()
+    LaunchedEffect(selectedModel?.id, appSettings.systemPrompt, appSettings.temperature) {
+        selectedModel?.let { model ->
+            val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
+            runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature)
+        }
+    }
     var input by remember { mutableStateOf("") }
     var showProjects by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showModels by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     val messageFlow = remember(activeChatId) {
         activeChatId?.let { repository.observeMessages(it) } ?: flowOf<List<MessageEntity>>(emptyList())
@@ -185,37 +202,37 @@ private fun ChatScreen(
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
                     selected = !showProjects,
-                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false },
+                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("▦  Проекты") },
                     selected = showProjects,
-                    onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false },
+                    onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false; showModels = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("◷  История чатов") },
                     selected = showHistory,
-                    onClick = { showHistory = true; showProjects = false; showLibrary = false; showSettings = false },
+                    onClick = { showHistory = true; showProjects = false; showLibrary = false; showSettings = false; showModels = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("▤  Библиотека файлов") },
                     selected = showLibrary,
-                    onClick = { showLibrary = true; showProjects = false; showHistory = false; showSettings = false },
+                    onClick = { showLibrary = true; showProjects = false; showHistory = false; showSettings = false; showModels = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("⚙  Настройки") },
                     selected = showSettings,
-                    onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false },
+                    onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false; showModels = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("▦  Модели") },
                     selected = false,
-                    onClick = { modelMenuExpanded = true },
+                    onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 Spacer(Modifier.height(20.dp))
@@ -294,7 +311,7 @@ private fun ChatScreen(
                         }
                     },
                     actions = {
-                        TextButton(onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false }) {
+                        TextButton(onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false }) {
                             Text("＋", style = MaterialTheme.typography.titleLarge)
                         }
                     }
@@ -315,6 +332,13 @@ private fun ChatScreen(
                 )
                 showLibrary -> FileLibraryScreen(
                     repository = repository,
+                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                )
+                showModels -> ModelManagerScreen(
+                    onSelectModel = { modelId ->
+                        selectedModel = models.firstOrNull { it.id == modelId }
+                        showModels = false
+                    },
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
                 showSettings -> SettingsScreen(
@@ -360,9 +384,17 @@ private fun ChatScreen(
                         items(messages, key = { it.id }) { message ->
                             ChatBubble(message)
                         }
+                        if (runtimeState.generating) {
+                            item(key = "atom-streaming") {
+                                ChatBubble(ChatMessage("atom-streaming", runtimeState.response, false))
+                            }
+                        }
                     }
                 }
 
+                runtimeState.error?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     shape = RoundedCornerShape(28.dp),
@@ -383,10 +415,10 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = {}) { Text("＋") }
-                            TextButton(onClick = {}) { Text("▧") }
+                            TextButton(onClick = { showModels = true }) { Text("＋") }
+                            TextButton(onClick = { showModels = true }) { Text("▧") }
                             Text(
-                                "Вложения появятся на следующем этапе",
+                                "Сначала загрузите выбранную модель",
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -402,6 +434,9 @@ private fun ChatScreen(
                                                 modelId = selectedModel?.id ?: "atom-mini"
                                             ).id.also { activeChatId = it }
                                             repository.saveMessage(chatId, "user", value)
+                                            runtime.generate(value).onSuccess { answer ->
+                                                if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
+                                            }
                                         }
                                         input = ""
                                     }

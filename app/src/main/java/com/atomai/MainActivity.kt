@@ -1321,7 +1321,7 @@ private fun ChatScreen(
                                             val generationResult = if (simpleChat) {
                                                 runtime.generate(
                                                     prompt = completePrompt,
-                                                    exposeStream = true,
+                                                    exposeStream = false,
                                                     statusLabel = "Отвечаю…",
                                                     imagePaths = emptyList()
                                                 )

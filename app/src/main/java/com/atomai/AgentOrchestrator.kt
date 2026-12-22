@@ -31,7 +31,7 @@ enum class AgentDomain(val title: String, val workflow: String) {
     ),
     THREE_D(
         "3D и процедурная графика",
-        "Определить формат сцены и целевую платформу; выбрать геометрию, материалы, рендеринг и экспорт через подключённые адаптеры. Не считать Sculta полноценным игровым движком."
+        "Определить формат сцены и целевую платформу; выбрать геометрию, материалы, рендеринг и доступный локальный или встроенный инструмент экспорта."
     ),
     WORLD_ASSETS(
         "Карты и игровые ресурсы",
@@ -70,7 +70,7 @@ data class AgentTaskPlan(
 object AgentOrchestrator {
     private val routes = listOf(
         AgentDomain.CRMP to listOf("crmp", "крмп", "criminal russia", "sa-mp", "samp", "pawn", ".pwn", ".inc", "open.mp", "openmp", "gamemode", "filterscript"),
-        AgentDomain.THREE_D to listOf("3d", "cad", "three.js", "threejs", "sculta", "скульта", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
+        AgentDomain.THREE_D to listOf("3d", "cad", "three.js", "threejs", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
         AgentDomain.WORLD_ASSETS to listOf("карта", "map editor", "интерьер", "объект", "модель", "текстур", "скин", "кэш", "кеш", "asset", "collision", "коллизи"),
         AgentDomain.LAUNCHER to listOf("лаунчер", "launcher", "клиент", "обновлени", "установщик"),
         AgentDomain.ANDROID to listOf("android", "андроид", "jetpack compose", "kotlin", "manifest", "gradle android"),

@@ -1,6 +1,7 @@
 package com.atomai
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -168,6 +169,9 @@ fun ModelManagerScreen(
                         }
                     }
                     if (artifact.gated) {
+                        TextButton(onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(artifact.modelPage)))
+                        }) { Text("Открыть страницу модели и принять лицензию") }
                         Text(
                             "Для Gemma требуется принять условия лицензии Hugging Face в браузере, затем скачать файл вручную и импортировать его сюда.",
                             style = MaterialTheme.typography.bodySmall,

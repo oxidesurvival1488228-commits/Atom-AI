@@ -19,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -144,10 +145,12 @@ private fun ProjectWorkspaceScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val chats by repository.observeProjectChats(project.id).collectAsState(initial = emptyList())
+    val tasks by repository.observeProjectTasks(project.id).collectAsState(initial = emptyList())
     val files by repository.observeProjectFiles(project.id).collectAsState(initial = emptyList())
     val memory by repository.observeProjectMemory(project.id).collectAsState(initial = null)
     var memoryDraft by remember(memory?.id) { mutableStateOf(memory?.summary.orEmpty()) }
     var instructions by remember(project.id) { mutableStateOf(project.instructions) }
+    var showTaskDialog by remember { mutableStateOf(false) }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -215,6 +218,40 @@ private fun ProjectWorkspaceScreen(
             }) { Text("Сохранить изменения памяти") }
         }
 
+        Spacer(Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Задачи проекта", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { showTaskDialog = true }) { Text("＋ Добавить") }
+        }
+        if (tasks.isEmpty()) {
+            Text("Задач пока нет.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            tasks.forEach { task ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = task.isDone,
+                        onCheckedChange = { checked ->
+                            scope.launch { repository.updateProjectTask(task.copy(isDone = checked)) }
+                        }
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            task.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (task.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        )
+                        if (task.description.isNotBlank()) {
+                            Text(task.description, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    TextButton(onClick = { scope.launch { repository.deleteProjectTask(task.id) } }) { Text("×") }
+                }
+            }
+        }
+
         Spacer(Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Чаты проекта", style = MaterialTheme.typography.titleMedium)
@@ -247,6 +284,31 @@ private fun ProjectWorkspaceScreen(
                 }
             }
         }
+    }
+
+    if (showTaskDialog) {
+        var taskTitle by remember { mutableStateOf("") }
+        var taskDescription by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showTaskDialog = false },
+            title = { Text("Новая задача") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(taskTitle, { taskTitle = it }, label = { Text("Название") }, singleLine = true)
+                    OutlinedTextField(taskDescription, { taskDescription = it }, label = { Text("Описание") })
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = taskTitle.isNotBlank(),
+                    onClick = {
+                        scope.launch { repository.createProjectTask(project.id, taskTitle, taskDescription) }
+                        showTaskDialog = false
+                    }
+                ) { Text("Добавить") }
+            },
+            dismissButton = { TextButton(onClick = { showTaskDialog = false }) { Text("Отмена") } }
+        )
     }
 }
 

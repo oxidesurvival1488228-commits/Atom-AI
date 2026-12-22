@@ -258,26 +258,44 @@ private fun isEditableText(doc: DownloadDocument): Boolean {
         extension in setOf("txt", "md", "pwn", "inc", "pawn", "json", "ini", "cfg", "xml", "yml", "yaml", "log", "sql", "java", "kt", "cpp", "h", "hpp", "c", "js", "ts", "html", "css", "py", "sh")
 }
 
-private fun readDocumentText(context: Context, uri: Uri): String {
+private const val MAX_DOWNLOAD_TEXT_BYTES = 8 * 1024 * 1024
+
+private fun readDocumentBytes(context: Context, uri: Uri): ByteArray {
     val input = context.contentResolver.openInputStream(uri) ?: error("Файл недоступен")
     input.use { stream ->
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
-        var total = 0
         while (true) {
             val count = stream.read(buffer)
             if (count < 0) break
-            total += count
-            require(total <= 8 * 1024 * 1024) { "Файл больше 8 МБ; текстовый просмотр ограничен" }
+            require(output.size() + count <= MAX_DOWNLOAD_TEXT_BYTES) {
+                "Файл больше 8 МБ; текстовый просмотр ограничен"
+            }
             output.write(buffer, 0, count)
         }
-        return output.toByteArray().toString(Charsets.UTF_8)
+        return output.toByteArray()
     }
 }
 
+private fun readDocumentText(context: Context, uri: Uri): String =
+    readDocumentBytes(context, uri).toString(Charsets.UTF_8)
+
 private fun writeDocumentText(context: Context, uri: Uri, content: String) {
-    val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("Не удалось открыть файл для записи")
-    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+    val replacement = content.toByteArray(Charsets.UTF_8)
+    require(replacement.size <= MAX_DOWNLOAD_TEXT_BYTES) { "Новый текст превышает лимит 8 МБ." }
+    val resolver = context.contentResolver
+    val previous = readDocumentBytes(context, uri)
+    try {
+        val output = resolver.openOutputStream(uri, "wt") ?: error("Не удалось открыть файл для записи")
+        output.use { it.write(replacement) }
+    } catch (failure: Exception) {
+        // SAF providers do not guarantee atomic replacement; make a best-effort rollback.
+        runCatching {
+            resolver.openOutputStream(uri, "wt")?.use { it.write(previous) }
+                ?: error("Не удалось восстановить исходное содержимое.")
+        }.onFailure { failure.addSuppressed(it) }
+        throw failure
+    }
 }
 
 private fun createTextDocument(context: Context, treeUri: Uri, name: String, content: String) {
@@ -285,7 +303,13 @@ private fun createTextDocument(context: Context, treeUri: Uri, name: String, con
     val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
     val fileUri = DocumentsContract.createDocument(context.contentResolver, parentUri, "text/plain", name)
         ?: error("Провайдер не создал файл")
-    writeDocumentText(context, fileUri, content)
+    try {
+        writeDocumentText(context, fileUri, content)
+    } catch (failure: Exception) {
+        runCatching { DocumentsContract.deleteDocument(context.contentResolver, fileUri) }
+            .onFailure { failure.addSuppressed(it) }
+        throw failure
+    }
 }
 
 private fun formatDownloadSize(bytes: Long): String = when {

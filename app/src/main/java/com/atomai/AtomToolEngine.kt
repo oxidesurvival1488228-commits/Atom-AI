@@ -456,6 +456,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         return success(JSONObject().put("status","awaiting_user_approval").put("proposal_id",id).put("file",entry.displayName).put("backup",backupName).put("note","Восстановление подготовлено; текущий файл не менялся. Подтвердите просмотренное изменение.").toString())
     }
 
+    @Synchronized
     fun getPendingEdits(): List<AtomPendingEdit> = pendingEdits.values.toList()
 
     suspend fun applyPendingEdit(proposalId: String): Result<String> = withContext(Dispatchers.IO) {
@@ -513,8 +514,13 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 Result.failure(IllegalStateException("Папка облачной сборки не выбрана; синхронизация пропущена."))
             }
             synchronized(this@AtomToolEngine) {
-                pendingEdits.remove(proposalId)
-                persistPendingEdits()
+                val removed = pendingEdits.remove(proposalId)
+                try {
+                    persistPendingEdits()
+                } catch (error: Exception) {
+                    if (removed != null) pendingEdits[proposalId] = removed
+                    throw error
+                }
             }
             val localMessage = if (proposal.isNewFile) {
                 "Создан файл ${proposal.fileName} после подтверждения."

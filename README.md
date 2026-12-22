@@ -36,7 +36,7 @@ The skills are fetched from their public upstream repositories on demand and cac
 
 | App name | Base model | Artifact | License / access |
 | --- | --- | --- | --- |
-| Atom Mini | Gemma 3 1B IT | 584 MB INT4 LiteRT-LM · 2K context cap | Gemma terms; accept Hugging Face conditions, download manually, then import |
+| Atom Mini | Qwen2.5-1.5B-Instruct | 1.60 GB INT8 LiteRT-LM · 4K context cap | Apache 2.0; direct verified download |
 | Atom Code | Qwen2.5-Coder-3B-Instruct | 3.43 GB LiteRT-LM · conservative 4K cap | Apache 2.0; direct verified download |
 | Atom Max 4.0 | Gemma 4 E4B IT | 3.49 GB LiteRT-LM · up to 32K context | Apache 2.0; direct verified download |
 

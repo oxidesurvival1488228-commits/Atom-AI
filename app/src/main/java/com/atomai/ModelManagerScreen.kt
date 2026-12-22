@@ -40,6 +40,8 @@ import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class ModelArtifact(
     val id: String,
@@ -216,6 +218,7 @@ private suspend fun downloadModel(
             FileOutputStream(temporary).use { output ->
                 val buffer = ByteArray(1024 * 1024)
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
                     output.write(buffer, 0, count)
@@ -250,31 +253,35 @@ private suspend fun importModelFile(context: Context, uri: Uri, artifact: ModelA
         val destination = File(destinationDir, "${artifact.id}.litertlm")
         temporary.delete()
         ensureModelStorage(destinationDir, artifact.expectedBytes)
-        val digest = MessageDigest.getInstance("SHA-256")
-        var received = 0L
-        resolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(temporary).use { output ->
-                val buffer = ByteArray(1024 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                    digest.update(buffer, 0, count)
-                    received += count
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var received = 0L
+            resolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(temporary).use { output ->
+                    val buffer = ByteArray(1024 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
+                        received += count
+                    }
+                    output.fd.sync()
                 }
-                output.fd.sync()
+            } ?: error("Не удалось открыть выбранный файл.")
+            if (received != artifact.expectedBytes) {
+                error("Размер файла не совпал с ожидаемым.")
             }
-        } ?: error("Не удалось открыть выбранный файл.")
-        if (received != artifact.expectedBytes) {
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actualHash.equals(artifact.sha256, ignoreCase = true)) {
+                error("SHA-256 не совпал. Файл отклонён.")
+            }
+            promoteVerifiedModel(temporary, destination)
+        } catch (error: Exception) {
             temporary.delete()
-            error("Размер файла не совпал с ожидаемым.")
+            throw error
         }
-        val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
-        if (!actualHash.equals(artifact.sha256, ignoreCase = true)) {
-            temporary.delete()
-            error("SHA-256 не совпал. Файл отклонён.")
-        }
-        promoteVerifiedModel(temporary, destination)
     }
 
 private fun ensureModelStorage(directory: File, requiredBytes: Long) {

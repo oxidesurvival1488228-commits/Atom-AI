@@ -234,7 +234,7 @@ private fun ChatScreen(
                 )
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
-                    selected = !showProjects,
+                    selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels,
                     onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
@@ -264,7 +264,7 @@ private fun ChatScreen(
                 )
                 NavigationDrawerItem(
                     label = { Text("▦  Модели") },
-                    selected = false,
+                    selected = showModels,
                     onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )

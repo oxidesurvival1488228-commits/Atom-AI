@@ -300,16 +300,13 @@ object AtomProjectCloudTransfer {
                     resolver, old, ".atom-sync-backup-$nonce"
                 ) ?: error("Хранилище не поддерживает безопасную замену существующего файла; оригинал сохранён.")
             }
-            val promoted = DocumentsContract.renameDocument(resolver, temporary, fileName)
+            DocumentsContract.renameDocument(resolver, temporary, fileName)
                 ?: error("Хранилище не поддерживает публикацию временного файла; исходная версия сохранена.")
-            previousBackup?.let { backup ->
-                if (!DocumentsContract.deleteDocument(resolver, backup)) {
-                    // The new file is already in place. Keep the old version rather
-                    // than risk deleting the successfully synchronized replacement.
-                    error("Файл синхронизирован, но временную резервную копию не удалось удалить.")
-                }
-            }
-            "Файл $relativePath синхронизирован с выбранной папкой."
+            val cleanupWarning = previousBackup?.let { backup ->
+                if (DocumentsContract.deleteDocument(resolver, backup)) "" else
+                    " Временная резервная копия оставлена в целевой папке, поскольку хранилище не позволило её удалить."
+            }.orEmpty()
+            "Файл $relativePath синхронизирован с выбранной папкой.$cleanupWarning"
         } catch (error: Exception) {
             // If the old document was moved aside but publishing the replacement
             // failed, restore the old name before returning the failure.

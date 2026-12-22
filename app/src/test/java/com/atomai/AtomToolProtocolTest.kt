@@ -27,6 +27,16 @@ class AtomToolProtocolTest {
     }
 
     @Test
+    fun parsesChunkedReadArguments() {
+        val call = AtomToolProtocol.parse(
+            """<atom_tool_call>{"tool":"project.read_file","arguments":{"file_id":"large-file","offset_chars":120000,"limit_chars":60000}}</atom_tool_call>"""
+        )
+        assertEquals("project.read_file", call?.name)
+        assertEquals(120000, call?.arguments?.optInt("offset_chars"))
+        assertEquals(60000, call?.arguments?.optInt("limit_chars"))
+    }
+
+    @Test
     fun parsesStagedEditToolCall() {
         val call = AtomToolProtocol.parse(
             """<atom_tool_call>{"tool":"project.propose_edit","arguments":{"file_id":"f-1","summary":"Update screen","content":"Text"}}</atom_tool_call>"""

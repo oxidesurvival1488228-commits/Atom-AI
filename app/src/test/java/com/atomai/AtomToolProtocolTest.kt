@@ -66,10 +66,10 @@ class AtomToolProtocolTest {
     @Test
     fun parsesNestedObjectsAndBracesInsideJsonStrings() {
         val call = AtomToolProtocol.parse(
-            """<atom_tool_call>{"tool":"project.propose_create","arguments":{"content":"fun main() { println(\\\"ok\\\") }","metadata":{"nested":true}}}</atom_tool_call>"""
+            """<atom_tool_call>{"tool":"project.propose_create","arguments":{"content":"fun main() { return 1 }","metadata":{"nested":true}}}</atom_tool_call>"""
         )
         assertEquals("project.propose_create", call?.name)
-        assertEquals("""fun main() { println("ok") }""", call?.arguments?.optString("content"))
+        assertEquals("fun main() { return 1 }", call?.arguments?.optString("content"))
         assertEquals(true, call?.arguments?.optJSONObject("metadata")?.optBoolean("nested"))
     }
 

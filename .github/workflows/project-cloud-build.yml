@@ -90,7 +90,7 @@ jobs:
           path: pawn-compiler
 
       - name: Build Pawn compiler
-        if: ${{ inputs.build_profile == 'pawn' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
+        if: ${{ inputs.build_profile == 'pawn' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends cmake make gcc-multilib g++-multilib

@@ -169,3 +169,7 @@ The regular chat now uses a bounded tool-call loop over the same local-model con
 - The same chat pipeline is used regardless of whether the user thinks of the task as general assistance or coding work.
 
 Not implemented yet: file deletion, line-based patching, shell/terminal execution, direct model-to-build workflow invocation, APK patching/signing, game asset format adapters, Unity builds, Git operations, or deployment. Cloud build workflows are manually dispatched in GitHub Actions; the current tool engine does not execute arbitrary project scripts.
+
+## Building a requested APK
+
+Pushes with `[build-apk]` in the commit message run the debug APK assembly, publish `atom-ai-debug-apk`, and then attempt an Android emulator smoke test. Ordinary pushes continue to run unit tests and lint without assembling an APK.

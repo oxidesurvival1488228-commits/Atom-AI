@@ -194,13 +194,13 @@ fun SettingsScreen(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = {
-                systemPrompt = listOf(systemPrompt, "Отвечай на русском языке, если я явно не попрошу другой язык.").filter { it.isNotBlank() }.joinToString("\\n")
+                systemPrompt = listOf(systemPrompt, "Отвечай на русском языке, если я явно не попрошу другой язык.").filter { it.isNotBlank() }.joinToString("\n")
             }) { Text("Русский") }
             TextButton(onClick = {
-                systemPrompt = listOf(systemPrompt, "Сначала давай краткий ответ, затем необходимые детали.").filter { it.isNotBlank() }.joinToString("\\n")
+                systemPrompt = listOf(systemPrompt, "Сначала давай краткий ответ, затем необходимые детали.").filter { it.isNotBlank() }.joinToString("\n")
             }) { Text("Кратко") }
             TextButton(onClick = {
-                systemPrompt = listOf(systemPrompt, "Проверяй факты, явно отмечай неопределённость и не выдумывай источники.").filter { it.isNotBlank() }.joinToString("\\n")
+                systemPrompt = listOf(systemPrompt, "Проверяй факты, явно отмечай неопределённость и не выдумывай источники.").filter { it.isNotBlank() }.joinToString("\n")
             }) { Text("Проверка фактов") }
         }
         Spacer(Modifier.height(12.dp))

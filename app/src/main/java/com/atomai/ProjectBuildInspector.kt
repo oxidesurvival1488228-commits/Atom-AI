@@ -13,7 +13,7 @@ object ProjectBuildInspector {
     fun inspect(paths: Collection<String>): List<ProjectBuildProfile> {
         val normalized = paths.map { it.replace('\\', '/').trimStart('.', '/') }
         val lower = normalized.map { it.lowercase() }
-        fun matching(predicate: (String) -> Boolean) = normalized.filterIndexed { index, _ -> predicate(lower[index]) }.take(20)
+        fun matching(predicate: (String) -> Boolean) = normalized.filterIndexed { index, _ -> predicate(lower[index]) }
         val profiles = mutableListOf<ProjectBuildProfile>()
 
         val pawnSources = matching { it.endsWith(".pwn") || it.endsWith(".pawn") }
@@ -43,49 +43,49 @@ object ProjectBuildInspector {
         val godot = matching { it == "project.godot" }
         if (godot.isNotEmpty()) profiles += ProjectBuildProfile(
             "godot", "Godot 2D / 3D game",
-            godot,
+            godot.take(20),
             "godot --headless --editor --path . --import && godot --headless --path . --export-release \"Linux/X11\" build/game.x86_64",
             "Обнаружен Godot-проект. Atom может создавать и редактировать GDScript, сцены и ресурсы; облачный экспорт Linux/X11 требует настроенного export_presets.cfg. Выбор 2D или 3D определяется структурой сцен и настройками проекта."
         )
 
         val unity = matching { it == "projectsettings/projectversion.txt" }
         if (unity.isNotEmpty()) profiles += ProjectBuildProfile(
-            "unity", "Unity project", unity,
+            "unity", "Unity project", unity.take(20),
             "Unity Editor batch mode build (requires an installed Unity Editor and matching modules)",
             "Для полноценной сборки нужна совместимая версия Unity Editor и установленные платформенные модули; обычного Gradle runner недостаточно."
         )
 
         val android = matching { it.endsWith("build.gradle") || it.endsWith("build.gradle.kts") || it.endsWith("settings.gradle") || it.endsWith("settings.gradle.kts") }
         if (android.isNotEmpty()) profiles += ProjectBuildProfile(
-            "gradle", "Gradle / Android", android,
+            "gradle", "Gradle / Android", android.take(20),
             "./gradlew assembleDebug", 
             "Команда приведена для ориентира. Gradle build scripts исполняют код и не запускаются без отдельного изолированного build runner."
         )
 
         val cmake = matching { it.endsWith("cmakelists.txt") }
         if (cmake.isNotEmpty()) profiles += ProjectBuildProfile(
-            "cmake", "C / C++ (CMake)", cmake,
+            "cmake", "C / C++ (CMake)", cmake.take(20),
             "cmake -S . -B build && cmake --build build",
             "Для сборки требуется подходящий C/C++ toolchain; команды проекта не исполняются при анализе."
         )
 
         val maven = matching { it.endsWith("pom.xml") }
         if (maven.isNotEmpty()) profiles += ProjectBuildProfile(
-            "maven", "Java / Maven", maven,
+            "maven", "Java / Maven", maven.take(20),
             "mvn -B package",
             "Maven plugins могут выполнять произвольный код; нужен отдельный изолированный runner."
         )
 
         val node = matching { it.endsWith("package.json") }
         if (node.isNotEmpty()) profiles += ProjectBuildProfile(
-            "node", "Node.js / Web", node,
+            "node", "Node.js / Web", node.take(20),
             "npm ci && npm run build",
             "Скрипты npm не запускаются автоматически; необходим изолированный runner и проверка зависимостей."
         )
 
         val dotnet = matching { it.endsWith(".sln") || it.endsWith(".csproj") }
         if (dotnet.isNotEmpty()) profiles += ProjectBuildProfile(
-            "dotnet", ".NET / C#", dotnet,
+            "dotnet", ".NET / C#", dotnet.take(20),
             "dotnet build",
             "Для сборки требуется соответствующий .NET SDK; project targets могут выполнять команды."
         )

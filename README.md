@@ -116,6 +116,18 @@ No project license has been added. All third-party model and library terms remai
 - Current limits: text files up to 512 KiB, complete-file replacement rather than line-based patching, and one active in-memory proposal queue. Pending proposals are not durable across app process death.
 - No terminal, shell, compiler, APK rebuild/signing, or cloud build worker is connected yet.
 
+## Pawn cloud compiler
+
+A separate GitHub Actions workflow compiles `.pwn` and `.pawn` files without running project scripts:
+
+- Workflow: `.github/workflows/pawn-build.yml` (`Pawn cloud compile`). It runs on pushes/PRs that change Pawn source or includes, and can also be started manually from the repository Actions tab.
+- The workflow builds the Pawn Community Compiler from the pinned upstream revision `134ad7a836c581546665340aedb59efd4636e269`; upstream license and provenance are retained in that source checkout.
+- It compiles every `.pwn`/`.pawn` source found in the repository, searches source-local and `include/` folders, and uploads `.amx` output plus per-file logs as a 14-day artifact.
+- The workflow has read-only repository permissions and does not run Gradle scripts, server binaries, or other project executables. Private repositories are accessible only when GitHub Actions has permission to check them out.
+- `examples/pawn/atom_smoke.pwn` is a minimal compiler smoke test. This confirms the compiler toolchain, not compatibility with every SA-MP/CRMP server include set.
+
+This is the first cloud compiler integration. Atom’s Android app does not yet upload arbitrary local projects or trigger this workflow itself; that requires a separately configured GitHub connection and explicit repository authorization. It also does not yet compile Java, C/C++, Unity or APK projects through this workflow.
+
 ## Atom Tool Engine (first executable tools)
 
 The regular chat now uses a bounded tool-call loop over the same local-model conversation. The Executor can inspect files and stage changes for explicit user approval:

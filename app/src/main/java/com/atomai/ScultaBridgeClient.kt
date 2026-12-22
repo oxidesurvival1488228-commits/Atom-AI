@@ -30,6 +30,12 @@ data class ScultaGlbExport(
 object ScultaBridgeClient {
     private const val MAX_EXPORT_BYTES = 64 * 1024 * 1024
 
+    fun configuredServerUrl(context: android.content.Context): String? =
+        context.getSharedPreferences("atom-sculta", android.content.Context.MODE_PRIVATE)
+            .getString("serverUrl", null)
+            ?.trim()
+            ?.takeIf { it.startsWith("https://", ignoreCase = true) }
+
     suspend fun health(baseUrl: String): ScultaHealth = withContext(Dispatchers.IO) {
         val url = endpoint(baseUrl, "/health")
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {

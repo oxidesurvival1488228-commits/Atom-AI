@@ -69,6 +69,64 @@ object AtomGitHubBuildClient {
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
+
+    suspend fun dispatchProjectBuild(
+        context: Context,
+        repository: String,
+        ref: String,
+        profile: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val repo = repository.trim()
+            val branch = ref.trim().ifBlank { "main" }
+            val selectedProfile = profile.trim().lowercase()
+            require(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo)) {
+                "Укажите публичный репозиторий в формате owner/repository."
+            }
+            require(!branch.startsWith("/") && !branch.contains("..") &&
+                Regex("^[A-Za-z0-9_./-]{1,200}$").matches(branch)) {
+                "Недопустимое имя ветки или тега."
+            }
+            require(selectedProfile in setOf("auto", "gradle", "android", "maven", "cmake", "node")) {
+                "Неизвестный профиль сборки."
+            }
+            val token = readToken(context)
+            val workflow = "project-cloud-build.yml"
+            val connection = (URL("https://api.github.com/repos/$TARGET_REPOSITORY/actions/workflows/$workflow/dispatches")
+                .openConnection() as HttpURLConnection)
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 20_000
+                connection.doOutput = true
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                connection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                connection.setRequestProperty("Content-Type", "application/json")
+                val body = JSONObject()
+                    .put("ref", "main")
+                    .put("inputs", JSONObject()
+                        .put("source_repository", repo)
+                        .put("source_ref", branch)
+                        .put("build_profile", selectedProfile))
+                    .toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                if (status != HttpURLConnection.HTTP_NO_CONTENT) {
+                    val details = runCatching {
+                        (connection.errorStream ?: connection.inputStream)
+                            .bufferedReader().use { it.readText() }
+                    }.getOrDefault("GitHub did not return an error description.")
+                    throw IOException("GitHub API returned HTTP $status: $details")
+                }
+                "Запрос облачной сборки принят. Профиль: $selectedProfile; проект: $repo@$branch. Откройте историю Actions, чтобы увидеть результат и скачать артефакт."
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }

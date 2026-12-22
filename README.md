@@ -11,7 +11,7 @@ Atom AI is an Android-first local assistant. Model inference is designed to run 
 - Manual model import with the same integrity checks.
 - Room persistence for projects, tasks, chats, messages, attachments, app settings, and memory snapshots.
 - Project workspaces with editable instructions, task lists, file storage, linked chats, and review/edit controls for project memory.
-- Chat history, message edit-and-continue, and retry controls.
+- Chat history, message edit-and-continue, and restore-previous-prompt controls (the user confirms by pressing Send).
 - Multi-file chat attachments stored in app-private storage, removable before sending, with image thumbnails.
 - Image input is sent to Gemma 4 E4B through the LiteRT-LM vision backend. Atom Mini and Atom Code remain text-only and retain attached images as local files.
 - Local text extraction for common source/code/text formats, PDF, DOCX, PPTX, XLSX, ODT, and text files inside ZIP archives. Extracted content is added to the local model prompt.

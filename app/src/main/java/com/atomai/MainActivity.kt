@@ -789,7 +789,7 @@ private fun ChatScreen(
                                                         architectBrief = runtime.generateWithAtomTools(
                                                             prompt = completePrompt,
                                                             toolEngine = plannerToolEngine,
-                                                            imagePaths = emptyList(),
+                                                            imagePaths = if (architectModel.supportsImages) imagePaths else emptyList(),
                                                             onToolStatus = { status -> runtime.reportStatus("Atom Architect: $status") }
                                                         ).getOrNull()?.takeIf { it.isNotBlank() }
                                                     }

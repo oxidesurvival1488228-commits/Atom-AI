@@ -126,7 +126,9 @@ fun ModelManagerScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         modelArtifacts.forEach { artifact ->
-            val installed = File(context.filesDir, "models/${artifact.id}.litertlm").isFile
+            val installedFile = File(context.filesDir, "models/${artifact.id}.litertlm")
+            val installed = installedFile.isFile && installedFile.length() == artifact.expectedBytes
+            val needsReplacement = installedFile.isFile && !installed
             AtomPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(artifact.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -137,6 +139,13 @@ fun ModelManagerScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (needsReplacement) {
+                        Text(
+                            "Найдена старая или неполная версия файла. Загрузите Qwen, чтобы безопасно заменить её.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     if (activeDownload == artifact.id) {
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                         Text("${(progress * 100).toInt()}% · загрузка и проверка", style = MaterialTheme.typography.labelSmall)
@@ -168,7 +177,7 @@ fun ModelManagerScreen(
                                         activeDownload = null
                                     }
                                 }
-                            ) { Text("Загрузить") }
+                            ) { Text(if (needsReplacement) "Заменить модель" else "Загрузить") }
                         }
                     }
                     if (artifact.gated) {

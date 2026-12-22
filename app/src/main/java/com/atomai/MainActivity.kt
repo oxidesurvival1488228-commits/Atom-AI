@@ -40,6 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Image as ImageIcon
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Folder
@@ -857,8 +860,12 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) { Text("＋") }
-                            TextButton(onClick = { attachmentPicker.launch(arrayOf("image/*")) }) { Text("▧") }
+                            TextButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) {
+                                Icon(Icons.Filled.AttachFile, contentDescription = "Прикрепить файл")
+                            }
+                            TextButton(onClick = { attachmentPicker.launch(arrayOf("image/*")) }) {
+                                Icon(ImageIcon, contentDescription = "Прикрепить изображение")
+                            }
                             Text(
                                 when {
                                     runtimeState.loading -> "Загрузка модели…"

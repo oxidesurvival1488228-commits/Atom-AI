@@ -26,10 +26,17 @@ object AtomProjectCloudTransfer {
     private const val MAX_FILES = 2_000
     private const val MAX_FILE_BYTES = 10 * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 100 * 1024 * 1024
+    private const val MAX_DIRECTORY_DEPTH = 32
     private val IGNORED_DIRS = setOf(
         ".git", ".gradle", ".idea", ".kotlin", "node_modules", ".venv",
-        "__pycache__", "build", "dist", "out", ".atom-backups"
+        "__pycache__", "build", "dist", "out", ".atom-backups",
+        ".ssh", ".aws", ".azure", ".kube", ".gnupg", ".terraform", "secrets"
     )
+    private val SENSITIVE_FILE_NAMES = setOf(
+        ".npmrc", ".pypirc", ".netrc", "id_rsa", "id_ed25519",
+        "local.properties", "keystore.properties", "credentials"
+    )
+    private val SENSITIVE_EXTENSIONS = setOf("jks", "keystore", "p12", "pfx", "pem", "key")
 
     private data class SourceFile(val path: String, val bytes: ByteArray)
 
@@ -141,7 +148,7 @@ object AtomProjectCloudTransfer {
 
             val rootId = DocumentsContract.getTreeDocumentId(treeUri)
             val rootDocument = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
-            val folderName = "Atom-Build-${lastBuild.second.take(48).replace('/', '-')}"
+            val folderName = "Atom-Build-${lastBuild.second.take(40).replace('/', '-')}-run-$runId"
             val outputFolder = findOrCreateDirectory(context, treeUri, rootDocument, folderName)
             val artifactConnection = (URL(location).openConnection() as HttpURLConnection)
             var downloaded = 0L
@@ -154,15 +161,25 @@ object AtomProjectCloudTransfer {
                 if (artifactConnection.responseCode !in 200..299) {
                     error("Не удалось скачать артефакт (HTTP ${artifactConnection.responseCode}).")
                 }
+                val seenArtifactPaths = mutableSetOf<String>()
                 ZipInputStream(BufferedInputStream(artifactConnection.inputStream)).use { zip ->
                     while (true) {
                         val entry = zip.nextEntry ?: break
                         entries++
                         require(entries <= 500) { "В артефакте больше 500 элементов." }
                         val raw = entry.name.replace('\\', '/')
-                        val parts = raw.split('/').filter { it.isNotEmpty() }
-                        require(parts.isNotEmpty() && parts.none { it == "." || it == ".." || it.startsWith(".") }) {
+                        val parts = raw.trimEnd('/').split('/')
+                        require(raw.length <= 1024 && !raw.startsWith("/") && parts.all {
+                            it.isNotBlank() && it != "." && it != ".." && it.length <= 255 &&
+                                !it.startsWith(".") && it.none { char -> char.isISOControl() }
+                        }) {
                             "Артефакт содержит небезопасный путь: ${entry.name}"
+                        }
+                        val normalizedPath = parts.joinToString("/")
+                        if (!entry.isDirectory) {
+                            require(seenArtifactPaths.add(normalizedPath)) {
+                                "Артефакт содержит повторяющийся путь: $normalizedPath"
+                            }
                         }
                         var parent = outputFolder
                         for (segment in parts.dropLast(1)) {
@@ -375,9 +392,11 @@ object AtomProjectCloudTransfer {
         val resolver = context.contentResolver
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val result = mutableListOf<SourceFile>()
+        val seenPaths = mutableSetOf<String>()
         var total = 0
 
-        fun walk(parentId: String, prefix: String) {
+        fun walk(parentId: String, prefix: String, depth: Int) {
+            require(depth <= MAX_DIRECTORY_DEPTH) { "Структура проекта глубже лимита $MAX_DIRECTORY_DEPTH папок." }
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
             val projection = arrayOf(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -391,16 +410,20 @@ object AtomProjectCloudTransfer {
                 while (cursor.moveToNext()) {
                     val id = cursor.getString(idColumn)
                     val name = cursor.getString(nameColumn) ?: continue
+                    val extension = name.substringAfterLast('.', "").lowercase()
                     if (name in IGNORED_DIRS || name == ".env" || name.startsWith(".env.") ||
-                        name in setOf(".npmrc", ".pypirc", ".netrc", "id_rsa", "id_ed25519")) continue
-                    require(name != "." && name != ".." && !name.contains('/') && !name.contains('\\')) {
+                        name in SENSITIVE_FILE_NAMES || extension in SENSITIVE_EXTENSIONS) continue
+                    require(name.isNotBlank() && name.length <= 255 && name != "." && name != ".." &&
+                        !name.contains('/') && !name.contains('\\') && name.none { it.isISOControl() }) {
                         "В проекте найдено имя файла с недопустимыми символами."
                     }
                     val relative = if (prefix.isEmpty()) name else "$prefix/$name"
                     val mime = cursor.getString(mimeColumn)
+                    if (relative.length > 1024) continue
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        walk(id, relative)
+                        walk(id, relative, depth + 1)
                     } else {
+                        require(seenPaths.add(relative)) { "Повторяющийся путь файла проекта: $relative." }
                         require(result.size < MAX_FILES) { "В проекте больше $MAX_FILES файлов." }
                         val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
                         val bytes = resolver.openInputStream(documentUri)?.use { input ->
@@ -423,7 +446,7 @@ object AtomProjectCloudTransfer {
                 }
             } ?: error("Не удалось прочитать выбранную папку проекта.")
         }
-        walk(rootId, "")
+        walk(rootId, "", 0)
         return result.sortedBy { it.path }
     }
 

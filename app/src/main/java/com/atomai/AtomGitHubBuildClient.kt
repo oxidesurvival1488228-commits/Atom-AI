@@ -57,7 +57,7 @@ object AtomGitHubBuildClient {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN_KEY).apply()
     }
 
-    private fun readToken(context: Context): String {
+    internal fun readToken(context: Context): String {
         val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(TOKEN_KEY, null) ?: error("Сначала сохраните GitHub token.")
         val payload = Base64.decode(encoded, Base64.NO_WRAP)

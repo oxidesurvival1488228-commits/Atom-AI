@@ -404,7 +404,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         if (relativePath.isBlank() || relativePath.startsWith('/') || relativePath.contains(':')) return failure("Укажите относительный путь внутри проекта.")
         val segments = relativePath.split('/')
         if (segments.any { it.isBlank() || it == "." || it == ".." || it.startsWith(".") }) return failure("Путь содержит запрещённый сегмент.")
-        if (segments.last().substringAfterLast('.', "").lowercase(Locale.ROOT) !in setOf("txt","md","kt","kts","java","xml","json","yaml","yml","toml","properties","gradle","pro","pwn","inc","pawn","c","h","cpp","hpp","cs","js","ts","tsx","jsx","html","css","scss","sql","sh","py","swift","plist","ini","cfg","log","csv")) return failure("Для новых файлов пока разрешены только поддерживаемые текстовые форматы.")
+        if (segments.last().substringAfterLast('.', "").lowercase(Locale.ROOT) !in setOf("txt","md","kt","kts","java","xml","json","yaml","yml","toml","properties","gradle","pro","pwn","inc","pawn","c","h","cpp","hpp","cs","js","ts","tsx","jsx","html","css","scss","sql","sh","py","swift","plist","ini","cfg","log","csv","gd","tscn","tres","godot","gdshader","shader","import")) return failure("Для новых файлов пока разрешены только поддерживаемые текстовые форматы.")
         if (content.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Содержимое превышает лимит 8 МБ.")
         val root = File(appContext.filesDir, "projects/" + projectId).canonicalFile
         val target = File(root, relativePath).canonicalFile
@@ -614,7 +614,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
             "txt", "md", "kt", "kts", "java", "xml", "json", "yaml", "yml", "toml",
             "properties", "gradle", "pro", "pwn", "inc", "pawn", "c", "h", "cpp", "hpp",
             "cs", "js", "ts", "tsx", "jsx", "html", "css", "scss", "sql", "sh", "py",
-            "swift", "plist", "ini", "cfg", "log", "csv"
+            "swift", "plist", "ini", "cfg", "log", "csv", "gd", "tscn", "tres", "godot", "gdshader", "shader", "import"
         )
         return extension in textExtensions ||
             mimeType.startsWith("text/") ||

@@ -108,7 +108,8 @@ class AtomToolEngine(
     private val projectId: String?,
     private val chatId: String,
     private val allowWriteProposals: Boolean = false,
-    private val allowBuildActions: Boolean = false
+    private val allowBuildActions: Boolean = false,
+    private val allowBuildDispatch: Boolean = allowBuildActions
 ) {
     private val appContext = context.applicationContext
     private val maxReadBytes = 8L * 1024L * 1024L
@@ -140,7 +141,9 @@ class AtomToolEngine(
 
 
     private suspend fun dispatchProjectBuild(arguments: JSONObject): AtomToolResult {
-        if (!allowBuildActions) return failure("Запуск облачной сборки разрешён только исполнителю Atom.")
+        if (!allowBuildActions || !allowBuildDispatch) {
+            return failure("Облачная сборка заблокирована: в текущем сообщении пользователя нет явного запроса на запуск сборки.")
+        }
         val repository = AtomGitHubBuildClient.loadRepository(appContext)
         val ref = AtomGitHubBuildClient.loadRef(appContext)
         if (repository.isBlank()) return failure("Сначала укажите публичный GitHub owner/repository в разделе облачной сборки настроек Atom.")

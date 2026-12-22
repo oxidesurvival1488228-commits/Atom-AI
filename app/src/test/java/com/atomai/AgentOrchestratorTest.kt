@@ -58,6 +58,45 @@ class AgentOrchestratorTest {
         assertTrue(plan.domains.contains(AgentDomain.LAUNCHER))
     }
 
+
+    @Test
+    fun explicitBuildRequestsEnableBuildDispatch() {
+        listOf(
+            "Собери APK",
+            "Скомпилируй проект через Gradle",
+            "Запусти сборку AAB",
+            "Build the Android project"
+        ).forEach { request ->
+            assertTrue("Expected build dispatch for: $request", BuildActionIntentPolicy.allowsBuildDispatch(request))
+            assertTrue("Expected build tools for: $request", BuildActionIntentPolicy.allowsBuildTools(request))
+        }
+    }
+
+    @Test
+    fun statusAndArtifactRequestsAllowToolsButNotBuildDispatch() {
+        listOf(
+            "Проверь статус последней сборки",
+            "Скачай готовый APK",
+            "Download the latest build artifact"
+        ).forEach { request ->
+            assertTrue("Expected build tools for: $request", BuildActionIntentPolicy.allowsBuildTools(request))
+            assertTrue("Did not expect a new build for: $request", !BuildActionIntentPolicy.allowsBuildDispatch(request))
+        }
+    }
+
+    @Test
+    fun discussionAndUnrelatedRequestsCannotTriggerBuildTools() {
+        listOf(
+            "Что такое APK?",
+            "Объясни, как работает Gradle",
+            "Исправь ошибку в Kotlin",
+            "Посмотри структуру проекта"
+        ).forEach { request ->
+            assertTrue("Unexpected build tools for: $request", !BuildActionIntentPolicy.allowsBuildTools(request))
+            assertTrue("Unexpected build dispatch for: $request", !BuildActionIntentPolicy.allowsBuildDispatch(request))
+        }
+    }
+
     @Test
     fun generalQuestionsDoNotInventSpecialistRoute() {
         val plan = AgentOrchestrator.plan(

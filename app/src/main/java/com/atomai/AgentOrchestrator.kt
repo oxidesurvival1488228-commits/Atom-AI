@@ -125,3 +125,36 @@ object AgentOrchestrator {
         )
     }
 }
+
+
+/**
+ * Build tools are privileged side effects. A model may request them only when
+ * the current user message explicitly asks for a build-related operation.
+ */
+object BuildActionIntentPolicy {
+    private val buildTargets = listOf(
+        "сборк", "компил", "apk", "aab", "gradle", "артефакт", "artifact", "build"
+    )
+    private val actionWords = listOf(
+        "собер", "скомпилир", "компилир", "запусти", "запуск",
+        "проверь", "провер", "скачай", "загруз", "получи", "выгрузи",
+        "build", "compile", "assemble", "package", "check", "download"
+    )
+    private val dispatchWords = listOf(
+        "собер", "скомпилир", "компилир", "запусти", "запуск",
+        "build", "compile", "assemble", "package"
+    )
+
+    private fun containsAny(text: String, terms: List<String>): Boolean =
+        terms.any(text::contains)
+
+    fun allowsBuildTools(userMessage: String): Boolean {
+        val normalized = userMessage.lowercase(Locale.ROOT)
+        return containsAny(normalized, actionWords) && containsAny(normalized, buildTargets)
+    }
+
+    fun allowsBuildDispatch(userMessage: String): Boolean {
+        val normalized = userMessage.lowercase(Locale.ROOT)
+        return containsAny(normalized, dispatchWords) && containsAny(normalized, buildTargets)
+    }
+}

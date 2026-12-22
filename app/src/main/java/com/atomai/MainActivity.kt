@@ -920,7 +920,8 @@ private fun ChatScreen(
                                                 projectId = chat?.projectId,
                                                 chatId = chatId,
                                                 allowWriteProposals = true,
-                                                allowBuildActions = true
+                                                allowBuildActions = BuildActionIntentPolicy.allowsBuildTools(value),
+                                                allowBuildDispatch = BuildActionIntentPolicy.allowsBuildDispatch(value)
                                             )
                                             val executorModel = requestModel
                                             val installedModelIds = models.filter { model ->

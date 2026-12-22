@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -120,8 +119,8 @@ fun ModelManagerScreen(
         }
     }
 
-    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Модели", style = MaterialTheme.typography.headlineSmall)
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        AtomPageHeader(title = "Модели", subtitle = "Локальные модели · загрузка, проверка и управление")
         Text(
             "Загрузка выполняется по HTTPS в закрытое хранилище приложения. Перед активацией проверяется SHA-256.",
             style = MaterialTheme.typography.bodySmall,
@@ -129,9 +128,9 @@ fun ModelManagerScreen(
         )
         modelArtifacts.forEach { artifact ->
             val installed = File(context.filesDir, "models/${artifact.id}.litertlm").isFile
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(artifact.title, style = MaterialTheme.typography.titleMedium)
+            AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(artifact.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                     Text(artifact.baseModel, style = MaterialTheme.typography.bodySmall)
                     Text(
                         "${formatModelSize(artifact.expectedBytes)} · ${artifact.licenseName}" +

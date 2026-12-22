@@ -107,7 +107,7 @@ No project license has been added. All third-party model and library terms remai
 ### Atom Code: reviewable project edits (initial write stage)
 
 - Atom Executor can call `project.propose_edit` with a complete replacement for an imported text file in the active project.
-- Proposals are staged in memory and shown in an in-app approval dialog with before/after previews. No project file is changed before the user explicitly approves.
+- Proposals are staged in memory and shown in an in-app approval dialog with a bounded line-based diff preview. No project file is changed before the user explicitly approves; approval applies the complete new file content.
 - Only active-project files are writable; chat-only attachments and binary assets remain read-only.
 - On approval, Atom verifies that the original file has not changed since the proposal was created, creates a timestamped backup under `.atom-backups`, then applies the replacement.
 - The Executor can also stage new text files with `project.propose_create`; relative paths are constrained to the active project, existing paths are rejected, and parent folders are created only after approval.

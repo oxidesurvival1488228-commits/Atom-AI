@@ -25,6 +25,7 @@ on:
           - maven
           - cmake
           - node
+          - godot
 
 permissions:
   contents: read
@@ -84,6 +85,21 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install Godot 4 headless and export templates
+        if: ${{ inputs.build_profile == 'godot' || (inputs.build_profile == 'auto' && hashFiles('source/project.godot') != '') }}
+        run: |
+          set -euo pipefail
+          GODOT_VERSION=4.4.1
+          curl -fL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          sudo install -m 0755 "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/godot-templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot-templates"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" -d "$RUNNER_TEMP/godot-templates"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          cp -a "$RUNNER_TEMP/godot-templates/templates/." "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          godot --version
+
       - name: Install CMake toolchain
         if: ${{ inputs.build_profile == 'cmake' || (inputs.build_profile == 'auto' && hashFiles('source/CMakeLists.txt') != '') }}
         run: |
@@ -101,6 +117,7 @@ jobs:
             if grep -RqsE 'com\.android\.(application|library)' --include='*.gradle' --include='*.gradle.kts' .; then PROFILE=android
             elif [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
             elif [ -f pom.xml ]; then PROFILE=maven
+            elif [ -f project.godot ]; then PROFILE=godot
             elif [ -f CMakeLists.txt ]; then PROFILE=cmake
             elif [ -f package.json ]; then PROFILE=node
             else
@@ -125,6 +142,33 @@ jobs:
             cmake)
               cmake -S . -B "$GITHUB_WORKSPACE/build-output/cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release
               cmake --build "$GITHUB_WORKSPACE/build-output/cmake" --parallel 2
+              ;;
+            godot)
+              if [ ! -f project.godot ]; then
+                echo "Godot profile requires project.godot." >&2
+                exit 2
+              fi
+              if [ ! -f export_presets.cfg ]; then
+                echo "Godot project needs export_presets.cfg. Configure a Linux/X11 export preset in Godot before cloud export." >&2
+                exit 2
+              fi
+              godot --headless --editor --path . --import
+              PRESET="$(python3 - <<'PY'
+          import configparser
+          config = configparser.ConfigParser()
+          config.read("export_presets.cfg")
+          for section in config.sections():
+              if section.startswith("preset.") and config.get(section, "name", fallback="").strip():
+                  print(config.get(section, "name").strip())
+                  break
+          PY
+          )"
+              if [ -z "$PRESET" ]; then
+                echo "No named export preset was found in export_presets.cfg." >&2
+                exit 2
+              fi
+              mkdir -p "$GITHUB_WORKSPACE/build-output"
+              godot --headless --path . --export-release "$PRESET" "$GITHUB_WORKSPACE/build-output/game"
               ;;
             node)
               if [ -f package-lock.json ]; then npm ci

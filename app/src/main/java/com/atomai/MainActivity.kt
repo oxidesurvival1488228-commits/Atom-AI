@@ -556,6 +556,7 @@ private fun ChatScreen(
                             showHistory = false
                             showLibrary = false
                             showSettings = false
+                            showSkillLibrary = false
                         }
                         scope.launch { drawerState.close() }
                     },
@@ -815,6 +816,7 @@ private fun ChatScreen(
                         requestedModelId = modelId
                         context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("initialModelSetupComplete", true).apply()
                         setupComplete = true
+                        showSkillLibrary = false
                         if (modelId == "atom-code") { showProjects = true; showAtomCode = true } else { showAtomCode = false }
                         activeChatId?.let { chatId ->
                             scope.launch { repository.updateChatModel(chatId, modelId) }

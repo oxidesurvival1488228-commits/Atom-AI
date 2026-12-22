@@ -39,7 +39,7 @@ The downloads are checked against the configured expected byte count and SHA-256
 - CPU thread count is applied when LiteRT-LM runs on the CPU backend. The selected context length is passed to LiteRT-LM and also controls rollover budgeting, capped by each model's declared context window.
 - Visual answer rendering currently supports remote Markdown images and a simplified vertical preview for Mermaid flowchart nodes; full interactive charts, arbitrary Mermaid layouts, and interactive graph controls are not implemented yet.
 - The Downloads permission screen currently provides a user-operated file browser/editor. Automatic AI-initiated file operations (model tool-calling, safe patch review, and applying edits from chat) are not wired yet; Atom must not claim it changed a phone file until that execution layer is implemented.
-- Pawn references are loaded as technical documentation/skill material; a Pawn compiler and isolated build/test worker are not yet integrated.
+- Pawn references are loaded as technical documentation/skill material. A pinned Pawn Community Compiler runs in an isolated GitHub Actions worker, and Android can transfer Pawn sources to a build branch and retrieve AMX/log artifacts.
 - There is no voice mode.
 - A GitHub Actions debug build completed successfully for source commit `0f17a933fd45a50d0cd93e20c1cb70dc2fb54c5f`; the `atom-ai-debug-apk` artifact (45.6 MB) is attached to [workflow run 50980635084](https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/runs/50980635084).
 - The APK is a debug build; release signing is not configured. Device-level runtime and performance testing on the Infinix Dimensity 8350 has not yet been performed.
@@ -79,7 +79,7 @@ No project license has been added. All third-party model and library terms remai
 - A bounded workspace file browser supports editing common text/source formats (Kotlin, Java, XML, Gradle, properties, JSON, YAML, Pawn, C/C++, Swift, and documentation) up to 8 MiB per file.
 - Edited workspaces can be exported as a ZIP through Android's document picker.
 - APK import remains analysis-only. It does not yet decode binary Android resources, decompile DEX, patch bytecode, re-sign, or rebuild APKs.
-- The in-app source editor does not execute untrusted Gradle scripts. A separate isolated build runner is required before source projects can be compiled from inside Atom.
+- The in-app source editor does not execute project scripts. A separate manual GitHub Actions workflow now supports cloud builds for Gradle, Android, Maven, CMake/C++, and Node projects; it is not yet launched directly from the editor.
 
 
 ## Shared Agent Orchestrator (initial foundation)
@@ -114,7 +114,16 @@ No project license has been added. All third-party model and library terms remai
 - `project.list_backups` lists backups for the selected project file; `project.propose_restore` stages a restoration preview. Approval creates a fresh backup of the current version before restoring.
 - The planner role cannot stage edits, file creation or restoration. The executor cannot bypass the user approval dialog.
 - Current limits: text files up to 8 MiB, complete-file replacement rather than line-based patching, and one active in-memory proposal queue. File search scans up to 32 MiB per request. Pending proposals are not durable across app process death.
-- No terminal, shell, compiler, APK rebuild/signing, or cloud build worker is connected yet.
+- No terminal or arbitrary shell is exposed to the model. Cloud build workflows exist, but the chat Tool Engine does not yet invoke them directly; APK decompilation, patching, and release signing remain separate unfinished features.
+
+
+## Manual APK builds and project cloud builds
+
+- The Android workflow now runs unit tests and lint on pushes and pull requests, but **does not assemble or upload an APK** during ordinary edits.
+- To package Atom manually, open GitHub Actions → **Android build** → **Run workflow**, leave `build_apk` enabled, and start the run. APK assembly, artifact upload, and emulator smoke testing happen only for that explicit manual request.
+- A separate `.github/workflows/project-cloud-build.yml` workflow is manually dispatched with a public `owner/repository`, a branch/tag/commit, and one profile: `auto`, `gradle`, `android`, `maven`, `cmake`, or `node`. It uploads detected outputs as a 14-day artifact.
+- The project build worker checks out public source without persisting credentials, grants the workflow read-only repository permissions, and does not pass repository secrets to project build commands. Build scripts are still executable project code: only build repositories and revisions you trust. GitHub-hosted runner time and artifact quotas still apply.
+- This workflow is a cloud build foundation, not yet a button inside Atom. The chat Tool Engine does not automatically trigger builds, and no APK is rebuilt after each file edit.
 
 ## Pawn cloud compiler
 
@@ -128,7 +137,7 @@ A separate GitHub Actions workflow compiles `.pwn` and `.pawn` files without run
 
 Atom Tool Engine also exposes `project.inspect_build`: it identifies Pawn, Gradle/Android, Unity, CMake, Maven, Node.js and .NET project markers from the imported project tree and returns command examples. This is inspection only; no build scripts or shell commands run on the phone.
 
-Atom's Android settings now provide a complete Pawn transfer flow: choose a local folder with the Storage Access Framework, upload only `.pwn`, `.pawn` and `.inc` files to a new branch via Git's data API, trigger this workflow, poll the matching run, download its artifact and extract `.amx` plus logs into `Atom-Pawn-Build` under the selected folder. Transfer limits: 2,000 source files, 10 MiB per file, 100 MiB total source, and 200 MiB downloaded/extracted artifact. The workflow still compiles Pawn only; Java, C/C++, Unity and APK builds need separate runners.
+Atom's Android settings now provide a complete Pawn transfer flow: choose a local folder with the Storage Access Framework, upload only `.pwn`, `.pawn` and `.inc` files to a new branch via Git's data API, trigger this workflow, poll the matching run, download its artifact and extract `.amx` plus logs into `Atom-Pawn-Build` under the selected folder. Transfer limits: 2,000 source files, 10 MiB per file, 100 MiB total source, and 200 MiB downloaded/extracted artifact. The Pawn workflow remains dedicated to Pawn. A separate manual multi-profile cloud worker now covers Gradle, Android, Maven, CMake/C++, and Node; Unity is not yet supported by that worker.
 
 ## Запуск Pawn-сборки из Android-приложения
 
@@ -157,4 +166,4 @@ The regular chat now uses a bounded tool-call loop over the same local-model con
 - A maximum of four tool calls is allowed per user request. File contents are treated as untrusted data.
 - The same chat pipeline is used regardless of whether the user thinks of the task as general assistance or coding work.
 
-Not implemented yet: file deletion, line-based patching, shell/terminal execution, compilers, APK patching/signing, game asset format adapters, cloud build workers, Git operations, or deployment. The current tool engine does not execute arbitrary project scripts.
+Not implemented yet: file deletion, line-based patching, shell/terminal execution, direct model-to-build workflow invocation, APK patching/signing, game asset format adapters, Unity builds, Git operations, or deployment. Cloud build workflows are manually dispatched in GitHub Actions; the current tool engine does not execute arbitrary project scripts.

@@ -696,7 +696,8 @@ private fun ChatScreen(
                                             val toolEngine = AtomToolEngine(
                                                 context = context,
                                                 repository = repository,
-                                                projectId = chat?.projectId
+                                                projectId = chat?.projectId,
+                                                chatId = chatId
                                             )
                                             runtime.generateWithAtomTools(
                                                 prompt = completePrompt,

@@ -487,43 +487,43 @@ private fun ChatScreen(
                     }
                 }
                 NavigationDrawerItem(
-                    label = { Text("＋  Новый чат") },
+                    label = { Text("Новый чат", style = MaterialTheme.typography.labelLarge) },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels && !showLauncherStudio,
                     onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("▦  Проекты") },
+                    label = { Text("Проекты", style = MaterialTheme.typography.labelLarge) },
                     selected = showProjects,
                     onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("◷  История чатов") },
+                    label = { Text("История чатов", style = MaterialTheme.typography.labelLarge) },
                     selected = showHistory,
                     onClick = { showHistory = true; showProjects = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("▤  Библиотека файлов") },
+                    label = { Text("Библиотека файлов", style = MaterialTheme.typography.labelLarge) },
                     selected = showLibrary,
                     onClick = { showLibrary = true; showProjects = false; showHistory = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("⚙  Настройки") },
+                    label = { Text("Настройки", style = MaterialTheme.typography.labelLarge) },
                     selected = showSettings,
                     onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("🎮  Launcher Studio") },
+                    label = { Text("Launcher Studio", style = MaterialTheme.typography.labelLarge) },
                     selected = showLauncherStudio,
                     onClick = { showLauncherStudio = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("▦  Модели") },
+                    label = { Text("Модели", style = MaterialTheme.typography.labelLarge) },
                     selected = showModels,
                     onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -553,7 +553,13 @@ private fun ChatScreen(
             modifier = Modifier.blur(if (drawerState.isOpen) 12.dp else 0.dp),
             topBar = {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.primary
+                    ),
                     title = {
                         Box(
                             modifier = Modifier.fillMaxWidth(),

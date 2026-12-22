@@ -128,18 +128,18 @@ A separate GitHub Actions workflow compiles `.pwn` and `.pawn` files without run
 
 Atom Tool Engine also exposes `project.inspect_build`: it identifies Pawn, Gradle/Android, Unity, CMake, Maven, Node.js and .NET project markers from the imported project tree and returns command examples. This is inspection only; no build scripts or shell commands run on the phone.
 
-This is the first cloud compiler integration. Atom’s Android app does not yet upload arbitrary local projects or trigger this workflow itself; that requires a separately configured GitHub connection and explicit repository authorization. It also does not yet compile Java, C/C++, Unity or APK projects through this workflow.
+Atom's Android settings now provide a complete Pawn transfer flow: choose a local folder with the Storage Access Framework, upload only `.pwn`, `.pawn` and `.inc` files to a new branch via Git's data API, trigger this workflow, poll the matching run, download its artifact and extract `.amx` plus logs into `Atom-Pawn-Build` under the selected folder. Limits: 200 files, 1 MiB per file, 5 MiB total source, 40 MiB downloaded artifact. The workflow still compiles Pawn only; Java, C/C++, Unity and APK builds need separate runners.
 
 ## Запуск Pawn-сборки из Android-приложения
 
 В настройках Atom есть раздел «Облачная компиляция Pawn»:
 
 - Укажите публичный GitHub-репозиторий с `.pwn`/`.pawn` и ветку или тег.
-- Сохраните Fine-grained Personal Access Token с разрешением **Actions: Read and write** только для репозитория Atom-AI. Токен шифруется ключом Android Keystore и не передаётся в build workflow.
-- Нажмите «Запустить Pawn-компиляцию». Приложение отправит `workflow_dispatch`; workflow скачает публичный репозиторий, соберёт закреплённую версию Pawn Community Compiler, скомпилирует Pawn-исходники и приложит `.amx` и логи к артефакту.
-- После запуска откройте GitHub Actions по ссылке из настроек и скачайте артефакт `pawn-build-*` после завершения.
+- Создайте Fine-grained Personal Access Token, выберите в нём исходный репозиторий и Atom-AI, включите **Contents: Read and write** для исходного репозитория и **Actions: Read and write** для Atom-AI. Токен шифруется ключом Android Keystore и не передаётся в build workflow.
+- Выберите локальную папку проекта и нажмите «Загрузить проект, собрать и вернуть .amx». Atom создаст отдельную ветку с исходниками, запустит `workflow_dispatch`, дождётся результата и автоматически сохранит `.amx` и логи в `Atom-Pawn-Build`.
+- При необходимости откройте GitHub Actions по ссылке из настроек и проверьте журналы запуска.
 
-Ограничения: поддерживаются публичные репозитории; приватные исходники не передаются. Токен нужен только для запуска workflow в Atom-AI. Приложение пока не загружает локальную папку проекта в GitHub и не скачивает артефакты автоматически. Учитывайте лимиты GitHub Actions.
+Ограничения: поддерживаются публичные репозитории; приватные исходники не передаются. Передаются только `.pwn`, `.pawn` и `.inc`; лимиты — 200 файлов, 1 МиБ на файл, 5 МиБ суммарно; размер скачиваемого артефакта ограничен 40 МиБ. Токен нужен для записи исходников и запуска workflow. Учитывайте бесплатные лимиты GitHub Actions.
 
 ## Atom Tool Engine (first executable tools)
 

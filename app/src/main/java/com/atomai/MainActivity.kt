@@ -450,6 +450,7 @@ private fun ChatScreen(
     var showLibrary by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var setupComplete by remember { mutableStateOf(initialSetupComplete) }
+    var requestedModelId by remember { mutableStateOf(initialModelId) }
     var showModels by remember { mutableStateOf(!setupComplete) }
     var showLauncherStudio by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
@@ -532,6 +533,7 @@ private fun ChatScreen(
                     icon = { Icon(Icons.Filled.Code, contentDescription = null) },
                     selected = showProjects && selectedModel?.id == "atom-code",
                     onClick = {
+                        requestedModelId = "atom-code"
                         val codeModel = models.firstOrNull { it.id == "atom-code" }
                         val installedCode = File(context.filesDir, "models/atom-code.litertlm")
                         if (codeModel != null && installedCode.isFile && installedCode.length() == 3433083824L) {
@@ -584,7 +586,7 @@ private fun ChatScreen(
                     label = { Text("Модели", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Memory, contentDescription = null) },
                     selected = showModels,
-                    onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; scope.launch { drawerState.close() } },
+                    onClick = { requestedModelId = selectedModel?.id ?: "atom-mini"; showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 Spacer(Modifier.height(12.dp))
@@ -753,6 +755,7 @@ private fun ChatScreen(
                 showModels -> ModelManagerScreen(
                     onSelectModel = { modelId ->
                         selectedModel = models.firstOrNull { it.id == modelId }
+                        requestedModelId = modelId
                         context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("initialModelSetupComplete", true).apply()
                         setupComplete = true
                         if (modelId == "atom-code") showProjects = true
@@ -763,7 +766,8 @@ private fun ChatScreen(
                         showModels = false
                     },
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    firstRun = !setupComplete
+                    firstRun = !setupComplete,
+                    initialSelectedModelId = requestedModelId
                 )
                 showLauncherStudio -> LauncherStudioScreen(modifier = Modifier.fillMaxSize().padding(innerPadding))
                 showSettings -> SettingsScreen(

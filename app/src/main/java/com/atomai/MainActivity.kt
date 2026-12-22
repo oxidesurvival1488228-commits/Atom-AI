@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
@@ -462,13 +463,28 @@ private fun ChatScreen(
             ModalDrawerSheet(
                 drawerContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
             ) {
-                Text(
-                    "ATOM AI",
-                    modifier = Modifier.padding(start = 24.dp, top = 28.dp, bottom = 8.dp),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                ) {
+                    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                        Text(
+                            "ATOM AI",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            letterSpacing = 1.1.sp
+                        )
+                    }
+                }
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels && !showLauncherStudio,
@@ -511,7 +527,12 @@ private fun ChatScreen(
                     onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
+                Spacer(Modifier.height(14.dp))
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     Text("Оформление", style = MaterialTheme.typography.titleSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

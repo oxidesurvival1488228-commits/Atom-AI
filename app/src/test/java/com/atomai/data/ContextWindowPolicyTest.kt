@@ -17,10 +17,11 @@ class ContextWindowPolicyTest {
     }
 
     @Test
-    fun tokenEstimateUsesFourCharactersPerToken() {
+    fun tokenEstimateUsesConservativeThreeCharacterFallback() {
         assertEquals(0, ContextWindowPolicy.estimateTokens(""))
-        assertEquals(2, ContextWindowPolicy.estimateTokens("12345678"))
-        assertEquals(2, ContextWindowPolicy.estimateTokens("123456789"))
+        assertEquals(3, ContextWindowPolicy.estimateTokens("12345678"))
+        assertEquals(3, ContextWindowPolicy.estimateTokens("123456789"))
+        assertEquals(4, ContextWindowPolicy.estimateTokens("Привет, мир!"))
     }
 
     @Test

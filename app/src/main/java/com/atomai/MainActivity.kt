@@ -660,8 +660,8 @@ private fun ChatScreen(
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.97f),
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.62f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.primary
@@ -977,7 +977,7 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("Напишите сообщение…") },
                             maxLines = 5,
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(22.dp)
                         )
                         Spacer(Modifier.height(6.dp))
                         Row(

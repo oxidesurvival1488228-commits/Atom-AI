@@ -29,6 +29,7 @@ object GitHubPawnProjectTransfer {
     private const val MAX_FILE_BYTES = 10 * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 100 * 1024 * 1024
     private const val MAX_ARTIFACT_BYTES = 200 * 1024 * 1024
+    private const val MAX_DIRECTORY_DEPTH = 32
     private val SOURCE_EXTENSIONS = setOf("pwn", "pawn", "inc")
 
     data class SourceFile(val path: String, val bytes: ByteArray)
@@ -37,8 +38,13 @@ object GitHubPawnProjectTransfer {
         val clean = path.replace('\\', '/')
         val segments = clean.split('/')
         val ext = clean.substringAfterLast('.', "").lowercase()
-        return !clean.startsWith("/") &&
-            segments.none { it.isBlank() || it == "." || it == ".." || it == ".git" || it == "node_modules" } &&
+        return clean.length <= 1024 &&
+            !clean.startsWith("/") &&
+            segments.all { segment ->
+                segment.isNotBlank() && segment != "." && segment != ".." &&
+                    segment != ".git" && segment != "node_modules" &&
+                    segment.length <= 255 && segment.none { it.isISOControl() }
+            } &&
             ext in SOURCE_EXTENSIONS
     }
 
@@ -79,11 +85,11 @@ object GitHubPawnProjectTransfer {
                 ?: error("GitHub Actions не предоставил артефакт pawn-build для этого запуска.")
             val zip = downloadArtifact(artifact.getLong("id"), token)
             onProgress("Возвращаю .amx и журналы в выбранную папку…")
-            val written = extractArtifact(context, treeUri, zip)
+            val written = extractArtifact(context, treeUri, zip, runId)
             if (conclusion != "success") {
-                error("Сборка завершилась со статусом '$conclusion' (run $runId). Журналы и доступные результаты сохранены: $written файлов в Atom-Pawn-Build.")
+                error("Сборка завершилась со статусом '$conclusion' (run $runId). Журналы и доступные результаты сохранены: $written файлов в Atom-Pawn-Build/run-$runId.")
             }
-            Result.success("Готово: загружено исходников — ${files.size}; создана ветка — $uploadBranch; сборка завершилась успешно; файлов результата сохранено — $written. Артефакты находятся в папке Atom-Pawn-Build.")
+            Result.success("Готово: загружено исходников — ${files.size}; создана ветка — $uploadBranch; сборка завершилась успешно; файлов результата сохранено — $written. Артефакты находятся в Atom-Pawn-Build/run-$runId.")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -95,9 +101,11 @@ object GitHubPawnProjectTransfer {
         val resolver = context.contentResolver
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val result = mutableListOf<SourceFile>()
+        val seenPaths = mutableSetOf<String>()
         var total = 0
 
-        fun walk(parentId: String, prefix: String) {
+        fun walk(parentId: String, prefix: String, depth: Int) {
+            require(depth <= MAX_DIRECTORY_DEPTH) { "Структура папок глубже допустимого лимита $MAX_DIRECTORY_DEPTH." }
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
             val projection = arrayOf(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -115,8 +123,9 @@ object GitHubPawnProjectTransfer {
                     val mime = cursor.getString(mimeColumn)
                     val relative = if (prefix.isEmpty()) name else "$prefix/$name"
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        walk(id, relative)
+                        walk(id, relative, depth + 1)
                     } else if (supportedSource(relative)) {
+                        require(seenPaths.add(relative)) { "Повторяющийся путь исходного файла: $relative." }
                         require(result.size < MAX_FILES) { "Слишком много исходных файлов (лимит $MAX_FILES)." }
                         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
                         val bytes = resolver.openInputStream(uri)?.use { input ->
@@ -139,7 +148,7 @@ object GitHubPawnProjectTransfer {
                 }
             } ?: error("Не удалось прочитать содержимое выбранной папки.")
         }
-        walk(rootId, "")
+        walk(rootId, "", 0)
         return result.sortedBy { it.path }
     }
 
@@ -349,11 +358,13 @@ object GitHubPawnProjectTransfer {
         }
     }
 
-    private fun extractArtifact(context: Context, treeUri: Uri, zipBytes: ByteArray): Int {
+    private fun extractArtifact(context: Context, treeUri: Uri, zipBytes: ByteArray, runId: Long): Int {
         val resolver = context.contentResolver
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
-        val outputDir = findOrCreateDirectory(resolver, treeUri, rootUri, "Atom-Pawn-Build")
+        val buildRoot = findOrCreateDirectory(resolver, treeUri, rootUri, "Atom-Pawn-Build")
+        // Keep every run isolated: a new build must never delete or overwrite a previous result.
+        val outputDir = findOrCreateDirectory(resolver, treeUri, buildRoot, "run-$runId")
         var count = 0
         var totalExtracted = 0
         ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->

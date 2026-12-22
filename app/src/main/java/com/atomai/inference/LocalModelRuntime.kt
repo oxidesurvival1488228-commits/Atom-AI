@@ -96,6 +96,7 @@ class LocalModelRuntime(context: Context) {
                         EngineConfig(
                             modelPath = file.absolutePath,
                             backend = Backend.CPU(),
+                            visionBackend = if (supportsImages) Backend.CPU() else null,
                             cacheDir = appContext.cacheDir.absolutePath
                         )
                     )

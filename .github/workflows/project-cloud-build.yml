@@ -39,13 +39,23 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout public project source
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ inputs.source_repository }}
-          ref: ${{ inputs.source_ref }}
-          path: source
-          token: ''
-          persist-credentials: false
+        env:
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$SOURCE_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "source_repository must use owner/repository format." >&2
+            exit 2
+          fi
+          if [[ ! "$SOURCE_REF" =~ ^[A-Za-z0-9_./-]{1,200}$ || "$SOURCE_REF" == /* || "$SOURCE_REF" == *..* ]]; then
+            echo "source_ref contains unsupported characters." >&2
+            exit 2
+          fi
+          git init -q source
+          git -C source remote add origin "https://github.com/$SOURCE_REPOSITORY.git"
+          git -C source fetch --depth 1 origin "$SOURCE_REF"
+          git -C source checkout --detach FETCH_HEAD
 
       - name: Set up Java
         if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'maven' }}

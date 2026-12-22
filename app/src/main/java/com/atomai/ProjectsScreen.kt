@@ -145,6 +145,8 @@ private fun ProjectWorkspaceScreen(
     val scope = rememberCoroutineScope()
     val chats by repository.observeProjectChats(project.id).collectAsState(initial = emptyList())
     val files by repository.observeProjectFiles(project.id).collectAsState(initial = emptyList())
+    val memory by repository.observeProjectMemory(project.id).collectAsState(initial = null)
+    var memoryDraft by remember(memory?.id) { mutableStateOf(memory?.summary.orEmpty()) }
     var instructions by remember(project.id) { mutableStateOf(project.instructions) }
 
     val filePicker = rememberLauncherForActivityResult(
@@ -196,6 +198,21 @@ private fun ProjectWorkspaceScreen(
             files.forEach { file ->
                 Text("▤  ${file.displayName}  ·  ${formatBytes(file.sizeBytes)}", style = MaterialTheme.typography.bodySmall)
             }
+        }
+
+        if (memory != null) {
+            Spacer(Modifier.height(12.dp))
+            Text("Память проекта", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = memoryDraft,
+                onValueChange = { memoryDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 8
+            )
+            TextButton(onClick = {
+                scope.launch { repository.saveMemory(memory!!, memoryDraft) }
+            }) { Text("Сохранить изменения памяти") }
         }
 
         Spacer(Modifier.height(16.dp))

@@ -16,18 +16,10 @@ sealed interface RolloverResult {
 
 class AtomRepository(private val database: AtomDatabase) {
     fun observeProjects(): Flow<List<ProjectEntity>> = database.projectDao().observeProjects()
-
-    fun observeProjectChats(projectId: String): Flow<List<ChatEntity>> =
-        database.chatDao().observeChats(projectId)
-
-    fun observeStandaloneChats(): Flow<List<ChatEntity>> =
-        database.chatDao().observeChats(null)
-
-    fun observeMessages(chatId: String): Flow<List<MessageEntity>> =
-        database.messageDao().observeMessages(chatId)
-
-    fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> =
-        database.attachmentDao().observeProjectFiles(projectId)
+    fun observeProjectChats(projectId: String): Flow<List<ChatEntity>> = database.chatDao().observeChats(projectId)
+    fun observeStandaloneChats(): Flow<List<ChatEntity>> = database.chatDao().observeChats(null)
+    fun observeMessages(chatId: String): Flow<List<MessageEntity>> = database.messageDao().observeMessages(chatId)
+    fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeProjectFiles(projectId)
 
     suspend fun createProject(name: String, description: String = "", instructions: String = ""): ProjectEntity {
         val now = System.currentTimeMillis()
@@ -100,7 +92,7 @@ class AtomRepository(private val database: AtomDatabase) {
     }
 
     /**
-     * Creates a linked continuation only after a non-empty summary is produced.
+     * A continuation is created only after a non-empty summary is produced.
      * The original chat and its complete transcript are never deleted.
      */
     suspend fun rolloverIfNeeded(
@@ -113,17 +105,14 @@ class AtomRepository(private val database: AtomDatabase) {
             ?: return RolloverResult.Failed("Исходный чат не найден.")
 
         val messages = database.messageDao().getMessages(chatId)
-        val previous = database.memoryDao().latest(
-            if (chat.projectId == null) "CHAT" else "PROJECT",
-            chat.projectId ?: chatId
-        )
+        val memoryScopeType = if (chat.projectId == null) "CHAT" else "PROJECT"
+        val memoryScopeId = chat.projectId ?: chatId
+        val previous = database.memoryDao().latest(memoryScopeType, memoryScopeId)
         val transcript = messages.joinToString("\n") { "${it.role}: ${it.content}" }
-        val transcriptTokens = estimateTokens(transcript)
-        val previousTokens = previous?.tokenEstimate ?: 0
-        val promptTokens = estimateTokens(settings.systemPrompt)
+        val estimated = estimateTokens(transcript) +
+            (previous?.tokenEstimate ?: 0) + estimateTokens(settings.systemPrompt)
         val availableTokens = (settings.contextLength - reservedResponseTokens).coerceAtLeast(1)
-        val threshold = (availableTokens * settings.rolloverThresholdPercent.coerceIn(50, 95) / 100)
-        val estimated = transcriptTokens + previousTokens + promptTokens
+        val threshold = availableTokens * settings.rolloverThresholdPercent.coerceIn(50, 95) / 100
 
         if (estimated < threshold) return RolloverResult.NotNeeded(estimated, threshold)
         if (transcript.isBlank()) return RolloverResult.Failed("Нет сообщений для переноса.")
@@ -150,8 +139,8 @@ class AtomRepository(private val database: AtomDatabase) {
         )
         val snapshot = MemorySnapshotEntity(
             id = UUID.randomUUID().toString(),
-            scopeType = if (chat.projectId == null) "CHAT" else "PROJECT",
-            scopeId = chat.projectId ?: chat.id,
+            scopeType = memoryScopeType,
+            scopeId = if (chat.projectId == null) nextChat.id else chat.projectId,
             summary = summaryText,
             sourceChatId = chat.id,
             tokenEstimate = estimateTokens(summaryText),

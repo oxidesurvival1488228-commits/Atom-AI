@@ -206,10 +206,10 @@ private fun ChatScreen(
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()
     val effectiveContextLength = minOf(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
-    LaunchedEffect(selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature) {
+    LaunchedEffect(selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads) {
         selectedModel?.let { model ->
             val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
-            runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages)
+            runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages, appSettings.threads)
         }
     }
     var input by remember { mutableStateOf("") }

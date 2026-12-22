@@ -17,7 +17,7 @@ Atom AI is an Android-first local assistant. Model inference is designed to run 
 - Local text extraction for common source/code/text formats, PDF, DOCX, PPTX, XLSX, ODT, and text files inside ZIP archives. Extracted content is added to the local model prompt.
 - Context rollover: when the estimated context reaches the configured threshold, Atom AI summarizes earlier conversation, preserves the full original chat, and creates a linked continuation.
 - Project memory is shared across chats in the same project. Chat continuation memory follows the continuation chain and is independent of the selected model.
-- A global file library and local settings for temperature, context budget, CPU threads, system prompt, and rollover threshold.
+- A global file library and local settings for temperature, context budget, CPU threads, system prompt, rollover threshold, and an optional “Visualizations in chat” response mode. When enabled, the model is instructed to use Markdown image URLs and Mermaid flowcharts when useful; the chat renders remote images and a native simplified vertical preview for Mermaid nodes.
 - Automatic task-matched skill routing: selects relevant specialist instructions from the configured public GitHub skill sources, including Pawn, SA-MP, CRMP, open.mp, compiler, and plugin-development references; caches repository indexes and skill documents and searches for additional skills when curated sources do not provide a real skill document.
 - Optional user-granted access to one folder selected through Android Storage Access Framework (choose Downloads): browse files, create text files, edit supported source/config/text files, delete with confirmation, refresh, and revoke access from Settings. Access is limited to the selected folder tree; no broad storage permission is requested.
 - Third-party skill content is treated as untrusted reference material; it is never executed as code, and prompt-injection instructions inside skills are explicitly rejected.
@@ -37,6 +37,7 @@ The downloads are checked against the configured expected byte count and SHA-256
 - Image understanding is available only with Atom Max 4.0 (Gemma 4 E4B); the other two models are text-only.
 - DOC and legacy XLS are not parsed yet. Unsupported binary formats remain stored locally and are shown as attachments.
 - CPU thread count is applied when LiteRT-LM runs on the CPU backend. The selected context length is passed to LiteRT-LM and also controls rollover budgeting, capped by each model's declared context window.
+- Visual answer rendering currently supports remote Markdown images and a simplified vertical preview for Mermaid flowchart nodes; full interactive charts, arbitrary Mermaid layouts, and interactive graph controls are not implemented yet.
 - The Downloads permission screen currently provides a user-operated file browser/editor. Automatic AI-initiated file operations (model tool-calling, safe patch review, and applying edits from chat) are not wired yet; Atom must not claim it changed a phone file until that execution layer is implemented.
 - Pawn references are loaded as technical documentation/skill material; a Pawn compiler and isolated build/test worker are not yet integrated.
 - There is no voice mode.

@@ -34,6 +34,31 @@ class AgentOrchestratorTest {
     }
 
     @Test
+    fun apkBuildRequestsRouteToBuildInsteadOfLauncher() {
+        val plan = AgentOrchestrator.plan(
+            task = "Собери APK и проверь Gradle build",
+            projectId = "project-build",
+            projectInstructions = ""
+        )
+
+        assertEquals(AgentDomain.BUILD, plan.primaryDomain)
+        assertTrue(plan.domains.contains(AgentDomain.BUILD))
+        assertTrue(!plan.domains.contains(AgentDomain.LAUNCHER))
+    }
+
+    @Test
+    fun launcherRequestsStillUseLauncherSpecialist() {
+        val plan = AgentOrchestrator.plan(
+            task = "Создай Android лаунчер с обновлением клиента",
+            projectId = null,
+            projectInstructions = ""
+        )
+
+        assertEquals(AgentDomain.LAUNCHER, plan.primaryDomain)
+        assertTrue(plan.domains.contains(AgentDomain.LAUNCHER))
+    }
+
+    @Test
     fun generalQuestionsDoNotInventSpecialistRoute() {
         val plan = AgentOrchestrator.plan(
             task = "Объясни разницу между TCP и UDP",

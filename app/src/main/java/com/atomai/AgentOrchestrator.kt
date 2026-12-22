@@ -67,7 +67,7 @@ object AgentOrchestrator {
     private val routes = listOf(
         AgentDomain.CRMP to listOf("crmp", "крмп", "criminal russia", "sa-mp", "samp", "pawn", ".pwn", ".inc", "open.mp", "openmp", "gamemode", "filterscript"),
         AgentDomain.WORLD_ASSETS to listOf("карта", "map editor", "интерьер", "объект", "модель", "текстур", "скин", "кэш", "кеш", "asset", "collision", "коллизи"),
-        AgentDomain.LAUNCHER to listOf("лаунчер", "launcher", "apk", "клиент", "обновлени", "установщик"),
+        AgentDomain.LAUNCHER to listOf("лаунчер", "launcher", "клиент", "обновлени", "установщик"),
         AgentDomain.ANDROID to listOf("android", "андроид", "jetpack compose", "kotlin", "manifest", "gradle android"),
         AgentDomain.SERVER to listOf("сервер", "server", "backend", "база данных", "mysql", "postgres", "api", "linux", "деплой", "deploy"),
         AgentDomain.GAME to listOf("игр", "unity", "unreal", "godot", "game", "игров", "multiplayer", "мультиплеер", "движок"),

@@ -67,6 +67,26 @@ data class AgentTaskPlan(
     val systemInstructions: String
 )
 
+object SimpleChatIntentPolicy {
+    private val standalonePhrases = setOf(
+        "привет", "здравствуй", "здравствуйте", "доброе утро", "добрый день",
+        "добрый вечер", "хай", "hello", "hi", "hey", "good morning",
+        "good afternoon", "good evening", "спасибо", "благодарю", "thanks",
+        "thank you", "пока", "до свидания", "до встречи", "bye", "goodbye",
+        "ок", "окей", "понятно", "ясно", "ладно", "хорошо", "да", "нет",
+        "угу", "ага", "как дела", "что нового", "ты здесь", "ты тут"
+    )
+
+    /** Keep standalone social turns out of the project/skills/tool pipeline. */
+    fun isSimpleChat(message: String, hasProject: Boolean, hasAttachments: Boolean): Boolean {
+        if (hasProject || hasAttachments) return false
+        val normalized = message.lowercase(Locale.ROOT)
+            .replace(Regex("[\\p{Punct}\\s]+"), " ")
+            .trim()
+        return normalized in standalonePhrases
+    }
+}
+
 object AgentOrchestrator {
     private val routes = listOf(
         AgentDomain.CRMP to listOf("crmp", "крмп", "criminal russia", "sa-mp", "samp", "pawn", ".pwn", ".inc", "open.mp", "openmp", "gamemode", "filterscript"),

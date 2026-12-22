@@ -101,7 +101,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
-        setContent { AtomAiApp(models, repository) }
+        val initialDarkTheme = getSharedPreferences("atom-ai-ui", MODE_PRIVATE).getBoolean("darkTheme", true)
+        setContent { AtomAiApp(models, repository, initialDarkTheme) }
     }
 
     private fun loadModels(): List<AtomModel> = runCatching {
@@ -122,7 +123,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository) {
+private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialDarkTheme: Boolean) {
     var darkTheme by remember { mutableStateOf(true) }
     val colors = if (darkTheme) {
         darkColorScheme(

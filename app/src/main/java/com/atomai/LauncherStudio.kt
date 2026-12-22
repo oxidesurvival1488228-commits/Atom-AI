@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +36,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 private data class LauncherArchiveReport(
     val file: File,
@@ -41,8 +48,11 @@ private data class LauncherArchiveReport(
     val entries: Int,
     val bytes: Long,
     val highlights: List<String>,
-    val sample: List<String>
+    val sample: List<String>,
+    val workspace: File? = null
 )
+
+private data class StudioFile(val file: File, val relativePath: String, val bytes: Long)
 
 @Composable
 fun LauncherStudioScreen(modifier: Modifier = Modifier) {
@@ -52,6 +62,10 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
     var report by remember { mutableStateOf<LauncherArchiveReport?>(null) }
     var status by remember { mutableStateOf("Выберите APK лаунчера или ZIP-архив исходного проекта.") }
     var busy by remember { mutableStateOf(false) }
+    var workspaceFiles by remember { mutableStateOf<List<StudioFile>>(emptyList()) }
+    var editingFile by remember { mutableStateOf<StudioFile?>(null) }
+    var editorText by remember { mutableStateOf("") }
+    var editorStatus by remember { mutableStateOf("") }
 
     val archivePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -59,10 +73,12 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
             status = "Копирую и анализирую архив…"
             scope.launch {
                 val result = withContext(Dispatchers.IO) { inspectLauncherArchive(context, uri) }
-                result.onSuccess {
-                    report = it
-                    selectedMode = if (it.kind == "APK") "apk" else "source"
-                    status = "Первичный анализ завершён. Оригинал сохранён без изменений."
+                result.onSuccess { item ->
+                    report = item
+                    selectedMode = if (item.kind == "APK") "apk" else "source"
+                    workspaceFiles = item.workspace?.let { listStudioFiles(it) }.orEmpty()
+                    status = if (item.workspace != null) "Исходники распакованы в изолированную рабочую папку. Оригинал не изменён."
+                        else "Первичный анализ APK завершён. Оригинал сохранён без изменений."
                 }.onFailure {
                     status = "Не удалось прочитать архив: ${it.message ?: "неизвестная ошибка"}"
                 }
@@ -71,10 +87,30 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val current = report?.workspace
+        if (uri != null && current != null) {
+            busy = true
+            status = "Создаю ZIP с изменёнными исходниками…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri).use { output ->
+                            requireNotNull(output) { "Не удалось открыть файл для экспорта." }
+                            ZipOutputStream(output).use { zip -> zipStudioWorkspace(current, zip) }
+                        }
+                    }
+                }
+                status = result.fold({ "Экспорт завершён. ZIP сохранён в выбранное место." }, { "Ошибка экспорта: ${it.message}" })
+                busy = false
+            }
+        }
+    }
+
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Atom Launcher Studio", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Рабочая мастерская для Android-лаунчеров и игровых ресурсов. Начните с APK или архива исходного проекта.",
+            "Рабочая мастерская для Android-лаунчеров и игровых ресурсов. Оригиналы не перезаписываются: работа ведётся с отдельными копиями.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -84,25 +120,19 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (selectedMode == "apk") "Режим: анализ готового APK" else "Режим: исходный проект", style = MaterialTheme.typography.titleMedium)
+                Text(if (selectedMode == "apk") "Режим: готовый APK" else "Режим: исходный проект", style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (selectedMode == "apk")
-                        "Выберите APK. Studio сохранит копию и проверит состав архива: манифест, DEX, ресурсы, assets и библиотеки."
+                        "Импорт APK и инвентаризация манифеста, DEX, ресурсов, assets и нативных библиотек."
                     else
-                        "Выберите ZIP с проектом. Studio проверит Gradle-файлы, структуру исходников, ресурсы и конфигурацию сборки.",
+                        "Импорт ZIP, безопасная распаковка исходников, просмотр и редактирование текстовых файлов.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                OutlinedButton(
-                    enabled = !busy,
-                    onClick = {
-                        archivePicker.launch(
-                            if (selectedMode == "apk")
-                                arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")
-                            else
-                                arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*")
-                        )
-                    }
-                ) { Text(if (busy) "Анализ…" else if (selectedMode == "apk") "Выбрать APK" else "Выбрать ZIP проекта") }
+                OutlinedButton(enabled = !busy, onClick = {
+                    archivePicker.launch(if (selectedMode == "apk")
+                        arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")
+                    else arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*"))
+                }) { Text(if (busy) "Обработка…" else if (selectedMode == "apk") "Выбрать APK" else "Выбрать ZIP проекта") }
             }
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -111,79 +141,187 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(item.title, style = MaterialTheme.typography.titleMedium)
                     Text("${item.kind} · ${item.entries} элементов · ${formatStudioBytes(item.bytes)}")
-                    Text("Найдено:", style = MaterialTheme.typography.titleSmall)
                     item.highlights.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                    Text("Примеры файлов:", style = MaterialTheme.typography.titleSmall)
-                    LazyColumn(Modifier.fillMaxWidth().height(180.dp)) {
-                        items(item.sample) { path -> Text(path, style = MaterialTheme.typography.labelSmall) }
+                    if (item.workspace != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Файлы проекта: ${workspaceFiles.size}", style = MaterialTheme.typography.titleSmall)
+                            TextButton(enabled = !busy, onClick = { exportPicker.launch("atom-launcher-edited.zip") }) { Text("Экспорт ZIP") }
+                        }
+                        LazyColumn(Modifier.fillMaxWidth().height(250.dp)) {
+                            items(workspaceFiles, key = { it.relativePath }) { entry ->
+                                Column(Modifier.fillMaxWidth().clickable {
+                                    if (isStudioTextFile(entry.file) && entry.bytes <= 2L * 1024L * 1024L) {
+                                        scope.launch {
+                                            val loaded = withContext(Dispatchers.IO) { runCatching { entry.file.readText(Charsets.UTF_8) } }
+                                            loaded.onSuccess { editorText = it; editingFile = entry; editorStatus = "Изменения сохраняются только в рабочей копии." }
+                                                .onFailure { editorStatus = "Не удалось прочитать текст: ${it.message}" }
+                                        }
+                                    } else {
+                                        editorStatus = "Файл доступен в рабочей папке, но не подходит для безопасного текстового редактирования."
+                                    }
+                                }.padding(vertical = 7.dp)) {
+                                    Text(entry.relativePath, style = MaterialTheme.typography.bodySmall)
+                                    Text(formatStudioBytes(entry.bytes), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(Modifier.fillMaxWidth().height(180.dp)) {
+                            items(item.sample) { path -> Text(path, style = MaterialTheme.typography.labelSmall) }
+                        }
                     }
-                    TextButton(onClick = {
-                        report = null
-                        status = "Архив закрыт. Сохранённая копия останется в рабочей папке Atom."
-                    }) { Text("Закрыть анализ") }
                 }
+            }
+        }
+        if (editorStatus.isNotBlank()) Text(editorStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("APK: следующий этап", style = MaterialTheme.typography.titleMedium)
+                Text("Сейчас APK анализируется без изменения. Для изменения ресурсов и кода потребуется подключить декомпилятор/сборщик, проверку подписи и отдельный процесс перепаковки. Простое редактирование ZIP-содержимого не создаёт рабочий APK.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Игровые ресурсы", style = MaterialTheme.typography.titleMedium)
-                Text("Следующий этап: просмотр и редактирование текстур, моделей, карт, кеша и архивов с предварительным просмотром и резервными копиями.", style = MaterialTheme.typography.bodySmall)
-                Text("Поддержка форматов будет определяться по реальным файлам проекта — универсального формата кеша для всех CRMP/SA-MP лаунчеров нет.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Планируется форматно-зависимый просмотр и редактура карт, текстур, моделей, скинов и кеша. Форматы проверяются по конкретному клиенту и версии игры.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Портирование на iPhone", style = MaterialTheme.typography.titleMedium)
-                Text("Отдельный iOS-проект с адаптацией интерфейса и логики. Это не простая конвертация APK: нужны совместимый исходный код, iOS-инструменты сборки, macOS/Xcode и подпись Apple.", style = MaterialTheme.typography.bodySmall)
+                Text("Это отдельная iOS-реализация, а не конвертация APK. Для сборки нужны совместимый iOS-код, macOS/Xcode и подпись Apple.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (report != null) {
-            Text("Пока доступен безопасный первичный анализ. Изменение APK, декомпиляция и повторная сборка ещё не подключены.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    }
+
+    editingFile?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { editingFile = null },
+            title = { Text(entry.relativePath) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Редактируется рабочая копия. Оригинальный архив не затрагивается.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = editorText, onValueChange = { editorText = it }, modifier = Modifier.fillMaxWidth(), minLines = 8, maxLines = 16)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { entry.file.writeText(editorText, Charsets.UTF_8) } }
+                        result.onSuccess {
+                            status = "Сохранено: ${entry.relativePath}"
+                            workspaceFiles = report?.workspace?.let { listStudioFiles(it) }.orEmpty()
+                            editingFile = null
+                        }.onFailure { editorStatus = "Ошибка сохранения: ${it.message}" }
+                    }
+                }) { Text("Сохранить") }
+            },
+            dismissButton = { TextButton(onClick = { editingFile = null }) { Text("Отмена") } }
+        )
     }
 }
 
 private fun inspectLauncherArchive(context: Context, uri: Uri): Result<LauncherArchiveReport> = runCatching {
     val name = queryStudioDisplayName(context, uri)
     val extension = name.substringAfterLast('.', "").lowercase()
-    require(extension == "apk" || extension == "zip") { "Поддерживаются APK и ZIP-архивы исходников." }
+    require(extension == "apk" || extension == "zip") { "Поддерживаются APK и ZIP-архивы." }
     val directory = File(context.filesDir, "launcher-studio/imports").apply { mkdirs() }
     val target = File(directory, "${System.currentTimeMillis()}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
     context.contentResolver.openInputStream(uri).use { input ->
         requireNotNull(input) { "Android не предоставил доступ к выбранному файлу." }
-        target.outputStream().use { output -> input.copyTo(output) }
+        target.outputStream().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_STUDIO_ARCHIVE_BYTES) { "Архив превышает лимит 512 МБ." }
+                output.write(buffer, 0, count)
+            }
+        }
     }
     require(target.length() > 0L) { "Выбранный файл пуст." }
-    require(target.length() <= 1024L * 1024L * 1024L) { "Файл превышает лимит первичного импорта 1 ГБ." }
     ZipFile(target).use { zip ->
         val entries = zip.entries().asSequence().toList()
+        require(entries.size <= MAX_STUDIO_ENTRIES) { "В архиве слишком много элементов." }
         val paths = entries.map { it.name }
         val isApk = extension == "apk"
-        val highlights = if (isApk) {
-            listOf(
-                if (paths.any { it == "AndroidManifest.xml" }) "AndroidManifest.xml найден" else "AndroidManifest.xml не найден",
-                "${paths.count { it.matches(Regex("classes(\\d*)\\.dex")) }} DEX-файлов",
-                "${paths.count { it.startsWith("res/") }} элементов в res/",
-                "${paths.count { it.startsWith("assets/") }} элементов в assets/",
-                "${paths.count { it.startsWith("lib/") }} нативных библиотек"
-            )
-        } else {
-            listOf(
-                if (paths.any { it.endsWith("settings.gradle") || it.endsWith("settings.gradle.kts") }) "Gradle settings найден" else "Gradle settings не найден",
-                if (paths.any { it.endsWith("build.gradle") || it.endsWith("build.gradle.kts") }) "Gradle build-файл найден" else "Gradle build-файл не найден",
-                "${paths.count { it.contains("/src/") || it.startsWith("src/") }} файлов/путей исходников",
-                "${paths.count { it.contains("AndroidManifest.xml") }} AndroidManifest.xml"
-            )
-        }
-        LauncherArchiveReport(
-            file = target,
-            title = name,
-            kind = if (isApk) "APK" else "ZIP исходников/ресурсов",
-            entries = entries.size,
-            bytes = target.length(),
-            highlights = highlights,
-            sample = paths.take(80)
+        val highlights = if (isApk) listOf(
+            if (paths.any { it == "AndroidManifest.xml" }) "AndroidManifest.xml найден" else "AndroidManifest.xml не найден",
+            "${paths.count { it.matches(Regex("classes(\\d*)\\.dex")) }} DEX-файлов",
+            "${paths.count { it.startsWith("res/") }} элементов в res/",
+            "${paths.count { it.startsWith("assets/") }} элементов в assets/",
+            "${paths.count { it.startsWith("lib/") }} нативных библиотек"
+        ) else listOf(
+            if (paths.any { it.endsWith("settings.gradle") || it.endsWith("settings.gradle.kts") }) "Gradle settings найден" else "Gradle settings не найден",
+            if (paths.any { it.endsWith("build.gradle") || it.endsWith("build.gradle.kts") }) "Gradle build-файл найден" else "Gradle build-файл не найден",
+            "${paths.count { it.contains("/src/") || it.startsWith("src/") }} файлов/путей исходников",
+            "${paths.count { it.contains("AndroidManifest.xml") }} AndroidManifest.xml"
         )
+        val workspace = if (isApk) null else File(context.filesDir, "launcher-studio/workspaces/${System.currentTimeMillis()}").apply { mkdirs() }
+        if (workspace != null) extractStudioZip(target, workspace)
+        LauncherArchiveReport(target, name, if (isApk) "APK" else "ZIP исходников", entries.size, target.length(), highlights, paths.take(80), workspace)
+    }
+}
+
+private const val MAX_STUDIO_ARCHIVE_BYTES = 512L * 1024L * 1024L
+private const val MAX_STUDIO_EXTRACTED_BYTES = 1024L * 1024L * 1024L
+private const val MAX_STUDIO_ENTRIES = 20000
+private const val MAX_STUDIO_FILE_BYTES = 64L * 1024L * 1024L
+
+private fun extractStudioZip(archive: File, destination: File) {
+    val root = destination.canonicalFile
+    var extracted = 0L
+    var count = 0
+    ZipInputStream(archive.inputStream().buffered()).use { input ->
+        while (true) {
+            val entry = input.nextEntry ?: break
+            count++
+            require(count <= MAX_STUDIO_ENTRIES) { "Превышен лимит количества файлов." }
+            val output = File(root, entry.name).canonicalFile
+            require(output.toPath().startsWith(root.toPath())) { "В архиве обнаружен небезопасный путь." }
+            if (entry.isDirectory) {
+                output.mkdirs()
+            } else {
+                output.parentFile?.mkdirs()
+                var fileBytes = 0L
+                output.outputStream().buffered().use { stream ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        fileBytes += read
+                        extracted += read
+                        require(fileBytes <= MAX_STUDIO_FILE_BYTES) { "Файл в архиве превышает лимит 64 МБ." }
+                        require(extracted <= MAX_STUDIO_EXTRACTED_BYTES) { "Распакованный проект превышает лимит 1 ГБ." }
+                        stream.write(buffer, 0, read)
+                    }
+                }
+            }
+            input.closeEntry()
+        }
+    }
+}
+
+private fun listStudioFiles(root: File): List<StudioFile> {
+    if (!root.exists()) return emptyList()
+    return root.walkTopDown().filter { it.isFile }.take(5000).map {
+        StudioFile(it, it.relativeTo(root).invariantSeparatorsPath, it.length())
+    }.toList()
+}
+
+private fun isStudioTextFile(file: File): Boolean {
+    val ext = file.extension.lowercase()
+    return ext in setOf("kt", "kts", "java", "xml", "gradle", "properties", "pro", "txt", "md", "json", "yml", "yaml", "toml", "pwn", "inc", "cpp", "h", "c", "swift", "plist", "html", "css", "js", "ts")
+}
+
+private fun zipStudioWorkspace(root: File, zip: ZipOutputStream) {
+    root.walkTopDown().filter { it.isFile }.forEach { file ->
+        val relative = file.relativeTo(root).invariantSeparatorsPath
+        zip.putNextEntry(ZipEntry(relative))
+        file.inputStream().buffered().use { it.copyTo(zip) }
+        zip.closeEntry()
     }
 }
 

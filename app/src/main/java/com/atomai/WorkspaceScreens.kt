@@ -266,7 +266,7 @@ private fun GitHubPawnBuildSection() {
                         Uri.parse(selectedTree),
                         sourceRepository,
                         sourceRef
-                    ) { message -> status = message }
+                    ) { message -> scope.launch { status = message } }
                     status = result.fold({ it }, { it.message ?: "Не удалось завершить облачную сборку." })
                     running = false
                 }

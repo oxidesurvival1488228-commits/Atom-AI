@@ -31,6 +31,9 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE isArchived = 0 AND (:projectId IS NULL AND projectId IS NULL OR projectId = :projectId) ORDER BY updatedAt DESC")
     fun observeChats(projectId: String?): Flow<List<ChatEntity>>
 
+    @Query("SELECT * FROM chats WHERE projectId = :projectId")
+    suspend fun getProjectChats(projectId: String): List<ChatEntity>
+
     @Query("SELECT * FROM chats WHERE id = :chatId LIMIT 1")
     suspend fun getChat(chatId: String): ChatEntity?
 

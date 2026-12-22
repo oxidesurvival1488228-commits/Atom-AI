@@ -6,7 +6,10 @@ import android.net.Uri
 import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -96,14 +102,21 @@ private val modelArtifacts = listOf(
 @Composable
 fun ModelManagerScreen(
     onSelectModel: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    firstRun: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var activeDownload by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 260),
+        label = "model-download-progress"
+    )
     var status by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var selectedArtifactId by remember { mutableStateOf("atom-mini") }
     var importTarget by remember { mutableStateOf<ModelArtifact?>(null) }
 
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -111,90 +124,150 @@ fun ModelManagerScreen(
         if (uri != null && target != null) {
             scope.launch {
                 runCatching { importModelFile(context, uri, target) }
-                    .onSuccess { status = "${target.title}: модель импортирована и проверена." }
+                    .onSuccess {
+                        status = "${target.title}: файл проверен и готов."
+                        onSelectModel(target.id)
+                    }
                     .onFailure { error = it.message ?: "Не удалось импортировать модель." }
                 importTarget = null
             }
         }
     }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        AtomPageHeader(title = "Модели", subtitle = "Локальные модели · загрузка, проверка и управление")
-        Text(
-            "Загрузка выполняется по HTTPS в закрытое хранилище приложения. Перед активацией проверяется SHA-256.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    val selectedArtifact = modelArtifacts.firstOrNull { it.id == selectedArtifactId } ?: modelArtifacts.first()
+    val selectedFile = File(context.filesDir, "models/${selectedArtifact.id}.litertlm")
+    val selectedInstalled = selectedFile.isFile && selectedFile.length() == selectedArtifact.expectedBytes
+
+    Column(
+        modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (firstRun) {
+            AtomPanel(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("НАСТРОЙКА ATOM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
+                    Text("Сначала выберем интеллект.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Выберите локальную модель. Atom скачает её на устройство, проверит целостность и только после этого откроет рабочее пространство.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("01", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Выбор модели")
+                        Text("—")
+                        Text("02", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Загрузка")
+                        Text("—")
+                        Text("03", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Проверка")
+                    }
+                }
+            }
+        } else {
+            AtomPageHeader(title = "Модели", subtitle = "Локальные модели · загрузка, проверка и управление")
+            Text(
+                "Модели хранятся на устройстве. Перед активацией Atom проверяет размер и SHA-256.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         modelArtifacts.forEach { artifact ->
             val installedFile = File(context.filesDir, "models/${artifact.id}.litertlm")
             val installed = installedFile.isFile && installedFile.length() == artifact.expectedBytes
             val needsReplacement = installedFile.isFile && !installed
+            val selected = selectedArtifactId == artifact.id
             AtomPanel(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text(artifact.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                    Text(artifact.baseModel, style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(artifact.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(artifact.baseModel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (installed) {
+                            Text("УСТАНОВЛЕНА", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        } else if (selected) {
+                            Text("ВЫБРАНА", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Text(
                         "${formatModelSize(artifact.expectedBytes)} · ${artifact.licenseName}" +
-                            if (artifact.supportsImages) " · Анализ изображений" else " · Текстовая модель",
+                            if (artifact.supportsImages) " · Работа с изображениями" else " · Текстовая модель",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (needsReplacement) {
-                        Text(
-                            "Найдена старая или неполная версия файла. Загрузите Qwen, чтобы безопасно заменить её.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        Text("Найдена неполная или старая версия файла. Новая загрузка заменит её только после проверки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     if (activeDownload == artifact.id) {
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                        Text("${(progress * 100).toInt()}% · загрузка и проверка", style = MaterialTheme.typography.labelSmall)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (installed) {
-                            Button(onClick = { onSelectModel(artifact.id) }) { Text("Использовать") }
-                        } else if (artifact.gated) {
-                            TextButton(onClick = {
-                                importTarget = artifact
-                                importPicker.launch(arrayOf("application/octet-stream", "*/*"))
-                            }) { Text("Импортировать файл") }
-                        } else {
-                            Button(
-                                enabled = activeDownload == null,
-                                onClick = {
-                                    activeDownload = artifact.id
-                                    progress = 0f
-                                    error = null
-                                    status = null
-                                    scope.launch {
-                                        runCatching {
-                                            downloadModel(context, artifact) { value -> progress = value }
-                                        }.onSuccess {
-                                            status = "${artifact.title}: загрузка и проверка завершены."
-                                        }.onFailure {
-                                            error = it.message ?: "Ошибка загрузки модели."
-                                        }
-                                        activeDownload = null
-                                    }
-                                }
-                            ) { Text(if (needsReplacement) "Заменить модель" else "Загрузить") }
+                        LinearProgressIndicator(progress = { animatedProgress }, modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(progress = { animatedProgress }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text("Загрузка модели · ${(animatedProgress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Файл проверяется перед установкой", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
-                    if (artifact.gated) {
+                    if (installed) {
+                        Button(
+                            enabled = activeDownload == null,
+                            onClick = { onSelectModel(artifact.id) }
+                        ) { Text(if (firstRun) "Использовать эту модель" else "Активировать") }
+                    } else if (artifact.gated) {
+                        OutlinedButton(
+                            enabled = activeDownload == null,
+                            onClick = {
+                                importTarget = artifact
+                                importPicker.launch(arrayOf("application/octet-stream", "*/*"))
+                            }
+                        ) { Text("Импортировать проверенный файл") }
                         TextButton(onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(artifact.modelPage)))
                         }) { Text("Открыть страницу модели и принять лицензию") }
-                        Text(
-                            "Для Gemma требуется принять условия лицензии Hugging Face в браузере, затем скачать файл вручную и импортировать его сюда.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    } else {
+                        OutlinedButton(
+                            enabled = activeDownload == null,
+                            onClick = { selectedArtifactId = artifact.id }
+                        ) { Text(if (selected) "Выбрана" else "Выбрать модель") }
                     }
                 }
             }
         }
-        status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        if (!selectedInstalled && !selectedArtifact.gated) {
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = activeDownload == null,
+                onClick = {
+                    val artifact = selectedArtifact
+                    activeDownload = artifact.id
+                    progress = 0f
+                    error = null
+                    status = null
+                    scope.launch {
+                        runCatching {
+                            downloadModel(context, artifact) { value -> progress = value }
+                        }.onSuccess {
+                            status = "${artifact.title}: загрузка и проверка завершены. Запускаю Atom…"
+                            onSelectModel(artifact.id)
+                        }.onFailure {
+                            error = it.message ?: "Ошибка загрузки модели."
+                        }
+                        activeDownload = null
+                    }
+                }
+            ) {
+                Text(if (firstRun) "Скачать ${selectedArtifact.title} и начать" else "Скачать выбранную модель")
+            }
+        } else if (selectedInstalled) {
+            Button(modifier = Modifier.fillMaxWidth(), onClick = { onSelectModel(selectedArtifact.id) }) {
+                Text("Продолжить с ${selectedArtifact.title}")
+            }
+        }
+        status?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

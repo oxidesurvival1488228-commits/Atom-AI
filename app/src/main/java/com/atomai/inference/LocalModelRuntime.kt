@@ -179,6 +179,10 @@ class LocalModelRuntime(context: Context) {
             }
         }
 
+    fun reportError(message: String) {
+        mutableState.update { it.copy(error = message) }
+    }
+
     suspend fun close() = withContext(dispatcher) {
         mutex.withLock { releaseCurrent() }
         dispatcher.close()

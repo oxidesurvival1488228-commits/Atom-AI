@@ -150,6 +150,7 @@ class LocalModelRuntime(context: Context) {
                 }
                 Result.success(output.toString())
             } catch (error: CancellationException) {
+                runCatching { activeConversation.cancelProcess() }
                 throw error
             } catch (error: Exception) {
                 mutableState.update { it.copy(error = error.message ?: "Ошибка генерации.") }
@@ -167,6 +168,7 @@ class LocalModelRuntime(context: Context) {
                     ?: return@withLock Result.failure(IllegalStateException("Модель не загружена."))
                 runCatching {
                     conversation?.close()
+                    conversation = null
                     conversation = activeEngine.createConversation(
                         ConversationConfig(
                             systemInstruction = Contents.of(

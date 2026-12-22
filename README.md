@@ -35,7 +35,7 @@ The downloads are checked against the configured expected byte count and SHA-256
 - DOC and legacy XLS are not parsed yet. Unsupported binary formats remain stored locally and are shown as attachments.
 - CPU thread count is applied when LiteRT-LM runs on the CPU backend. The selected context length is passed to LiteRT-LM and also controls rollover budgeting, capped by each model's declared context window.
 - There is no voice mode.
-- A GitHub Actions debug build completed successfully for commit `27902a60c3c10b2f8a115a97f4747113813cfc40`; the `atom-ai-debug-apk` artifact is attached to [workflow run 50980172472](https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/runs/50980172472).
+- A GitHub Actions debug build completed successfully for source commit `0f17a933fd45a50d0cd93e20c1cb70dc2fb54c5f`; the `atom-ai-debug-apk` artifact (45.6 MB) is attached to [workflow run 50980635084](https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/runs/50980635084).
 - The APK is a debug build; release signing is not configured. Device-level runtime and performance testing on the Infinix Dimensity 8350 has not yet been performed.
 - The Gradle wrapper is not yet committed.
 

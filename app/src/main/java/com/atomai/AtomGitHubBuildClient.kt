@@ -43,7 +43,7 @@ object AtomGitHubBuildClient {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(TOKEN_KEY)
 
     fun saveToken(context: Context, token: String) {
-        require(token.isNotBlank()) { "Введите GitHub token." }
+        require(token.length in 20..300 && token.none { it.isWhitespace() }) { "GitHub token имеет недопустимый формат." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val encrypted = cipher.iv + cipher.doFinal(token.trim().toByteArray(Charsets.UTF_8))

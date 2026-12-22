@@ -85,6 +85,28 @@ class AgentOrchestratorTest {
     }
 
     @Test
+    fun explicitBuildNegationsNeverGrantBuildCapabilities() {
+        listOf(
+            "Не собирай APK",
+            "Не надо собирать APK",
+            "Не запускай сборку APK",
+            "Don't build the APK",
+            "Do not compile the Android project",
+            "Never assemble an APK"
+        ).forEach { request ->
+            assertTrue("Negated request must not allow tools: $request", !BuildActionIntentPolicy.allowsBuildTools(request))
+            assertTrue("Negated request must not dispatch a build: $request", !BuildActionIntentPolicy.allowsBuildDispatch(request))
+        }
+    }
+
+    @Test
+    fun positiveBuildCommandAfterSeparateNegatedClauseIsStillRecognized() {
+        val request = "Не объясняй теорию, собери APK"
+        assertTrue(BuildActionIntentPolicy.allowsBuildTools(request))
+        assertTrue(BuildActionIntentPolicy.allowsBuildDispatch(request))
+    }
+
+    @Test
     fun discussionAndUnrelatedRequestsCannotTriggerBuildTools() {
         listOf(
             "Что такое APK?",

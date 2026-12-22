@@ -156,14 +156,28 @@ object BuildActionIntentPolicy {
     private fun hasBuildTarget(text: String): Boolean =
         buildTargets.any(text::contains)
 
+    /**
+     * A negated command must never grant a privileged build capability.
+     * This check runs before positive-command matching so phrases such as
+     * "не собирай APK" and "don't build the APK" remain non-action requests.
+     */
+    private fun hasExplicitBuildNegation(text: String): Boolean {
+        val negatedAction = Regex(
+            """(?:^|[\\s,;.!?])(?:не|don't|dont|do not|never)\\s+(?:(?:надо|нужно|стоит|please)\\s+){0,2}(?:собер\\w*|компил\\w*|запуска\\w*|запуст\\w*|build\\w*|compile\\w*|assemble\\w*|package\\w*)"""
+        )
+        return negatedAction.containsMatchIn(text)
+    }
+
     fun allowsBuildTools(userMessage: String): Boolean {
         val normalized = userMessage.lowercase(Locale.ROOT)
-        return hasDirectCommand(normalized, buildVerbs + otherActionVerbs) &&
+        return !hasExplicitBuildNegation(normalized) &&
+            hasDirectCommand(normalized, buildVerbs + otherActionVerbs) &&
             hasBuildTarget(normalized)
     }
 
     fun allowsBuildDispatch(userMessage: String): Boolean {
         val normalized = userMessage.lowercase(Locale.ROOT)
-        return hasDirectCommand(normalized, buildVerbs) && hasBuildTarget(normalized)
+        return !hasExplicitBuildNegation(normalized) &&
+            hasDirectCommand(normalized, buildVerbs) && hasBuildTarget(normalized)
     }
 }

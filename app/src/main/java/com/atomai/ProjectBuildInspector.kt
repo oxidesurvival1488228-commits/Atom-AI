@@ -20,7 +20,9 @@ object ProjectBuildInspector {
         if (pawnSources.isNotEmpty()) {
             val pawnSupport = matching {
                 it.endsWith(".inc") || it.endsWith("server.cfg") ||
-                    it.endsWith("server.json") || it.contains("plugins/")
+                    it.endsWith("server.json") || it.contains("plugins/") ||
+                    it.startsWith("pawno/") || it.startsWith("scriptfiles/") ||
+                    it.startsWith("filterscripts/") || it.startsWith("gamemodes/")
             }
             val sampProject = pawnSources.any {
                 it.substringBeforeLast('/', "").equals("gamemodes", ignoreCase = true)

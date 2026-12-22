@@ -162,7 +162,7 @@ private fun inspectLauncherArchive(context: Context, uri: Uri): Result<LauncherA
         val highlights = if (isApk) {
             listOf(
                 if (paths.any { it == "AndroidManifest.xml" }) "AndroidManifest.xml найден" else "AndroidManifest.xml не найден",
-                "${paths.count { it.matches(Regex("classes(\\\\d*)\\\\.dex")) }} DEX-файлов",
+                "${paths.count { it.matches(Regex("classes(\\d*)\\.dex")) }} DEX-файлов",
                 "${paths.count { it.startsWith("res/") }} элементов в res/",
                 "${paths.count { it.startsWith("assets/") }} элементов в assets/",
                 "${paths.count { it.startsWith("lib/") }} нативных библиотек"

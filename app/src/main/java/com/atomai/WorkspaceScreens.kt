@@ -176,15 +176,33 @@ fun SettingsScreen(
         Text("Автоперенос контекста: ${rollover.toInt()}%")
         Slider(value = rollover, onValueChange = { rollover = it }, valueRange = 60f..90f, steps = 5)
         Spacer(Modifier.height(12.dp))
-        Text("Системные инструкции", style = MaterialTheme.typography.titleMedium)
+        Text("Персональные инструкции Atom", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Постоянные правила для всех новых чатов: стиль ответа, язык, формат, приоритеты и запреты. " +
+                "Инструкции проекта имеют дополнительный приоритет внутри выбранного проекта.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         OutlinedTextField(
             value = systemPrompt,
             onValueChange = { systemPrompt = it },
             modifier = Modifier.fillMaxWidth(),
-            minLines = 3,
-            maxLines = 8,
-            placeholder = { Text("Ваши инструкции для локальной модели…") }
+            minLines = 4,
+            maxLines = 10,
+            placeholder = { Text("Например: отвечай на русском; сначала давай краткий вывод, затем детали; при работе с кодом объясняй изменения и проверяй крайние случаи…") },
+            label = { Text("Мои правила и предписания") }
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = {
+                systemPrompt = listOf(systemPrompt, "Отвечай на русском языке, если я явно не попрошу другой язык.").filter { it.isNotBlank() }.joinToString("\\n")
+            }) { Text("Русский") }
+            TextButton(onClick = {
+                systemPrompt = listOf(systemPrompt, "Сначала давай краткий ответ, затем необходимые детали.").filter { it.isNotBlank() }.joinToString("\\n")
+            }) { Text("Кратко") }
+            TextButton(onClick = {
+                systemPrompt = listOf(systemPrompt, "Проверяй факты, явно отмечай неопределённость и не выдумывай источники.").filter { it.isNotBlank() }.joinToString("\\n")
+            }) { Text("Проверка фактов") }
+        }
         Spacer(Modifier.height(12.dp))
         Button(onClick = {
             scope.launch {
@@ -203,7 +221,7 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Параметры сохраняются локально. Реальное применение Temperature, числа потоков и длины контекста появится после подключения движка LiteRT-LM.",
+            "Настройки и персональные инструкции хранятся только на устройстве. Они применяются при подготовке следующего ответа; лимит контекста дополнительно ограничивается возможностями выбранной модели.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -679,10 +679,6 @@ private fun ChatScreen(
                                                 if (visualizationsEnabled) VISUALIZATION_RESPONSE_INSTRUCTIONS else ""
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
-                                            runtime.reportStatus("Готовлю диалог…")
-                                            runtime.startNewConversation(systemPrompt, appSettings.temperature)
-                                                .onFailure { runtime.reportError(it.message ?: "Не удалось подготовить диалог.") }
-                                                .getOrElse { return@launch }
                                             val transcript = repository.getMessages(chatId).joinToString("\n\n") {
                                                 "${it.role}: ${it.content}"
                                             }
@@ -699,11 +695,108 @@ private fun ChatScreen(
                                                 projectId = chat?.projectId,
                                                 chatId = chatId
                                             )
+                                            val executorModel = selectedModel
+                                            val installedModelIds = models.filter { model ->
+                                                File(context.filesDir, "models/${model.id}.litertlm").isFile
+                                            }.map { it.id }.toSet()
+                                            val codeAgents = executorModel?.id?.let {
+                                                AtomCodeAgents.resolve(it, installedModelIds)
+                                            }
+                                            var architectBrief: String? = null
+
+                                            if (codeAgents?.usesTwoModels == true) {
+                                                val architectModel = models.firstOrNull {
+                                                    it.id == codeAgents.architectModelId
+                                                }
+                                                if (architectModel != null) {
+                                                    val architectContextLength = ContextWindowPolicy.effectiveContextLength(
+                                                        appSettings.contextLength,
+                                                        architectModel.contextLength
+                                                    )
+                                                    val architectSystemPrompt = listOf(
+                                                        appSettings.systemPrompt,
+                                                        projectInstructions,
+                                                        taskPlan.systemInstructions,
+                                                        AtomToolEngine.systemInstructions(),
+                                                        AtomCodeAgents.architectInstructions(),
+                                                        if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
+                                                        skillSelection?.instructions.orEmpty(),
+                                                        buildCharacterInstructions(context)
+                                                    ).filter { it.isNotBlank() }.joinToString("\n\n")
+
+                                                    runtime.reportStatus("Atom Architect: анализирую проект и составляю ТЗ…")
+                                                    val plannerReady = runtime.loadModel(
+                                                        File(context.filesDir, "models/${architectModel.id}.litertlm").absolutePath,
+                                                        architectSystemPrompt,
+                                                        appSettings.temperature,
+                                                        architectModel.supportsImages,
+                                                        appSettings.threads,
+                                                        architectContextLength
+                                                    ).isSuccess && runtime.startNewConversation(
+                                                        architectSystemPrompt,
+                                                        appSettings.temperature
+                                                    ).isSuccess
+                                                    if (plannerReady) {
+                                                        architectBrief = runtime.generateWithAtomTools(
+                                                            prompt = completePrompt,
+                                                            toolEngine = toolEngine,
+                                                            imagePaths = emptyList(),
+                                                            onToolStatus = { status -> runtime.reportStatus("Atom Architect: $status") }
+                                                        ).getOrNull()?.takeIf { it.isNotBlank() }
+                                                    }
+                                                }
+                                            }
+
+                                            val executorSystemPrompt = listOf(
+                                                systemPrompt,
+                                                when {
+                                                    !codeAgents?.usesTwoModels.orFalse() ->
+                                                        AtomCodeAgents.executorInstructions(
+                                                            architectBrief ?: "Отдельный Architect недоступен. Сначала самостоятельно проверь контекст и составь краткий внутренний план, затем выполняй задачу."
+                                                        )
+                                                    !architectBrief.isNullOrBlank() ->
+                                                        AtomCodeAgents.executorInstructions(architectBrief!!)
+                                                    else -> ""
+                                                }
+                                            ).filter { it.isNotBlank() }.joinToString("\n\n")
+
+                                            if (executorModel != null) {
+                                                runtime.reportStatus(
+                                                    if (!architectBrief.isNullOrBlank()) "Atom Executor: выполняю техническое задание…"
+                                                    else if (codeAgents != null) "Atom Code: работаю в од Модельном режиме…"
+                                                    else "Готовлю диалог…"
+                                                )
+                                                val executorReady = runtime.loadModel(
+                                                    File(context.filesDir, "models/${executorModel.id}.litertlm").absolutePath,
+                                                    executorSystemPrompt,
+                                                    appSettings.temperature,
+                                                    executorModel.supportsImages,
+                                                    appSettings.threads,
+                                                    effectiveContextLength
+                                                ).isSuccess && runtime.startNewConversation(
+                                                    executorSystemPrompt,
+                                                    appSettings.temperature
+                                                ).isSuccess
+                                                if (!executorReady) {
+                                                    runtime.reportError("Не удалось подготовить Atom Executor.")
+                                                    return@launch
+                                                }
+                                            } else {
+                                                runtime.reportError("Не выбрана модель-исполнитель.")
+                                                return@launch
+                                            }
+
                                             runtime.generateWithAtomTools(
-                                                prompt = completePrompt,
+                                                prompt = buildString {
+                                                    append(completePrompt)
+                                                    if (!architectBrief.isNullOrBlank()) {
+                                                        append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ ATOM ARCHITECT:\n")
+                                                        append(architectBrief)
+                                                    }
+                                                },
                                                 toolEngine = toolEngine,
                                                 imagePaths = imagePaths,
-                                                onToolStatus = { status -> runtime.reportStatus(status) }
+                                                onToolStatus = { status -> runtime.reportStatus("Atom Executor: $status") }
                                             ).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                             }.onFailure {

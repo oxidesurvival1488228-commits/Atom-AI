@@ -2,9 +2,9 @@
   {
     "id": "atom-mini",
     "name": "Atom Mini",
-    "baseModel": "Gemma 3 1B",
-    "description": "Lightweight assistant for everyday questions.",
-    "contextLength": 2048,
+    "baseModel": "Qwen2.5-1.5B-Instruct",
+    "description": "Local Apache-2.0 assistant for everyday questions.",
+    "contextLength": 4096,
     "supportsImages": false,
     "status": "catalog"
   },

@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Brush
@@ -281,6 +282,7 @@ private fun ChatScreen(
         }
     ) {
         Scaffold(
+            modifier = Modifier.blur(if (drawerState.isOpen) 12.dp else 0.dp),
             topBar = {
                 TopAppBar(
                     title = {

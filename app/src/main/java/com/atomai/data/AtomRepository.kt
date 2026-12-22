@@ -17,6 +17,7 @@ sealed interface RolloverResult {
 
 class AtomRepository(private val database: AtomDatabase) {
     fun observeProjects(): Flow<List<ProjectEntity>> = database.projectDao().observeProjects()
+    fun observeProjectTasks(projectId: String): Flow<List<ProjectTaskEntity>> = database.projectTaskDao().observeTasks(projectId)
     fun observeProjectChats(projectId: String): Flow<List<ChatEntity>> = database.chatDao().observeChats(projectId)
     fun observeStandaloneChats(): Flow<List<ChatEntity>> = database.chatDao().observeChats(null)
     fun observeAllChats(): Flow<List<ChatEntity>> = database.chatDao().observeAllChats()
@@ -52,6 +53,26 @@ class AtomRepository(private val database: AtomDatabase) {
             createdAt = now,
             updatedAt = now
         ).also { database.projectDao().upsert(it) }
+    }
+
+    suspend fun createProjectTask(projectId: String, title: String, description: String = ""): ProjectTaskEntity {
+        val now = System.currentTimeMillis()
+        return ProjectTaskEntity(
+            id = UUID.randomUUID().toString(),
+            projectId = projectId,
+            title = title.trim(),
+            description = description,
+            createdAt = now,
+            updatedAt = now
+        ).also { database.projectTaskDao().upsert(it) }
+    }
+
+    suspend fun updateProjectTask(task: ProjectTaskEntity) {
+        database.projectTaskDao().upsert(task.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteProjectTask(taskId: String) {
+        database.projectTaskDao().delete(taskId)
     }
 
     suspend fun updateProject(project: ProjectEntity) {

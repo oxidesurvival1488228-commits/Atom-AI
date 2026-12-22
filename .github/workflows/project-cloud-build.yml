@@ -25,6 +25,9 @@ on:
           - maven
           - cmake
           - node
+          - godot
+          - pawn
+          - samp
 
 permissions:
   contents: read
@@ -58,33 +61,63 @@ jobs:
           git -C source checkout --detach FETCH_HEAD
 
       - name: Set up Java
-        if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'maven' }}
+        if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'maven' || inputs.build_profile == 'samp' }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        if: ${{ inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '' || hashFiles('source/app/build.gradle*') != '')) }}
+        if: ${{ inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '' || hashFiles('source/app/build.gradle*') != '')) }}
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
-      - name: Set up Android SDK
-        if: ${{ inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/app/build.gradle*') != '' || hashFiles('source/build.gradle*') != '')) }}
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
       - name: Install Android SDK packages
-        if: ${{ inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/app/build.gradle*') != '' || hashFiles('source/build.gradle*') != '')) }}
-        run: sdkmanager "platforms;android-35" "build-tools;36.0.0"
+        if: ${{ inputs.build_profile == 'android' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/app/build.gradle*') != '' || hashFiles('source/build.gradle*') != '')) }}
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-35" "build-tools;36.0.0"
+
+      - name: Checkout pinned Pawn Community Compiler
+        if: ${{ inputs.build_profile == 'pawn' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
+        uses: actions/checkout@v4
+        with:
+          repository: pawn-lang/compiler
+          ref: 134ad7a836c581546665340aedb59efd4636e269
+          path: pawn-compiler
+
+      - name: Build Pawn compiler
+        if: ${{ inputs.build_profile == 'pawn' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends cmake make gcc-multilib g++-multilib
+          cmake -S pawn-compiler/source/compiler -B "$RUNNER_TEMP/pawn-compiler-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 -DCMAKE_SHARED_LINKER_FLAGS=-m32
+          cmake --build "$RUNNER_TEMP/pawn-compiler-build" --target pawncc --parallel 2
+          test -x "$RUNNER_TEMP/pawn-compiler-build/pawncc"
 
       - name: Set up Node.js
         if: ${{ inputs.build_profile == 'node' || (inputs.build_profile == 'auto' && hashFiles('source/package.json') != '') }}
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Install Godot 4 headless and export templates
+        if: ${{ inputs.build_profile == 'godot' || (inputs.build_profile == 'auto' && hashFiles('source/project.godot') != '') }}
+        run: |
+          set -euo pipefail
+          GODOT_VERSION=4.4.1
+          curl -fL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          sudo install -m 0755 "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/godot-templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot-templates"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" -d "$RUNNER_TEMP/godot-templates"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          cp -a "$RUNNER_TEMP/godot-templates/templates/." "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          godot --version
 
       - name: Install CMake toolchain
         if: ${{ inputs.build_profile == 'cmake' || (inputs.build_profile == 'auto' && hashFiles('source/CMakeLists.txt') != '') }}
@@ -103,6 +136,9 @@ jobs:
             if grep -RqsE 'com\.android\.(application|library)' --include='*.gradle' --include='*.gradle.kts' .; then PROFILE=android
             elif [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
             elif [ -f pom.xml ]; then PROFILE=maven
+            elif find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -print -quit | grep -q .; then
+              if [ -f server.cfg ] || [ -d gamemodes ]; then PROFILE=samp; else PROFILE=pawn; fi
+            elif [ -f project.godot ]; then PROFILE=godot
             elif [ -f CMakeLists.txt ]; then PROFILE=cmake
             elif [ -f package.json ]; then PROFILE=node
             else
@@ -127,6 +163,185 @@ jobs:
             cmake)
               cmake -S . -B "$GITHUB_WORKSPACE/build-output/cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release
               cmake --build "$GITHUB_WORKSPACE/build-output/cmake" --parallel 2
+              ;;
+            pawn)
+              COMPILER="$RUNNER_TEMP/pawn-compiler-build/pawncc"
+              export LD_LIBRARY_PATH="$RUNNER_TEMP/pawn-compiler-build:${LD_LIBRARY_PATH:-}"
+              mkdir -p "$GITHUB_WORKSPACE/build-output/amx"
+              mapfile -d '' SOURCES < <(find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -not -path './.git/*' -print0 | sort -z)
+              if [ "${#SOURCES[@]}" -eq 0 ]; then
+                echo "Pawn profile selected, but no .pwn/.pawn files were found." >&2
+                exit 2
+              fi
+              mapfile -d '' INCLUDE_DIRS < <(find . -type d -iname include -not -path './.git/*' -print0 | sort -z)
+              failures=0
+              for source in "${SOURCES[@]}"; do
+                relative="${source#./}"
+                source_dir="$(dirname "$relative")"
+                filename="$(basename "$relative")"
+                stem="${filename%.*}"
+                target_dir="$GITHUB_WORKSPACE/build-output/amx/$source_dir"
+                mkdir -p "$target_dir"
+                args=("-i$GITHUB_WORKSPACE/source/$source_dir" "-i$GITHUB_WORKSPACE/pawn-compiler/include")
+                for include_dir in "${INCLUDE_DIRS[@]}"; do args+=("-i$GITHUB_WORKSPACE/source/$include_dir"); done
+                if (cd "$GITHUB_WORKSPACE/source/$source_dir" && "$COMPILER" "$filename" "${args[@]}" "-o$target_dir/$stem.amx") >"$target_dir/$stem.log" 2>&1; then
+                  echo "Compiled $relative"
+                else
+                  failures=$((failures + 1))
+                  echo "Failed $relative; see $target_dir/$stem.log"
+                  cat "$target_dir/$stem.log"
+                fi
+              done
+              test "$failures" -eq 0
+              ;;
+            samp)
+              COMPILER="$RUNNER_TEMP/pawn-compiler-build/pawncc"
+              export LD_LIBRARY_PATH="$RUNNER_TEMP/pawn-compiler-build:${LD_LIBRARY_PATH:-}"
+              OUTPUT="$GITHUB_WORKSPACE/build-output"
+              mkdir -p "$OUTPUT/amx"
+              mapfile -d '' SOURCES < <(find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -not -path './.git/*' -print0 | sort -z)
+              if [ "${#SOURCES[@]}" -eq 0 ]; then
+                echo "SA-MP/open.mp profile requires at least one .pwn/.pawn gamemode or filterscript." >&2
+                exit 2
+              fi
+              mapfile -d '' INCLUDE_DIRS < <(find . -type d -iname include -not -path './.git/*' -print0 | sort -z)
+              failures=0
+              for source in "${SOURCES[@]}"; do
+                relative="${source#./}"
+                source_dir="$(dirname "$relative")"
+                filename="$(basename "$relative")"
+                stem="${filename%.*}"
+                target_dir="$OUTPUT/amx/$source_dir"
+                mkdir -p "$target_dir"
+                args=("-i$GITHUB_WORKSPACE/source/$source_dir" "-i$GITHUB_WORKSPACE/pawn-compiler/include")
+                for include_dir in "${INCLUDE_DIRS[@]}"; do args+=("-i$GITHUB_WORKSPACE/source/$include_dir"); done
+                if (cd "$GITHUB_WORKSPACE/source/$source_dir" && "$COMPILER" "$filename" "${args[@]}" "-o$target_dir/$stem.amx") >"$target_dir/$stem.log" 2>&1; then
+                  echo "Compiled $relative"
+                else
+                  failures=$((failures + 1))
+                  cat "$target_dir/$stem.log"
+                fi
+              done
+              test "$failures" -eq 0
+
+              SERVER_DIR="$OUTPUT/open.mp-server"
+              mkdir -p "$SERVER_DIR"
+              curl -fL "https://github.com/openmultiplayer/open.mp/releases/download/v1.6.7.3218/open.mp-linux-x86-dynssl.tar.gz" -o "$RUNNER_TEMP/open.mp-server.tar.gz"
+              tar -xzf "$RUNNER_TEMP/open.mp-server.tar.gz" -C "$SERVER_DIR"
+              SERVER_BIN="$(find "$SERVER_DIR" -type f -name omp-server -print -quit)"
+              if [ -z "$SERVER_BIN" ]; then
+                echo "The open.mp archive did not contain omp-server." >&2
+                exit 3
+              fi
+              SERVER_ROOT="$(dirname "$SERVER_BIN")"
+              chmod +x "$SERVER_BIN"
+
+              for runtime_dir in scriptfiles plugins components models filterscripts; do
+                if [ -d "$GITHUB_WORKSPACE/source/$runtime_dir" ]; then
+                  cp -a "$GITHUB_WORKSPACE/source/$runtime_dir" "$SERVER_ROOT/"
+                fi
+              done
+
+              while IFS= read -r -d '' source; do
+                relative="${source#./}"
+                source_dir="$(dirname "$relative")"
+                filename="$(basename "$relative")"
+                stem="${filename%.*}"
+                compiled="$OUTPUT/amx/$source_dir/$stem.amx"
+                case "$source_dir" in
+                  "."|"gamemode") target="$SERVER_ROOT/gamemodes/$stem.amx" ;;
+                  *) target="$SERVER_ROOT/${relative%.*}.amx" ;;
+                esac
+                mkdir -p "$(dirname "$target")"
+                cp "$compiled" "$target"
+              done < <(printf '%s\0' "${SOURCES[@]}")
+
+              if [ -f "$GITHUB_WORKSPACE/source/config.json" ]; then
+                cp "$GITHUB_WORKSPACE/source/config.json" "$SERVER_ROOT/config.json"
+              elif [ -f "$GITHUB_WORKSPACE/source/server.cfg" ]; then
+                rm -f "$SERVER_ROOT/config.json"
+                cp "$GITHUB_WORKSPACE/source/server.cfg" "$SERVER_ROOT/server.cfg"
+              else
+                python3 - "$SERVER_ROOT/config.json" "$SERVER_ROOT" <<'PY'
+          import json, pathlib, secrets, sys
+          config_path = pathlib.Path(sys.argv[1])
+          server_root = pathlib.Path(sys.argv[2])
+          gamemode_dir = server_root / "gamemodes"
+          filterscript_dir = server_root / "filterscripts"
+          gamemodes = sorted(p.relative_to(gamemode_dir).as_posix()[:-4] for p in gamemode_dir.rglob("*.amx")) if gamemode_dir.exists() else []
+          filterscripts = sorted(p.relative_to(filterscript_dir).as_posix()[:-4] for p in filterscript_dir.rglob("*.amx")) if filterscript_dir.exists() else []
+          if not gamemodes:
+              raise SystemExit("No compiled gamemode found under gamemodes/. Put the main .pwn file in gamemodes/.")
+          config = {
+              "name": "Atom generated open.mp server",
+              "language": "English",
+              "announce": False,
+              "max_players": 50,
+              "network": {"port": 7777},
+              "pawn": {"main_scripts": [gamemodes[0] + " 1"], "side_scripts": filterscripts, "legacy_plugins": []},
+              "rcon": {"enable": False, "password": secrets.token_hex(24)}
+          }
+          config_path.write_text(json.dumps(config, indent=2) + "\\n")
+          PY
+              fi
+              if [ ! -f "$SERVER_ROOT/config.json" ] && [ ! -f "$SERVER_ROOT/server.cfg" ]; then
+                echo "Could not create an open.mp server configuration." >&2
+                exit 3
+              fi
+              cat > "$SERVER_ROOT/ATOM-BUILD-INFO.txt" <<'EOF'
+          Built by Atom AI using the open.mp Linux server distribution.
+          This is a server package, not a hosted VPS. Configure secrets, database credentials,
+          RCON password, plugins and firewall/network settings before deployment.
+          CRMP-specific behavior depends on compatibility of the gamemode, includes and plugins
+          with the selected open.mp/SA-MP runtime. No runtime game-server test was performed.
+          EOF
+              tar -czf "$OUTPUT/open.mp-server.tar.gz" -C "$SERVER_ROOT" .
+              LAUNCHER_DIR=""
+              for candidate in launcher android-launcher client; do
+                if [ -f "$GITHUB_WORKSPACE/source/$candidate/gradlew" ] || [ -f "$GITHUB_WORKSPACE/source/$candidate/build.gradle" ] || [ -f "$GITHUB_WORKSPACE/source/$candidate/build.gradle.kts" ]; then
+                  LAUNCHER_DIR="$GITHUB_WORKSPACE/source/$candidate"
+                  break
+                fi
+              done
+              if [ -n "$LAUNCHER_DIR" ]; then
+                echo "Building included Android launcher from $LAUNCHER_DIR"
+                cd "$LAUNCHER_DIR"
+                if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --no-daemon assembleDebug
+                else gradle --no-daemon assembleDebug
+                fi
+                mkdir -p "$OUTPUT/launcher-apk"
+                find . -type f -path '*/build/outputs/apk/*.apk' -exec cp --parents '{}' "$OUTPUT/launcher-apk/" \;
+              else
+                echo "No launcher/, android-launcher/ or client/ Android Gradle project found; server bundle only."
+              fi
+              ;;
+            godot)
+              if [ ! -f project.godot ]; then
+                echo "Godot profile requires project.godot." >&2
+                exit 2
+              fi
+              if [ ! -f export_presets.cfg ]; then
+                echo "Godot project needs export_presets.cfg. Configure a Linux/X11 export preset in Godot before cloud export." >&2
+                exit 2
+              fi
+              godot --headless --editor --path . --import
+              PRESET="$(python3 - <<'PY'
+          import configparser
+          config = configparser.ConfigParser()
+          config.read("export_presets.cfg")
+          names = [
+              config.get(section, "name", fallback="").strip()
+              for section in config.sections()
+              if section.startswith("preset.")
+          ]
+          preset = next((name for name in names if "linux" in name.lower() or "x11" in name.lower()), "")
+          if not preset:
+              raise SystemExit("No Linux/X11 export preset found. Add one in Godot's Export dialog.")
+          print(preset)
+          PY
+          )"
+              mkdir -p "$GITHUB_WORKSPACE/build-output"
+              godot --headless --path . --export-release "$PRESET" "$GITHUB_WORKSPACE/build-output/game.x86_64"
               ;;
             node)
               if [ -f package-lock.json ]; then npm ci

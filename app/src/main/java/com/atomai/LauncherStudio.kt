@@ -67,6 +67,8 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
     var selectedMode by remember { mutableStateOf(if (report?.kind == "APK") "apk" else "source") }
     var status by remember { mutableStateOf("Выберите APK лаунчера или ZIP-архив исходного проекта.") }
     var busy by remember { mutableStateOf(false) }
+    var buildRepository by remember(context) { mutableStateOf(AtomGitHubBuildClient.loadRepository(context)) }
+    var buildRef by remember(context) { mutableStateOf(AtomGitHubBuildClient.loadRef(context)) }
     var workspaceFiles by remember(report?.workspace) {
         mutableStateOf(report?.workspace?.let { listStudioFiles(it) }.orEmpty())
     }
@@ -168,6 +170,57 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Файлы проекта: ${workspaceFiles.size}", style = MaterialTheme.typography.titleSmall)
                             TextButton(enabled = !busy, onClick = { exportPicker.launch("atom-launcher-edited.zip") }) { Text("Экспорт ZIP") }
+                        }
+                        AtomPanel(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AtomSectionTitle("Облачная сборка проекта")
+                                Text(
+                                    "Отправить распакованную рабочую копию в отдельную GitHub-ветку и собрать её на GitHub Actions. Нужен сохранённый GitHub token с правом записи в исходный репозиторий и запуска workflow Atom.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedTextField(
+                                    value = buildRepository,
+                                    onValueChange = { buildRepository = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("GitHub repository (owner/name)") },
+                                    singleLine = true
+                                )
+                                OutlinedTextField(
+                                    value = buildRef,
+                                    onValueChange = { buildRef = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Базовая ветка") },
+                                    singleLine = true
+                                )
+                                Button(
+                                    enabled = !busy && buildRepository.isNotBlank() && AtomGitHubBuildClient.hasToken(context),
+                                    onClick = {
+                                        val root = report?.workspace ?: return@Button
+                                        busy = true
+                                        status = "Подготавливаю облачную сборку…"
+                                        AtomGitHubBuildClient.saveSettings(context, buildRepository, buildRef)
+                                        scope.launch {
+                                            val result = AtomProjectCloudTransfer.uploadWorkspaceAndDispatch(
+                                                context = context,
+                                                workspace = root,
+                                                repository = buildRepository,
+                                                baseRef = buildRef,
+                                                profile = "auto",
+                                                onProgress = { message -> scope.launch { status = message } }
+                                            )
+                                            status = result.fold(
+                                                onSuccess = { it },
+                                                onFailure = { "Ошибка облачной сборки: ${it.message ?: "неизвестная ошибка"}" }
+                                            )
+                                            busy = false
+                                        }
+                                    }
+                                ) { Text(if (busy) "Сборка выполняется…" else "Отправить и собрать проект") }
+                                if (!AtomGitHubBuildClient.hasToken(context)) {
+                                    Text("GitHub token ещё не сохранён. Добавьте его в настройках сборки.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                }
+                            }
                         }
                         LazyColumn(Modifier.fillMaxWidth().height(250.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(workspaceFiles, key = { it.relativePath }) { entry ->

@@ -52,7 +52,7 @@ object AttachmentContextBuilder {
             "css", "js", "ts", "jsx", "tsx", "kt", "kts", "java", "py", "pyi",
             "c", "h", "cpp", "hpp", "cs", "go", "rs", "swift", "sh", "bash",
             "yaml", "yml", "toml", "ini", "properties", "gradle", "sql", "log",
-            "rb", "php", "dart", "vue", "svelte", "diff", "patch" -> readText(file, limit)
+            "rb", "php", "dart", "vue", "svelte", "diff", "patch", "gd", "tscn", "tres", "godot", "gdshader", "shader", "import" -> readText(file, limit)
             "pdf" -> readPdf(context, file, limit)
             "docx" -> readOfficeZip(file, limit, listOf("word/document.xml"))
             "pptx" -> readOfficeZip(file, limit, listOf("ppt/slides/slide"))

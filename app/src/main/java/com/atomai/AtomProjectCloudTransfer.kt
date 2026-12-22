@@ -40,6 +40,88 @@ object AtomProjectCloudTransfer {
 
     private data class SourceFile(val path: String, val bytes: ByteArray)
 
+    /**
+     * Uploads an imported Launcher Studio workspace as a source snapshot
+     * and starts the generic cloud build workflow.
+     */
+    suspend fun uploadWorkspaceAndDispatch(
+        context: Context,
+        workspace: java.io.File,
+        repository: String,
+        baseRef: String,
+        profile: String,
+        onProgress: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val repo = repository.trim()
+            val ref = baseRef.trim().ifBlank { "main" }
+            val selectedProfile = profile.trim().lowercase().ifBlank { "auto" }
+            require(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo)) {
+                "Репозиторий должен иметь формат owner/name."
+            }
+            require(Regex("^[A-Za-z0-9_./-]{1,200}$").matches(ref) &&
+                !ref.startsWith("/") && !ref.contains("..")) { "Недопустимая базовая ветка." }
+            require(selectedProfile in setOf("auto", "android", "gradle", "maven", "cmake", "node", "godot", "pawn", "samp")) {
+                "Неизвестный профиль облачной сборки."
+            }
+            val token = AtomGitHubBuildClient.readToken(context)
+            require(workspace.isDirectory) { "Рабочая папка проекта не найдена." }
+            onProgress("Проверяю файлы рабочей копии на секреты и ограничения…")
+            val files = readWorkspaceSnapshot(workspace)
+            require(files.isNotEmpty()) { "В рабочей папке нет файлов, подходящих для сборки." }
+            val branch = "atom-launcher-${System.currentTimeMillis()}"
+            onProgress("Загружаю ${files.size} файлов в отдельную ветку $branch…")
+            val commitSha = uploadSnapshot(repo, ref, branch, files, token, onProgress)
+            onProgress("Запускаю облачную сборку профиля $selectedProfile…")
+            dispatch(repo, branch, selectedProfile, token)
+            AtomGitHubBuildClient.saveLastProjectBuild(context, repo, branch, selectedProfile)
+            Result.success(
+                "Рабочая копия отправлена в $repo, ветка $branch (commit ${commitSha.take(10)}). " +
+                    "Облачная сборка $selectedProfile запущена. Исходный ZIP и локальная рабочая папка не изменены."
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    private fun readWorkspaceSnapshot(root: java.io.File): List<SourceFile> {
+        val canonicalRoot = root.canonicalFile
+        val ignoredDirs = IGNORED_DIRS + setOf(".github", ".vscode", ".fleet")
+        val sensitiveNames = SENSITIVE_FILE_NAMES + setOf(".env", ".env.local", ".env.production")
+        val sensitiveExtensions = SENSITIVE_EXTENSIONS + setOf("secret", "token", "mobileprovision")
+        val result = mutableListOf<SourceFile>()
+        var totalBytes = 0L
+        fun walk(directory: java.io.File, depth: Int) {
+            require(depth <= MAX_DIRECTORY_DEPTH) { "Слишком глубокая структура проекта." }
+            val children = directory.listFiles()?.sortedBy { it.name }
+                ?: error("Не удалось прочитать папку ${directory.name}.")
+            for (child in children) {
+                if (child.isDirectory) {
+                    if (child.name !in ignoredDirs && !child.name.startsWith(".")) walk(child, depth + 1)
+                    continue
+                }
+                if (!child.isFile || child.name in sensitiveNames || child.name.startsWith(".env.")) continue
+                if (child.extension.lowercase() in sensitiveExtensions) continue
+                val canonical = child.canonicalFile
+                require(canonical.path.startsWith(canonicalRoot.path + java.io.File.separator)) {
+                    "Обнаружен файл за пределами рабочей папки."
+                }
+                require(result.size < MAX_FILES) { "Слишком много файлов (лимит $MAX_FILES)." }
+                val size = child.length()
+                require(size <= MAX_FILE_BYTES) { "Файл ${child.name} превышает лимит 10 МБ." }
+                totalBytes += size
+                require(totalBytes <= MAX_TOTAL_BYTES) { "Проект превышает лимит 100 МБ." }
+                val relative = canonical.relativeTo(canonicalRoot).invariantSeparatorsPath
+                require(relative.split('/').none { it == ".." || it.isBlank() }) { "Недопустимый путь файла." }
+                result += SourceFile(relative, child.readBytes())
+            }
+        }
+        walk(canonicalRoot, 0)
+        return result
+    }
+
     suspend fun uploadAndDispatch(
         context: Context,
         treeUri: Uri,
@@ -57,7 +139,7 @@ object AtomProjectCloudTransfer {
             }
             require(Regex("^[A-Za-z0-9_./-]{1,200}$").matches(ref) &&
                 !ref.startsWith("/") && !ref.contains("..")) { "Недопустимая базовая ветка." }
-            require(selectedProfile in setOf("auto", "android", "gradle", "maven", "cmake", "node")) {
+            require(selectedProfile in setOf("auto", "android", "gradle", "maven", "cmake", "node", "godot", "pawn", "samp")) {
                 "Неизвестный профиль облачной сборки."
             }
             val token = AtomGitHubBuildClient.readToken(context)

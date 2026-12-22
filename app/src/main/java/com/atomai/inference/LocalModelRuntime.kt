@@ -206,3 +206,13 @@ class LocalModelRuntime(context: Context) {
         mutableState.value = ModelRuntimeState()
     }
 }
+
+object LocalModelRuntimeProvider {
+    @Volatile
+    private var instance: LocalModelRuntime? = null
+
+    fun get(context: Context): LocalModelRuntime =
+        instance ?: synchronized(this) {
+            instance ?: LocalModelRuntime(context.applicationContext).also { instance = it }
+        }
+}

@@ -60,3 +60,13 @@ Inference runs locally. Projects, chat history, attachments, model files, and me
 ## License
 
 No project license has been added. All third-party model and library terms remain applicable.
+
+
+## Atom Launcher Studio (initial stage)
+
+- Added a dedicated Launcher Studio workspace in the navigation.
+- Imports APK files or ZIP archives through Android's Storage Access Framework and stores a private working copy without modifying the original.
+- Performs a safe first-pass ZIP inspection: APK manifest/DEX/resource/assets/native-library inventory, or source archive Gradle/Android source markers; shows a bounded file listing.
+- The initial stage does **not** decompile or patch APK bytecode, edit binary game assets, or produce a rebuilt APK yet. Those require dedicated format-aware tooling, a controlled build pipeline, signing configuration, and explicit review before writing output.
+- Game cache and asset editing is planned as format-specific adapters; CRMP/SA-MP clients do not share one universal cache format.
+- Android-to-iOS is a separate porting workflow, not APK conversion. It requires an iOS-compatible implementation and a macOS/Xcode signing/build environment.

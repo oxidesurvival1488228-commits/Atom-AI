@@ -84,7 +84,8 @@ private data class AtomModel(
     val id: String,
     val name: String,
     val baseModel: String,
-    val description: String
+    val description: String,
+    val contextLength: Int
 )
 
 private data class ChatMessage(
@@ -110,7 +111,8 @@ class MainActivity : ComponentActivity() {
                 id = item.getString("id"),
                 name = item.getString("name"),
                 baseModel = item.getString("baseModel"),
-                description = item.getString("description")
+                description = item.getString("description"),
+                contextLength = item.optInt("contextLength", 4096)
             )
         }
     }.getOrElse { emptyList() }
@@ -182,6 +184,7 @@ private fun ChatScreen(
     val runtimeState by runtime.state.collectAsState()
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()
+    val effectiveContextLength = minOf(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
     LaunchedEffect(selectedModel?.id, modelReloadKey, appSettings.systemPrompt, appSettings.temperature) {
         selectedModel?.let { model ->
             val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
@@ -497,7 +500,7 @@ private fun ChatScreen(
                             Text(
                                 when {
                                     runtimeState.loading -> "Загрузка модели…"
-                                    runtimeState.ready -> "Локальная модель готова · ${runtimeState.backend}"
+                                    runtimeState.ready -> "Локальная модель готова · ${runtimeState.backend} · ${effectiveContextLength} токенов"
                                     else -> "Откройте «Модели», чтобы установить модель"
                                 },
                                 modifier = Modifier.weight(1f),
@@ -538,9 +541,10 @@ private fun ChatScreen(
                                             val attachmentContext = AttachmentContextBuilder.build(
                                                 context = context,
                                                 attachments = referenceAttachments,
-                                                maxCharacters = (appSettings.contextLength * 2).coerceAtMost(64_000)
+                                                maxCharacters = (effectiveContextLength * 2).coerceAtMost(64_000)
                                             )
                                             val rolloverSettings = appSettings.copy(
+                                                contextLength = effectiveContextLength,
                                                 systemPrompt = listOf(
                                                     appSettings.systemPrompt,
                                                     initialProjectInstructions,

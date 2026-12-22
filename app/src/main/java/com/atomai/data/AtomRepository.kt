@@ -157,14 +157,16 @@ class AtomRepository(private val database: AtomDatabase) {
         val memoryScopeType = if (chat.projectId == null) "CHAT" else "PROJECT"
         val memoryScopeId = chat.projectId ?: chatId
         val previous = database.memoryDao().latest(memoryScopeType, memoryScopeId)
-        val transcript = messages.joinToString("\n") { "${it.role}: ${it.content}" }
-        val estimated = estimateTokens(transcript) +
+        val fullTranscript = messages.joinToString("\n") { "${it.role}: ${it.content}" }
+        val historyToSummarize = if (messages.lastOrNull()?.role == "user") messages.dropLast(1) else messages
+        val transcript = historyToSummarize.joinToString("\n") { "${it.role}: ${it.content}" }
+        val estimated = estimateTokens(fullTranscript) +
             (previous?.tokenEstimate ?: 0) + estimateTokens(settings.systemPrompt)
         val availableTokens = (settings.contextLength - reservedResponseTokens).coerceAtLeast(1)
         val threshold = availableTokens * settings.rolloverThresholdPercent.coerceIn(50, 95) / 100
 
         if (estimated < threshold) return RolloverResult.NotNeeded(estimated, threshold)
-        if (transcript.isBlank()) return RolloverResult.Failed("Нет сообщений для переноса.")
+        if (transcript.isBlank()) return RolloverResult.Failed("Недостаточно предыдущей переписки для безопасного переноса. Текущее сообщение сохранено.")
 
         val summaryText = runCatching {
             summarizer.summarize(transcript, previous?.summary)

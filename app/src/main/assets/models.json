@@ -4,6 +4,7 @@
     "name": "Atom Mini",
     "baseModel": "Gemma 3 1B",
     "description": "Lightweight assistant for everyday questions.",
+    "contextLength": 4096,
     "status": "catalog"
   },
   {
@@ -11,6 +12,7 @@
     "name": "Atom Code",
     "baseModel": "Qwen2.5-Coder-3B-Instruct",
     "description": "Specialized coding assistant.",
+    "contextLength": 4096,
     "status": "catalog"
   },
   {
@@ -18,6 +20,7 @@
     "name": "Atom Max 4.0",
     "baseModel": "Gemma 4 E4B",
     "description": "Flagship general-purpose assistant.",
+    "contextLength": 32768,
     "status": "catalog"
   }
 ]

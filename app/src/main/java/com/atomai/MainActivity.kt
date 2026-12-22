@@ -423,6 +423,7 @@ private fun ChatScreen(
                             ChatBubble(
                                 message = message,
                                 repository = repository,
+                                darkTheme = darkTheme,
                                 onEdit = { draft ->
                                     scope.launch {
                                         repository.deleteMessageAndFollowing(message.id)
@@ -445,6 +446,7 @@ private fun ChatScreen(
                                 ChatBubble(
                                     message = ChatMessage("atom-streaming", runtimeState.response.ifBlank { runtimeState.status ?: "Думаю…" }, false),
                                     repository = repository,
+                                    darkTheme = darkTheme,
                                     onEdit = {},
                                     onRetry = {}
                                 )
@@ -661,6 +663,7 @@ private fun ChatScreen(
 private fun ChatBubble(
     message: ChatMessage,
     repository: AtomRepository,
+    darkTheme: Boolean,
     onEdit: (String) -> Unit,
     onRetry: () -> Unit
 ) {
@@ -674,7 +677,7 @@ private fun ChatBubble(
         verticalAlignment = Alignment.Top
     ) {
         if (!message.fromUser) {
-            LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = true)
+            LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = darkTheme)
             Spacer(Modifier.width(8.dp))
         }
         Column(modifier = Modifier.fillMaxWidth(0.86f)) {

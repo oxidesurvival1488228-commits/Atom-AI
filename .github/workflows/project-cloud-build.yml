@@ -89,7 +89,7 @@ jobs:
           cd source
           PROFILE="${{ inputs.build_profile }}"
           if [ "$PROFILE" = "auto" ]; then
-            if grep -RqsE 'com\\.android\\.(application|library)' --include='*.gradle' --include='*.gradle.kts' .; then PROFILE=android
+            if grep -RqsE 'com\.android\.(application|library)' --include='*.gradle' --include='*.gradle.kts' .; then PROFILE=android
             elif [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
             elif [ -f pom.xml ]; then PROFILE=maven
             elif [ -f CMakeLists.txt ]; then PROFILE=cmake
@@ -102,9 +102,10 @@ jobs:
           echo "profile=$PROFILE" >> "$GITHUB_OUTPUT"
           mkdir -p "$GITHUB_WORKSPACE/build-output"
           case "$PROFILE" in
-            gradle)
-              if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --no-daemon build
-              else gradle --no-daemon build
+            gradle|android)
+              if [ "$PROFILE" = "android" ]; then TASK=assembleDebug; else TASK=build; fi
+              if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --no-daemon "$TASK"
+              else gradle --no-daemon "$TASK"
               fi
               find . -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.aar' -o -name '*.jar' \) -not -path './.git/*' -exec cp --parents '{}' "$GITHUB_WORKSPACE/build-output/" \;
               ;;
@@ -119,7 +120,7 @@ jobs:
             node)
               if [ -f package-lock.json ]; then npm ci
               elif [ -f pnpm-lock.yaml ]; then corepack enable && pnpm install --frozen-lockfile
-              elif [ -f yarn.lock ]; then corepack enable && yarn install --immutable
+              elif [ -f yarn.lock ]; then corepack enable && yarn install --frozen-lockfile
               else npm install
               fi
               npm run build --if-present

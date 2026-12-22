@@ -61,20 +61,20 @@ jobs:
           git -C source checkout --detach FETCH_HEAD
 
       - name: Set up Java
-        if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'maven' }}
+        if: ${{ inputs.build_profile == 'auto' || inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'maven' || inputs.build_profile == 'samp' }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        if: ${{ inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '' || hashFiles('source/app/build.gradle*') != '')) }}
+        if: ${{ inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '' || hashFiles('source/app/build.gradle*') != '')) }}
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
       - name: Install Android SDK packages
-        if: ${{ inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/app/build.gradle*') != '' || hashFiles('source/build.gradle*') != '')) }}
+        if: ${{ inputs.build_profile == 'android' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/app/build.gradle*') != '' || hashFiles('source/build.gradle*') != '')) }}
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -n "$SDKMANAGER"
@@ -292,6 +292,23 @@ jobs:
           with the selected open.mp/SA-MP runtime. No runtime game-server test was performed.
           EOF
               tar -czf "$OUTPUT/open.mp-server.tar.gz" -C "$SERVER_ROOT" .
+              LAUNCHER_DIR=""
+              for candidate in launcher android-launcher client; do
+                if [ -f "$GITHUB_WORKSPACE/source/$candidate/gradlew" ] || [ -f "$GITHUB_WORKSPACE/source/$candidate/build.gradle" ] || [ -f "$GITHUB_WORKSPACE/source/$candidate/build.gradle.kts" ]; then
+                  LAUNCHER_DIR="$GITHUB_WORKSPACE/source/$candidate"
+                  break
+                fi
+              done
+              if [ -n "$LAUNCHER_DIR" ]; then
+                echo "Building included Android launcher from $LAUNCHER_DIR"
+                cd "$LAUNCHER_DIR"
+                if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --no-daemon assembleDebug
+                else gradle --no-daemon assembleDebug
+                fi
+                find . -type f -path '*/build/outputs/apk/*.apk' -exec cp --parents '{}' "$OUTPUT/launcher-apk/" \;
+              else
+                echo "No launcher/, android-launcher/ or client/ Android Gradle project found; server bundle only."
+              fi
               ;;
             godot)
               if [ ! -f project.godot ]; then

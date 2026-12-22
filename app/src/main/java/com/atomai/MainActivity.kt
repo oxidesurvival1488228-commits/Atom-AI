@@ -727,21 +727,57 @@ Keep visuals purposeful and explain the key takeaway in text. Do not add visuals
 @Composable
 private fun RichAnswerContent(answer: String) {
     val imageRegex = Regex("!\\[([^]]*)]\\((https?://[^)\\s]+)\\)")
-    val matches = imageRegex.findAll(answer).toList()
-    val textWithoutImages = imageRegex.replace(answer, "").trim()
+    val diagramRegex = Regex("(?s)```mermaid\\s*(.*?)```")
+    val images = imageRegex.findAll(answer).toList()
+    val diagrams = diagramRegex.findAll(answer).map { it.groupValues[1] }.toList()
+    val textWithoutVisuals = diagramRegex.replace(imageRegex.replace(answer, ""), "").trim()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (textWithoutImages.isNotBlank()) {
-            Text(textWithoutImages, color = MaterialTheme.colorScheme.onSurface)
+        if (textWithoutVisuals.isNotBlank()) {
+            Text(textWithoutVisuals, color = MaterialTheme.colorScheme.onSurface)
         }
-        matches.forEach { match ->
-            val alt = match.groupValues[1]
-            val url = match.groupValues[2]
+        diagrams.forEach { source -> MermaidFlowPreview(source) }
+        images.forEach { match ->
             AsyncImage(
-                model = url,
-                contentDescription = alt.ifBlank { "Иллюстрация из ответа Atom" },
+                model = match.groupValues[2],
+                contentDescription = match.groupValues[1].ifBlank { "Иллюстрация из ответа Atom" },
                 modifier = Modifier.fillMaxWidth().height(190.dp),
                 contentScale = ContentScale.Fit
             )
+        }
+    }
+}
+
+@Composable
+private fun MermaidFlowPreview(source: String) {
+    val nodePattern = Regex("""[A-Za-z0-9_]+\\s*\\[([^]]+)]""")
+    val nodes = nodePattern.findAll(source).map { it.groupValues[1].trim() }.distinct().take(18).toList()
+    if (nodes.isEmpty()) {
+        Text(source, color = MaterialTheme.colorScheme.onSurface)
+        return
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            nodes.forEachIndexed { index, node ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(10.dp),
+                    shadowElevation = 1.dp
+                ) {
+                    Text(node, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+                }
+                if (index != nodes.lastIndex) {
+                    Text("↓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

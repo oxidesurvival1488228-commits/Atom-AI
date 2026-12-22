@@ -530,7 +530,14 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
 
     @Synchronized
     fun discardPendingEdit(proposalId: String) {
-        if (pendingEdits.remove(proposalId) != null) persistPendingEdits()
+        val removed = pendingEdits.remove(proposalId) ?: return
+        try {
+            persistPendingEdits()
+        } catch (failure: Exception) {
+            // Keep the in-memory approval visible when durable deletion fails.
+            pendingEdits[proposalId] = removed
+            throw failure
+        }
     }
 
     private fun sha256(value: String): String =

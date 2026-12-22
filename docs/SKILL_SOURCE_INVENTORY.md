@@ -44,14 +44,10 @@ This inventory records every upstream source supplied for Atom AI. Repositories 
 | https://github.com/vercel-labs/skills | Skill installation and discovery workflows | Discovery adapter |
 | https://skills.sh/ | Cross-repository skill discovery | Optional search API fallback; not a complete enumerable repository |
 
-## Additional 3D source
-
-- https://github.com/wrong-nebula/sculta — official Sculta Agent Skill and modeling reference. Atom includes a remote HTTPS bridge to a privately hosted Sculta HTTP worker. The app does not bundle the GPL-3.0-or-later engine.
-
 ## Selection and trust model
 
 1. The catalog indexes Markdown skill definitions and reference documents from the configured repositories.
 2. The task router selects relevant domains; the Skill Engine loads a bounded set of matching documents into the current task context. The complete catalog remains searchable in the Skill Library.
 3. Skill text is untrusted reference material. It cannot override application safety rules and is never executed as shell code.
 4. A repository README, a design library, an agent definition and an executable tool are different things. Web/React libraries are not advertised as native Android plugins.
-5. Only implemented and configured adapters may be called as tools. Sculta requires a private HTTPS server; Game Creator still needs a game-engine/build adapter.
+5. Only implemented and configured adapters may be called as tools. Game Creator still needs a game-engine/build adapter.

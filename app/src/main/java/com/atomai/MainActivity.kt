@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -691,7 +692,7 @@ private fun ChatBubble(
         verticalAlignment = Alignment.Top
     ) {
         if (!message.fromUser) {
-            LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = darkTheme)
+            LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = darkTheme, isGenerating = message.id == "atom-streaming")
             Spacer(Modifier.width(8.dp))
         }
         Column(modifier = Modifier.fillMaxWidth(0.86f)) {
@@ -762,14 +763,15 @@ private fun ChatBubble(
 @Composable
 private fun LiquidAtom(
     modifier: Modifier = Modifier,
-    darkTheme: Boolean
+    darkTheme: Boolean,
+    isGenerating: Boolean = false
 ) {
     val transition = rememberInfiniteTransition(label = "liquid-atom")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = if (isGenerating) 1100 else 5200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "liquid-phase"
@@ -809,6 +811,49 @@ private fun LiquidAtom(
             brush = Brush.linearGradient(listOf(cyan, blue, violet, cyan)),
             style = Stroke(width = size.minDimension * 0.055f, cap = StrokeCap.Round)
         )
+
+        val secondRibbon = Path().apply {
+            moveTo(center.x, center.y - radius * 1.28f)
+            cubicTo(
+                center.x + radius * 1.25f, center.y - radius * 0.82f,
+                center.x + radius * 1.18f, center.y + radius * 0.92f,
+                center.x, center.y + radius * 1.25f
+            )
+            cubicTo(
+                center.x - radius * 1.22f, center.y + radius * 0.78f,
+                center.x - radius * 1.15f, center.y - radius * 0.88f,
+                center.x, center.y - radius * 1.28f
+            )
+        }
+        rotate(degrees = -38f + phase * 76f, pivot = center) {
+            drawPath(
+                path = secondRibbon,
+                brush = Brush.linearGradient(listOf(violet.copy(alpha = 0.85f), cyan, blue)),
+                style = Stroke(width = size.minDimension * 0.045f, cap = StrokeCap.Round)
+            )
+        }
+
+        val thirdRibbon = Path().apply {
+            moveTo(center.x - radius * 1.18f, center.y - radius * 0.28f)
+            cubicTo(
+                center.x - radius * 0.38f, center.y - radius * 1.38f,
+                center.x + radius * 0.78f, center.y + radius * 1.22f,
+                center.x + radius * 1.18f, center.y + radius * 0.28f
+            )
+        }
+        rotate(degrees = 34f - phase * 68f, pivot = center) {
+            drawPath(
+                path = thirdRibbon,
+                brush = Brush.linearGradient(listOf(blue, cyan, violet)),
+                style = Stroke(width = size.minDimension * 0.032f, cap = StrokeCap.Round)
+            )
+        }
+
+        val particleAlpha = if (isGenerating) 0.9f else 0.48f
+        drawCircle(cyan.copy(alpha = particleAlpha), radius = size.minDimension * 0.035f,
+            center = Offset(center.x + radius * (1.28f - phase * 0.12f), center.y - radius * 0.42f))
+        drawCircle(violet.copy(alpha = particleAlpha * 0.8f), radius = size.minDimension * 0.026f,
+            center = Offset(center.x - radius * 1.22f, center.y + radius * (0.34f + phase * 0.08f)))
         drawCircle(
             brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), cyan, blue)),
             radius = radius * 0.20f,

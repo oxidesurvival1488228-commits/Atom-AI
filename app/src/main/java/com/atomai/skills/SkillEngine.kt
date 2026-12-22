@@ -161,11 +161,16 @@ object SkillEngine {
     private fun catalogCategory(source: SkillSource, path: String): String {
         val normalized = path.lowercase(Locale.ROOT)
         val inferred = listOf(
-            "android", "design", "web", "games", "three_d", "ai", "backend", "git", "build",
+            "android", "three_d", "design", "web", "games", "ai", "backend", "git", "build",
             "documents", "security", "automation", "media", "testing", "docs",
             "pawn", "samp", "crmp", "openmp", "plugins"
         ).firstOrNull { normalized.contains(it) }
-        return inferred ?: source.categories.sorted().firstOrNull() ?: "other"
+        val categoryPriority = listOf(
+            "android", "three_d", "games", "design", "web", "ai", "backend", "security",
+            "testing", "build", "automation", "git", "documents", "docs", "media", "plugins"
+        )
+        return inferred ?: categoryPriority.firstOrNull { it in source.categories }
+            ?: source.categories.sorted().firstOrNull() ?: "other"
     }
 
     private fun catalogForSource(

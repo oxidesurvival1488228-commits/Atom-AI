@@ -1119,24 +1119,42 @@ private fun ChatScreen(
                                                 projectId = chat?.projectId,
                                                 projectInstructions = projectInstructions
                                             )
-                                            runtime.reportStatus("Определяю рабочий маршрут: ${taskPlan.primaryDomain.title}…")
-                                            val skillSelection = runCatching {
-                                                SkillEngine.prepareForTask(context, taskPlan.skillSearchQuery)
-                                            }.getOrNull()
-                                            runtime.reportStatus(
-                                                skillSelection?.notice ?: "Продолжаю без дополнительных навыков…"
+                                            val simpleChat = SimpleChatIntentPolicy.isSimpleChat(
+                                                message = value,
+                                                hasProject = chat?.projectId != null,
+                                                hasAttachments = filesToSend.isNotEmpty() || attachmentContext.isNotBlank()
                                             )
-                                            val systemPrompt = listOf(
-                                                appSettings.systemPrompt,
-                                                projectInstructions,
-                                                taskPlan.systemInstructions,
-                                                AtomPluginRegistry.instructionsForTask(value, context),
-                                                AtomToolEngine.systemInstructions(),
-                                                if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
-                                                skillSelection?.instructions.orEmpty(),
-                                                buildCharacterInstructions(context),
-                                                if (visualizationsEnabled) VISUALIZATION_RESPONSE_INSTRUCTIONS else ""
-                                            ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                            val skillSelection = if (simpleChat) {
+                                                null
+                                            } else {
+                                                runtime.reportStatus("Определяю рабочий маршрут: ${taskPlan.primaryDomain.title}…")
+                                                runCatching {
+                                                    SkillEngine.prepareForTask(context, taskPlan.skillSearchQuery)
+                                                }.getOrNull()
+                                            }
+                                            if (!simpleChat) {
+                                                runtime.reportStatus(
+                                                    skillSelection?.notice ?: "Продолжаю без дополнительных навыков…"
+                                                )
+                                            }
+                                            val systemPrompt = if (simpleChat) {
+                                                listOf(
+                                                    appSettings.systemPrompt,
+                                                    "You are Atom AI. Reply naturally and briefly to casual conversation. Answer in the user's language. Do not emit control tokens, tool markers, or unrelated characters."
+                                                ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                            } else {
+                                                listOf(
+                                                    appSettings.systemPrompt,
+                                                    projectInstructions,
+                                                    taskPlan.systemInstructions,
+                                                    AtomPluginRegistry.instructionsForTask(value, context),
+                                                    AtomToolEngine.systemInstructions(),
+                                                    if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
+                                                    skillSelection?.instructions.orEmpty(),
+                                                    buildCharacterInstructions(context),
+                                                    if (visualizationsEnabled) VISUALIZATION_RESPONSE_INSTRUCTIONS else ""
+                                                ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                            }
 
                                             val transcript = repository.getMessages(chatId).joinToString("\n\n") {
                                                 "${it.role}: ${it.content}"
@@ -1201,7 +1219,7 @@ private fun ChatScreen(
                                             var architectBrief: String? = taskCheckpoint?.architectBrief
                                                 ?.takeIf { it.isNotBlank() }
 
-                                            if (codeAgents?.usesTwoModels == true && architectBrief.isNullOrBlank()) {
+                                            if (!simpleChat && codeAgents?.usesTwoModels == true && architectBrief.isNullOrBlank()) {
                                                 val architectModel = models.firstOrNull {
                                                     it.id == codeAgents.architectModelId
                                                 }
@@ -1300,18 +1318,28 @@ private fun ChatScreen(
                                                 return@launch
                                             }
 
-                                            runtime.generateWithAtomTools(
-                                                prompt = buildString {
-                                                    append(completePrompt)
-                                                    if (!architectBrief.isNullOrBlank()) {
-                                                        append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ ATOM ARCHITECT:\n")
-                                                        append(architectBrief)
-                                                    }
-                                                },
-                                                toolEngine = toolEngine,
-                                                imagePaths = imagePaths,
-                                                onToolStatus = { status -> runtime.reportStatus("Atom Executor: $status") }
-                                            ).onSuccess { answer ->
+                                            val generationResult = if (simpleChat) {
+                                                runtime.generate(
+                                                    prompt = completePrompt,
+                                                    exposeStream = true,
+                                                    statusLabel = "Отвечаю…",
+                                                    imagePaths = emptyList()
+                                                )
+                                            } else {
+                                                runtime.generateWithAtomTools(
+                                                    prompt = buildString {
+                                                        append(completePrompt)
+                                                        if (!architectBrief.isNullOrBlank()) {
+                                                            append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ ATOM ARCHITECT:\n")
+                                                            append(architectBrief)
+                                                        }
+                                                    },
+                                                    toolEngine = toolEngine,
+                                                    imagePaths = imagePaths,
+                                                    onToolStatus = { status -> runtime.reportStatus("Atom Executor: $status") }
+                                                )
+                                            }
+                                            generationResult.onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                                 taskCheckpoint = taskCheckpoint?.advance(AgentTaskStage.COMPLETED, architectBrief)
                                                 persistTaskCheckpoint()

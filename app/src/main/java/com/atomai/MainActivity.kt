@@ -186,7 +186,8 @@ private suspend fun summarizeChatForContinuation(
         chat.projectId?.let { addAll(repository.getProjectFiles(it)) }
         addAll(repository.getChatFiles(chatId))
     }.distinctBy { it.localPath }
-    val imagePaths = attachments.filter { it.mimeType.startsWith("image/") }.map { it.localPath }
+    // Keep vision input bounded: large chat archives may contain many historical images.
+    val imagePaths = attachments.filter { it.mimeType.startsWith("image/") }.takeLast(4).map { it.localPath }
     val textAttachments = attachments.filterNot { it.mimeType.startsWith("image/") }
     val attachmentContext = AttachmentContextBuilder.build(
         context,

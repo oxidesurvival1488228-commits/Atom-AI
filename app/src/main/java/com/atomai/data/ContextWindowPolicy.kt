@@ -18,7 +18,7 @@ object ContextWindowPolicy {
         if (text.isEmpty()) 0 else (text.length + 2) / 3
 
     fun continuityChunkCharacters(contextLength: Int): Int =
-        (contextLength.coerceAtLeast(1) * 2).coerceIn(3_500, 9_000)
+        (contextLength.coerceAtLeast(1) * 3 / 2).coerceIn(1_200, 9_000)
 
     fun rolloverThreshold(
         contextLength: Int,

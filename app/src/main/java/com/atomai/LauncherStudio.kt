@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -123,20 +122,26 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Atom Launcher Studio", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Рабочая мастерская для Android-лаунчеров и игровых ресурсов. Оригиналы не перезаписываются: работа ведётся с отдельными копиями.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        AtomPageHeader(
+            title = "Launcher Studio",
+            subtitle = "Анализ APK · редактура исходников · игровые ресурсы"
         )
+        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Безопасная рабочая среда: оригиналы архивов остаются нетронутыми, все изменения выполняются в отдельной копии.",
+                modifier = Modifier.padding(18.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { selectedMode = "apk" }) { Text(if (selectedMode == "apk") "✓ Только APK" else "Только APK") }
             OutlinedButton(onClick = { selectedMode = "source" }) { Text(if (selectedMode == "source") "✓ Исходники" else "Исходники") }
         }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (selectedMode == "apk") "Режим: готовый APK" else "Режим: исходный проект", style = MaterialTheme.typography.titleMedium)
+        AtomPanel(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AtomSectionTitle(if (selectedMode == "apk") "Режим: готовый APK" else "Режим: исходный проект")
                 Text(
                     if (selectedMode == "apk")
                         "Импорт APK и инвентаризация манифеста, DEX, ресурсов, assets и нативных библиотек."
@@ -154,8 +159,8 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         report?.let { item ->
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(item.title, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     Text("${item.kind} · ${item.entries} элементов · ${formatStudioBytes(item.bytes)}")
                     item.highlights.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                     if (item.workspace != null) {
@@ -163,7 +168,7 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
                             Text("Файлы проекта: ${workspaceFiles.size}", style = MaterialTheme.typography.titleSmall)
                             TextButton(enabled = !busy, onClick = { exportPicker.launch("atom-launcher-edited.zip") }) { Text("Экспорт ZIP") }
                         }
-                        LazyColumn(Modifier.fillMaxWidth().height(250.dp)) {
+                        LazyColumn(Modifier.fillMaxWidth().height(250.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(workspaceFiles, key = { it.relativePath }) { entry ->
                                 Column(Modifier.fillMaxWidth().clickable {
                                     if (isStudioTextFile(entry.file) && entry.bytes <= 8L * 1024L * 1024L) {
@@ -175,8 +180,8 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
                                     } else {
                                         editorStatus = "Файл доступен в рабочей папке, но не подходит для безопасного текстового редактирования."
                                     }
-                                }.padding(vertical = 7.dp)) {
-                                    Text(entry.relativePath, style = MaterialTheme.typography.bodySmall)
+                                }.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                                    Text(entry.relativePath, style = MaterialTheme.typography.bodyMedium)
                                     Text(formatStudioBytes(entry.bytes), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -192,19 +197,19 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
         if (editorStatus.isNotBlank()) Text(editorStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("APK: следующий этап", style = MaterialTheme.typography.titleMedium)
+                AtomSectionTitle("APK: следующий этап")
                 Text("Сейчас APK анализируется без изменения. Для изменения ресурсов и кода потребуется подключить декомпилятор/сборщик, проверку подписи и отдельный процесс перепаковки. Простое редактирование ZIP-содержимого не создаёт рабочий APK.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Игровые ресурсы", style = MaterialTheme.typography.titleMedium)
+                AtomSectionTitle("Игровые ресурсы")
                 Text("Планируется форматно-зависимый просмотр и редактура карт, текстур, моделей, скинов и кеша. Форматы проверяются по конкретному клиенту и версии игры.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Портирование на iPhone", style = MaterialTheme.typography.titleMedium)
+                AtomSectionTitle("Портирование на iPhone")
                 Text("Это отдельная iOS-реализация, а не конвертация APK. Для сборки нужны совместимый iOS-код, macOS/Xcode и подпись Apple.", style = MaterialTheme.typography.bodySmall)
             }
         }

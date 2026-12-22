@@ -930,6 +930,26 @@ private fun ChatScreen(
                                             val codeAgents = executorModel?.id?.let {
                                                 AtomCodeAgents.resolve(it, installedModelIds)
                                             }
+                                            val taskCheckpointPreferences = context.getSharedPreferences(
+                                                "atom-agent-task-checkpoints", Context.MODE_PRIVATE
+                                            )
+                                            var taskCheckpoint = codeAgents?.let {
+                                                AgentTaskCheckpoint.start(chatId, value)
+                                            }
+                                            fun persistTaskCheckpoint() {
+                                                val checkpoint = taskCheckpoint ?: return
+                                                val saved = taskCheckpointPreferences.edit()
+                                                    .putString(chatId, checkpoint.toJson())
+                                                    .commit()
+                                                if (!saved) runtime.reportError(
+                                                    "Не удалось сохранить этап задачи Architect → Executor."
+                                                )
+                                            }
+                                            fun advanceTaskCheckpoint(stage: AgentTaskStage, brief: String? = null) {
+                                                taskCheckpoint = taskCheckpoint?.advance(stage, brief)
+                                                persistTaskCheckpoint()
+                                            }
+                                            persistTaskCheckpoint()
                                             var architectBrief: String? = null
 
                                             if (codeAgents?.usesTwoModels == true) {
@@ -952,6 +972,7 @@ private fun ChatScreen(
                                                         buildCharacterInstructions(context)
                                                     ).filter { it.isNotBlank() }.joinToString("\n\n")
 
+                                                    advanceTaskCheckpoint(AgentTaskStage.ARCHITECTING)
                                                     runtime.reportStatus("Atom Architect: анализирую проект и составляю ТЗ…")
                                                     val plannerReady = runtime.loadModel(
                                                         File(context.filesDir, "models/${architectModel.id}.litertlm").absolutePath,
@@ -973,6 +994,9 @@ private fun ChatScreen(
                                                         ).getOrNull()?.takeIf { it.isNotBlank() }
                                                     }
                                                 }
+                                                advanceTaskCheckpoint(AgentTaskStage.PLANNED, architectBrief)
+                                            } else if (codeAgents != null) {
+                                                advanceTaskCheckpoint(AgentTaskStage.PLANNED)
                                             }
 
                                             val executorSystemPrompt = listOf(
@@ -995,6 +1019,7 @@ private fun ChatScreen(
                                                 }
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
+                                            advanceTaskCheckpoint(AgentTaskStage.EXECUTING, architectBrief)
                                             if (executorModel != null) {
                                                 runtime.reportStatus(
                                                     if (!architectBrief.isNullOrBlank()) "Atom Executor: выполняю техническое задание…"
@@ -1013,6 +1038,8 @@ private fun ChatScreen(
                                                     appSettings.temperature
                                                 ).isSuccess
                                                 if (!executorReady) {
+                                                    taskCheckpoint = taskCheckpoint?.fail("Не удалось подготовить Atom Executor.")
+                                                    persistTaskCheckpoint()
                                                     runtime.reportError("Не удалось подготовить Atom Executor.")
                                                     return@launch
                                                 }
@@ -1034,8 +1061,12 @@ private fun ChatScreen(
                                                 onToolStatus = { status -> runtime.reportStatus("Atom Executor: $status") }
                                             ).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
-                                            }.onFailure {
-                                                runtime.reportError(it.message ?: "Ошибка генерации.")
+                                                taskCheckpoint = taskCheckpoint?.advance(AgentTaskStage.COMPLETED, architectBrief)
+                                                persistTaskCheckpoint()
+                                            }.onFailure { error ->
+                                                taskCheckpoint = taskCheckpoint?.fail(error.message ?: "Ошибка генерации.")
+                                                persistTaskCheckpoint()
+                                                runtime.reportError(error.message ?: "Ошибка генерации.")
                                             }
                                             val stagedEdits = toolEngine.getPendingEdits()
                                             if (stagedEdits.isNotEmpty()) {

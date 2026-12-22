@@ -45,6 +45,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ProjectsScreen(
     repository: AtomRepository,
+    defaultModelId: String,
     onOpenChat: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -57,6 +58,7 @@ fun ProjectsScreen(
         ProjectWorkspaceScreen(
             project = selectedProject!!,
             repository = repository,
+            defaultModelId = defaultModelId,
             onBack = { selectedProject = null },
             onOpenChat = onOpenChat,
             modifier = modifier
@@ -138,6 +140,7 @@ fun ProjectsScreen(
 private fun ProjectWorkspaceScreen(
     project: ProjectEntity,
     repository: AtomRepository,
+    defaultModelId: String,
     onBack: () -> Unit,
     onOpenChat: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -259,7 +262,7 @@ private fun ProjectWorkspaceScreen(
                 scope.launch {
                     val chat = repository.createChat(
                         title = "Новый чат",
-                        modelId = "atom-mini",
+                        modelId = defaultModelId,
                         projectId = project.id
                     )
                     onOpenChat(chat.id)

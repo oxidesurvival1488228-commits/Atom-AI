@@ -350,6 +350,7 @@ private fun ChatScreen(
             when {
                 showProjects -> ProjectsScreen(
                     repository = repository,
+                    defaultModelId = selectedModel?.id ?: "atom-mini",
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     onOpenChat = { chatId -> activeChatId = chatId; showProjects = false; showHistory = false; showLibrary = false; showSettings = false }
                 )

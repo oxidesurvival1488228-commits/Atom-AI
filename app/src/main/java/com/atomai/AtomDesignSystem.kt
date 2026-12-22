@@ -30,17 +30,21 @@ import androidx.compose.ui.unit.dp
  */
 object AtomDesignTokens {
     val Night = Color(0xFF080D16)
+    val NightElevated = Color(0xFF142033)
+    val NightRaised = Color(0xFF1A2A40)
     val NightSurface = Color(0xFF111B2A)
     val Blue = Color(0xFF63A7FF)
     val Cyan = Color(0xFF67E1E8)
     val Violet = Color(0xFF9B8CFF)
     val LightCanvas = Color(0xFFF3F7FC)
     val LightSurface = Color(0xFFFFFFFF)
+    val LightRaised = Color(0xFFF8FAFE)
+    val LightAccent = Color(0xFFEAF2FF)
     val OutlineDark = Color(0xFF26364B)
     val OutlineLight = Color(0xFFDCE5F0)
 
-    val panelShape = RoundedCornerShape(22.dp)
-    val cardShape = RoundedCornerShape(18.dp)
+    val panelShape = RoundedCornerShape(24.dp)
+    val cardShape = RoundedCornerShape(20.dp)
     val controlShape = RoundedCornerShape(14.dp)
 }
 
@@ -87,11 +91,11 @@ fun AtomPanel(
     Surface(
         modifier = modifier.animateContentSize(),
         shape = AtomDesignTokens.panelShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, outline.copy(alpha = 0.72f)),
-        tonalElevation = 2.dp,
-        shadowElevation = 3.dp
+        tonalElevation = 1.dp,
+        shadowElevation = 2.dp
     ) {
         content()
     }

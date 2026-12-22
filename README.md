@@ -120,8 +120,8 @@ No project license has been added. All third-party model and library terms remai
 ## Manual APK builds and project cloud builds
 
 - The Android workflow now runs unit tests and lint on pushes and pull requests, but **does not assemble or upload an APK** during ordinary edits.
-- To package Atom manually, open GitHub Actions → **Android build** → **Run workflow**, leave `build_apk` enabled, and start the run. APK assembly, artifact upload, and emulator smoke testing happen only for that explicit manual request.
-- A separate `.github/workflows/project-cloud-build.yml` workflow is manually dispatched with a public `owner/repository`, a branch/tag/commit, and one profile: `auto`, `gradle`, `android`, `maven`, `cmake`, or `node`. It uploads detected outputs as a 14-day artifact.
+- To package Atom manually, open GitHub Actions → **Android build** → **Run workflow**, leave `build_apk` enabled, and start the run. APK assembly, artifact upload, and emulator smoke testing happen only for that explicit manual request. Normal commits never assemble an APK.
+- A separate `.github/workflows/project-cloud-build.yml` workflow is manually dispatched with a public `owner/repository`, a branch/tag/commit, and one profile: `auto`, `gradle`, `android`, `maven`, `cmake`, or `node`. It uploads detected outputs as a 14-day artifact. Atom Settings now has a control to dispatch this workflow and open its artifact history; a Fine-grained PAT with Actions read/write on Atom-AI is required.
 - The project build worker checks out public source without persisting credentials, grants the workflow read-only repository permissions, and does not pass repository secrets to project build commands. Build scripts are still executable project code: only build repositories and revisions you trust. GitHub-hosted runner time and artifact quotas still apply.
 - This workflow is a cloud build foundation, not yet a button inside Atom. The chat Tool Engine does not automatically trigger builds, and no APK is rebuilt after each file edit.
 

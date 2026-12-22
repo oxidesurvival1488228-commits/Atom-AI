@@ -205,7 +205,7 @@ private fun ChatScreen(
     val runtimeState by runtime.state.collectAsState()
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()
-    val effectiveContextLength = minOf(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
+    val effectiveContextLength = ContextWindowPolicy.effectiveContextLength(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
     LaunchedEffect(selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads, effectiveContextLength) {
         selectedModel?.let { model ->
             val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath

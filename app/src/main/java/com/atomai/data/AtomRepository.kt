@@ -77,6 +77,27 @@ class AtomRepository(private val database: AtomDatabase) {
         database.projectTaskDao().delete(taskId)
     }
 
+    suspend fun deleteProject(projectId: String) {
+        val projectChats = database.chatDao().getProjectChats(projectId)
+        val projectFiles = database.attachmentDao().getProjectFiles(projectId)
+        database.withTransaction {
+            projectChats.forEach { chat ->
+                database.messageDao().getMessages(chat.id).forEach { message ->
+                    deleteMessageAttachments(message.id)
+                }
+                database.messageDao().deleteForChat(chat.id)
+                database.chatDao().delete(chat.id)
+            }
+            projectFiles.forEach { file ->
+                runCatching { File(file.localPath).delete() }
+                database.attachmentDao().delete(file.id)
+            }
+            database.projectTaskDao().deleteForProject(projectId)
+            database.memoryDao().clear("PROJECT", projectId)
+            database.projectDao().delete(projectId)
+        }
+    }
+
     suspend fun updateProject(project: ProjectEntity) {
         database.projectDao().upsert(project.copy(updatedAt = System.currentTimeMillis()))
     }

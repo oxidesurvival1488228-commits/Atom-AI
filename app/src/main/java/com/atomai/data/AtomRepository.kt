@@ -41,7 +41,7 @@ class AtomRepository(private val database: AtomDatabase) {
     suspend fun getMessageAttachments(messageId: String): List<AttachmentEntity> = database.attachmentDao().getMessageAttachments(messageId)
     fun observeProjectMemory(projectId: String): Flow<MemorySnapshotEntity?> = database.memoryDao().observeLatest("PROJECT", projectId)
     suspend fun saveMemory(snapshot: MemorySnapshotEntity, summary: String) {
-        database.memoryDao().upsert(snapshot.copy(summary = summary, tokenEstimate = estimateTokens(summary), createdAt = System.currentTimeMillis()))
+        database.memoryDao().upsert(snapshot.copy(summary = summary, tokenEstimate = ContextWindowPolicy.estimateTokens(summary), createdAt = System.currentTimeMillis()))
     }
     fun observeMessageAttachments(messageId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeMessageAttachments(messageId)
 
@@ -244,10 +244,13 @@ class AtomRepository(private val database: AtomDatabase) {
         val fullTranscript = messages.joinToString("\n") { "${it.role}: ${it.content}" }
         val historyToSummarize = if (messages.lastOrNull()?.role == "user") messages.dropLast(1) else messages
         val transcript = historyToSummarize.joinToString("\n") { "${it.role}: ${it.content}" }
-        val estimated = estimateTokens(fullTranscript) +
-            (previous?.tokenEstimate ?: 0) + estimateTokens(settings.systemPrompt)
-        val availableTokens = (settings.contextLength - reservedResponseTokens).coerceAtLeast(1)
-        val threshold = availableTokens * settings.rolloverThresholdPercent.coerceIn(50, 95) / 100
+        val estimated = ContextWindowPolicy.estimateTokens(fullTranscript) +
+            (previous?.tokenEstimate ?: 0) + ContextWindowPolicy.estimateTokens(settings.systemPrompt)
+        val threshold = ContextWindowPolicy.rolloverThreshold(
+            contextLength = settings.contextLength,
+            reservedResponseTokens = reservedResponseTokens,
+            thresholdPercent = settings.rolloverThresholdPercent
+        )
 
         if (estimated < threshold) return RolloverResult.NotNeeded(estimated, threshold)
         if (transcript.isBlank()) return RolloverResult.Failed("Недостаточно предыдущей переписки для безопасного переноса. Текущее сообщение сохранено.")
@@ -278,7 +281,7 @@ class AtomRepository(private val database: AtomDatabase) {
             scopeId = if (chat.projectId == null) nextChat.id else chat.projectId,
             summary = summaryText,
             sourceChatId = chat.id,
-            tokenEstimate = estimateTokens(summaryText),
+            tokenEstimate = ContextWindowPolicy.estimateTokens(summaryText),
             createdAt = now
         )
 
@@ -288,6 +291,4 @@ class AtomRepository(private val database: AtomDatabase) {
         }
         return RolloverResult.Created(nextChat, snapshot)
     }
-
-    private fun estimateTokens(text: String): Int = (text.length / 4.0).toInt().coerceAtLeast(0)
 }

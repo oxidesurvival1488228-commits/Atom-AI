@@ -408,11 +408,11 @@ private fun ChatScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(messages, key = { it.id }) { message ->
-                            ChatBubble(message)
+                            ChatBubble(message, repository)
                         }
                         if (runtimeState.generating) {
                             item(key = "atom-streaming") {
-                                ChatBubble(ChatMessage("atom-streaming", runtimeState.response, false))
+                                ChatBubble(ChatMessage("atom-streaming", runtimeState.response, false), repository)
                             }
                         }
                     }
@@ -566,7 +566,8 @@ private fun ChatScreen(
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage) {
+private fun ChatBubble(message: ChatMessage, repository: AtomRepository) {
+    val attachments by repository.observeMessageAttachments(message.id).collectAsState(initial = emptyList())
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
@@ -582,11 +583,19 @@ private fun ChatBubble(message: ChatMessage) {
             color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
             else MaterialTheme.colorScheme.surfaceVariant
         ) {
-            Text(
-                message.text,
-                modifier = Modifier.padding(14.dp),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    message.text,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                attachments.forEach { file ->
+                    Text(
+                        "📎 ${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

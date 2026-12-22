@@ -561,28 +561,31 @@ fun SettingsScreen(
         AtomPanel(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf("Общие", "Поведение", "Модели", "Подключения").forEach { section ->
                     val selected = activeSection == section
                     Surface(
                         modifier = Modifier.weight(1f).clickable { activeSection = section },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent
+                        shape = AtomDesignTokens.controlShape,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     ) {
                         Text(
                             section,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 13.dp),
+                            style = MaterialTheme.typography.labelSmall,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal
+                            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                            maxLines = 1
                         )
                     }
                 }
             }
         }
         androidx.compose.animation.Crossfade(targetState = activeSection, label = "settings-section") { section ->
+            AtomEntrance(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (section) {
                     "Общие" -> {
@@ -755,6 +758,7 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
             }
         }
         Text(

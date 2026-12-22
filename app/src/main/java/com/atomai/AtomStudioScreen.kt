@@ -1,5 +1,6 @@
 package com.atomai
 
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -103,7 +104,7 @@ object AtomPluginRegistry {
     fun callableTools(): List<AtomPluginDescriptor> =
         integrations.filter { it.state == AtomIntegrationState.READY }
 
-    fun instructionsForTask(task: String): String {
+    fun instructionsForTask(task: String, context: Context? = null): String {
         val normalized = task.lowercase()
         val relevant = when {
             listOf("3d", "sculta", "модель", "mesh", "glb", "gltf", "stl", "shader", "шейдер").any { normalized.contains(it) } ->
@@ -116,10 +117,12 @@ object AtomPluginRegistry {
         }
         if (relevant.isEmpty()) return ""
         val status = relevant.joinToString("\n") { plugin ->
-            val availability = when (plugin.state) {
-                AtomIntegrationState.READY -> "CALLABLE"
-                AtomIntegrationState.ADAPTER_REQUIRED -> "NOT CALLABLE — adapter/server required"
-                AtomIntegrationState.REFERENCE_ONLY -> "REFERENCE ONLY — not an executable tool"
+            val availability = when {
+                plugin.id == "sculta" && ScultaBridgeClient.configuredServerUrl(context ?: return@joinToString "") != null ->
+                    "CONFIGURED — use sculta.generate_glb with {\\"code\\":\\"...\\"}; server connectivity is checked during execution"
+                plugin.state == AtomIntegrationState.READY -> "CALLABLE"
+                plugin.state == AtomIntegrationState.ADAPTER_REQUIRED -> "NOT CALLABLE — adapter/server required"
+                else -> "REFERENCE ONLY — not an executable tool"
             }
             "- ${plugin.name}: $availability. ${plugin.description}"
         }

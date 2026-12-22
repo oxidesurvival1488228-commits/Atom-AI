@@ -72,7 +72,7 @@ fun ProjectsScreen(
         return
     }
 
-    Column(modifier = modifier.fillMaxSize().padding(18.dp)) {
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
         AtomPageHeader(
             title = "Проекты",
             subtitle = "Рабочие пространства с отдельной памятью и файлами",
@@ -80,11 +80,7 @@ fun ProjectsScreen(
         )
         Spacer(Modifier.height(16.dp))
         if (projects.isEmpty()) {
-            Text(
-                "Пока нет проектов. Создайте проект, чтобы объединить связанные чаты, инструкции и документы.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            AtomPanel(modifier = Modifier.fillMaxWidth()) { Text("Пока нет проектов. Создайте проект, чтобы объединить связанные чаты, инструкции и документы.", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(projects, key = { it.id }) { project ->

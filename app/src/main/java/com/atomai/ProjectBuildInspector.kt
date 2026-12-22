@@ -22,11 +22,20 @@ object ProjectBuildInspector {
                 it.endsWith(".inc") || it.endsWith("server.cfg") ||
                     it.endsWith("server.json") || it.contains("plugins/")
             }
+            val sampProject = pawnSources.any {
+                it.substringBeforeLast('/', "").equals("gamemodes", ignoreCase = true) ||
+                    it.substringBeforeLast('/', "").equals("filterscripts", ignoreCase = true)
+            } || pawnSupport.any { it.substringAfterLast('/').equals("server.cfg", ignoreCase = true) }
             profiles += ProjectBuildProfile(
-                "pawn", "Pawn / SA-MP / CRMP",
+                if (sampProject) "samp" else "pawn",
+                if (sampProject) "SA-MP / CRMP / open.mp server" else "Pawn compiler",
                 (pawnSources + pawnSupport).distinct().take(20),
-                "pawncc <file.pwn> -i<include-dir> -o<output.amx>",
-                "Обнаружены Pawn-исходники и связанные include/config-файлы. Atom может отправить .pwn/.pawn/.inc из выбранной SAF-папки в изолированную ветку и вернуть .amx/логи через облачный workflow. Совместимость CRMP/SA-MP/open.mp зависит от точной версии include и плагинов; запуск игрового сервера и проверка runtime здесь не выполняются."
+                if (sampProject) "Atom cloud profile: samp (Pawn compile + open.mp Linux server package)"
+                else "pawncc <file.pwn> -i<include-dir> -o<output.amx>",
+                if (sampProject)
+                    "Обнаружен серверный Pawn-проект. Облачная сборка может скомпилировать скрипты и упаковать Linux-сервер open.mp. Это не VPS и не запуск сервера; совместимость CRMP зависит от include, плагинов и используемых native-функций."
+                else
+                    "Обнаружены Pawn-исходники и связанные include/config-файлы. Atom может вернуть .amx и логи через облачный workflow. Это компиляция, не runtime-тест."
             )
         }
 

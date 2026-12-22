@@ -1,0 +1,190 @@
+package com.atomai.inference
+
+import android.content.Context
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.SamplerConfig
+import java.io.File
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+data class ModelRuntimeState(
+    val ready: Boolean = false,
+    val loading: Boolean = false,
+    val generating: Boolean = false,
+    val modelPath: String? = null,
+    val response: String = "",
+    val error: String? = null,
+    val backend: String? = null
+)
+
+/**
+ * Owns one LiteRT-LM engine and conversation on a dedicated single-thread executor.
+ * Models are read from app-private storage; this class never downloads model files.
+ */
+class LocalModelRuntime(context: Context) {
+    private val appContext = context.applicationContext
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "AtomAI-LiteRT").apply { isDaemon = true }
+    }
+    private val dispatcher = executor.asCoroutineDispatcher()
+    private val mutex = Mutex()
+
+    private var engine: Engine? = null
+    private var conversation: Conversation? = null
+    private var loadedPath: String? = null
+
+    private val mutableState = MutableStateFlow(ModelRuntimeState())
+    val state: StateFlow<ModelRuntimeState> = mutableState.asStateFlow()
+
+    suspend fun loadModel(
+        modelPath: String,
+        systemPrompt: String,
+        temperature: Float
+    ): Result<Unit> = withContext(dispatcher) {
+        mutex.withLock {
+            if (loadedPath == modelPath && engine != null && conversation != null) {
+                return@withLock Result.success(Unit)
+            }
+            mutableState.value = ModelRuntimeState(loading = true, modelPath = modelPath)
+            releaseCurrent()
+            val file = File(modelPath)
+            if (!file.isFile || file.length() <= 0L) {
+                val message = "Файл модели не найден: ${file.name}. Сначала загрузите модель."
+                mutableState.value = ModelRuntimeState(error = message)
+                return@withLock Result.failure(IllegalStateException(message))
+            }
+
+            val prompt = systemPrompt.ifBlank { "You are Atom AI, a helpful local assistant." }
+            val sampler = SamplerConfig(
+                topK = 40,
+                topP = 0.95,
+                temperature = temperature.toDouble()
+            )
+
+            val initialized = runCatching {
+                val candidate = Engine(
+                    EngineConfig(
+                        modelPath = file.absolutePath,
+                        backend = Backend.GPU(),
+                        cacheDir = appContext.cacheDir.absolutePath
+                    )
+                )
+                candidate.initialize()
+                candidate
+            }.map { it to "GPU" }.recoverCatching {
+                val candidate = Engine(
+                    EngineConfig(
+                        modelPath = file.absolutePath,
+                        backend = Backend.CPU(),
+                        cacheDir = appContext.cacheDir.absolutePath
+                    )
+                )
+                candidate.initialize()
+                candidate
+            }.map { it to "CPU" }
+
+            val pair = initialized.getOrElse { error ->
+                val message = error.message ?: "Не удалось инициализировать LiteRT-LM."
+                mutableState.value = ModelRuntimeState(error = message)
+                return@withLock Result.failure(error)
+            }
+
+            try {
+                val newConversation = pair.first.createConversation(
+                    ConversationConfig(
+                        systemInstruction = Contents.of(prompt),
+                        samplerConfig = sampler
+                    )
+                )
+                engine = pair.first
+                conversation = newConversation
+                loadedPath = file.absolutePath
+                mutableState.value = ModelRuntimeState(
+                    ready = true,
+                    modelPath = file.absolutePath,
+                    backend = pair.second
+                )
+                Result.success(Unit)
+            } catch (error: Exception) {
+                runCatching { pair.first.close() }
+                mutableState.value = ModelRuntimeState(error = error.message ?: "Не удалось создать диалог.")
+                Result.failure(error)
+            }
+        }
+    }
+
+    suspend fun generate(prompt: String): Result<String> = withContext(dispatcher) {
+        mutex.withLock {
+            val activeConversation = conversation
+                ?: return@withLock Result.failure(IllegalStateException("Сначала загрузите модель."))
+            mutableState.update { it.copy(generating = true, response = "", error = null) }
+            val output = StringBuilder()
+            try {
+                activeConversation.sendMessageAsync(prompt).collect { chunk ->
+                    val text = chunk.toString()
+                    output.append(text)
+                    mutableState.update { it.copy(response = output.toString()) }
+                }
+                Result.success(output.toString())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                mutableState.update { it.copy(error = error.message ?: "Ошибка генерации.") }
+                Result.failure(error)
+            } finally {
+                mutableState.update { it.copy(generating = false) }
+            }
+        }
+    }
+
+    suspend fun startNewConversation(systemPrompt: String, temperature: Float): Result<Unit> =
+        withContext(dispatcher) {
+            mutex.withLock {
+                val activeEngine = engine
+                    ?: return@withLock Result.failure(IllegalStateException("Модель не загружена."))
+                runCatching {
+                    conversation?.close()
+                    conversation = activeEngine.createConversation(
+                        ConversationConfig(
+                            systemInstruction = Contents.of(
+                                systemPrompt.ifBlank { "You are Atom AI, a helpful local assistant." }
+                            ),
+                            samplerConfig = SamplerConfig(
+                                topK = 40,
+                                topP = 0.95,
+                                temperature = temperature.toDouble()
+                            )
+                        )
+                    )
+                    mutableState.update { it.copy(response = "", error = null) }
+                }
+            }
+        }
+
+    suspend fun close() = withContext(dispatcher) {
+        mutex.withLock { releaseCurrent() }
+        dispatcher.close()
+    }
+
+    private fun releaseCurrent() {
+        conversation?.let { runCatching { it.close() } }
+        conversation = null
+        engine?.let { runCatching { it.close() } }
+        engine = null
+        loadedPath = null
+        mutableState.value = ModelRuntimeState()
+    }
+}

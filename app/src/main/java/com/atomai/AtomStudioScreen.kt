@@ -106,6 +106,7 @@ object AtomPluginRegistry {
 
     fun instructionsForTask(task: String, context: Context? = null): String {
         val normalized = task.lowercase()
+        val scultaConfigured = context?.let { ScultaBridgeClient.configuredServerUrl(it) != null } == true
         val relevant = when {
             listOf("3d", "sculta", "модель", "mesh", "glb", "gltf", "stl", "shader", "шейдер").any { normalized.contains(it) } ->
                 integrations.filter { it.category.contains("3D") || it.id == "game-creator" }
@@ -118,8 +119,8 @@ object AtomPluginRegistry {
         if (relevant.isEmpty()) return ""
         val status = relevant.joinToString("\n") { plugin ->
             val availability = when {
-                plugin.id == "sculta" && ScultaBridgeClient.configuredServerUrl(context ?: return@joinToString "") != null ->
-                    "CONFIGURED — use sculta.generate_glb with {\\"code\\":\\"...\\"}; server connectivity is checked during execution"
+                plugin.id == "sculta" && scultaConfigured ->
+                    "CONFIGURED — call sculta.generate_glb with a Sculta-Pipe code argument; connectivity is checked during execution"
                 plugin.state == AtomIntegrationState.READY -> "CALLABLE"
                 plugin.state == AtomIntegrationState.ADAPTER_REQUIRED -> "NOT CALLABLE — adapter/server required"
                 else -> "REFERENCE ONLY — not an executable tool"
@@ -128,7 +129,7 @@ object AtomPluginRegistry {
         }
         return """
             TASK-SPECIFIC INTEGRATION ROUTING
-            The following registry is authoritative for this runtime. Only entries marked CALLABLE may be invoked as tools.
+            The following registry is authoritative for this runtime. Only entries marked CALLABLE or CONFIGURED may be invoked as tools.
             Never simulate unavailable integrations or claim that a model was generated, exported or tested without a successful adapter operation.
             $status
         """.trimIndent()

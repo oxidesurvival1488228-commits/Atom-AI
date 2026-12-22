@@ -36,6 +36,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.StandardCopyOption
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -207,7 +210,13 @@ fun LauncherStudioScreen(modifier: Modifier = Modifier) {
             confirmButton = {
                 Button(onClick = {
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { entry.file.writeText(editorText, Charsets.UTF_8) } }
+                        val workspaceRoot = report?.workspace
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                requireNotNull(workspaceRoot) { "Рабочая папка больше недоступна." }
+                                saveStudioTextFile(workspaceRoot, entry.file, editorText)
+                            }
+                        }
                         result.onSuccess {
                             status = "Сохранено: ${entry.relativePath}"
                             workspaceFiles = report?.workspace?.let { listStudioFiles(it) }.orEmpty()
@@ -315,6 +324,28 @@ private fun extractStudioZip(archive: File, destination: File) {
             }
             input.closeEntry()
         }
+    }
+}
+
+private fun saveStudioTextFile(root: File, target: File, content: String) {
+    val bytes = content.toByteArray(Charsets.UTF_8)
+    require(bytes.size <= 8 * 1024 * 1024) { "Редактор ограничен 8 МБ на файл." }
+    val canonicalRoot = root.canonicalFile
+    val canonicalTarget = target.canonicalFile
+    require(canonicalTarget.path.startsWith(canonicalRoot.path + File.separator)) {
+        "Файл находится вне рабочей папки."
+    }
+    val temporary = File(canonicalTarget.parentFile, ".${canonicalTarget.name}.atom-tmp")
+    try {
+        temporary.outputStream().buffered().use { it.write(bytes) }
+        try {
+            Files.move(temporary.toPath(), canonicalTarget.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temporary.toPath(), canonicalTarget.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    } finally {
+        temporary.delete()
     }
 }
 

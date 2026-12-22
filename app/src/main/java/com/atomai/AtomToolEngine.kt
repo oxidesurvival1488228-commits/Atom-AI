@@ -1,6 +1,7 @@
 package com.atomai
 
 import android.content.Context
+import android.util.AtomicFile
 import com.atomai.data.AtomRepository
 import com.atomai.data.AttachmentEntity
 import com.atomai.inference.LocalModelRuntime
@@ -114,7 +115,106 @@ class AtomToolEngine(
     private val appContext = context.applicationContext
     private val maxReadBytes = 8L * 1024L * 1024L
     private val maxSearchBytes = 32L * 1024L * 1024L
-    private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
+private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
+    private val pendingEditFile by lazy {
+        val scope = "${projectId.orEmpty()}|$chatId"
+        val key = MessageDigest.getInstance("SHA-256")
+            .digest(scope.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        AtomicFile(File(appContext.filesDir, "atom-pending-edits/$key.json"))
+    }
+
+    init { restorePendingEdits() }
+
+    @Synchronized
+    private fun restorePendingEdits() {
+        runCatching {
+            val file = pendingEditFile
+            if (!file.baseFile.isFile) return
+            val root = JSONObject(file.openRead().bufferedReader(Charsets.UTF_8).use { it.readText() })
+            if (root.optInt("version") != 1) return
+            val items = root.optJSONArray("items") ?: return
+            for (index in 0 until minOf(items.length(), MAX_PENDING_EDITS)) {
+                val item = items.optJSONObject(index) ?: continue
+                val id = item.optString("id")
+                val fileName = item.optString("file_name")
+                if (id.isBlank() || fileName.isBlank()) continue
+                pendingEdits[id] = AtomPendingEdit(
+                    id = id,
+                    fileId = item.optString("file_id"),
+                    fileName = fileName,
+                    summary = item.optString("summary"),
+                    oldText = item.optString("old_text"),
+                    newText = item.optString("new_text"),
+                    isNewFile = item.optBoolean("is_new_file")
+                )
+            }
+            val total = pendingEdits.values.sumOf {
+                it.oldText.toByteArray(Charsets.UTF_8).size.toLong() +
+                    it.newText.toByteArray(Charsets.UTF_8).size.toLong()
+            }
+            if (total > MAX_PENDING_BYTES) {
+                pendingEdits.clear()
+                error("Pending edit store exceeds its safety limit.")
+            }
+        }
+    }
+
+    @Synchronized
+    private fun persistPendingEdits() {
+        val totalBytes = pendingEdits.values.sumOf {
+            it.oldText.toByteArray(Charsets.UTF_8).size.toLong() +
+                it.newText.toByteArray(Charsets.UTF_8).size.toLong()
+        }
+        require(pendingEdits.size <= MAX_PENDING_EDITS) {
+            "Слишком много ожидающих изменений. Сначала подтвердите или отклоните существующие."
+        }
+        require(totalBytes <= MAX_PENDING_BYTES) {
+            "Общий размер ожидающих изменений превышает безопасный лимит 24 МБ."
+        }
+        val items = JSONArray()
+        pendingEdits.values.forEach { proposal ->
+            items.put(JSONObject()
+                .put("id", proposal.id)
+                .put("file_id", proposal.fileId)
+                .put("file_name", proposal.fileName)
+                .put("summary", proposal.summary)
+                .put("old_text", proposal.oldText)
+                .put("new_text", proposal.newText)
+                .put("is_new_file", proposal.isNewFile))
+        }
+        val bytes = JSONObject().put("version", 1).put("items", items)
+            .toString().toByteArray(Charsets.UTF_8)
+        val file = pendingEditFile
+        file.baseFile.parentFile?.let {
+            if (!it.exists() && !it.mkdirs()) error("Не удалось создать хранилище предложений изменений.")
+        }
+        val output = file.startWrite()
+        try {
+            output.write(bytes)
+            file.finishWrite(output)
+        } catch (error: Exception) {
+            file.failWrite(output)
+            throw error
+        }
+    }
+
+    @Synchronized
+    private fun stagePendingEdit(proposal: AtomPendingEdit) {
+        pendingEdits[proposal.id] = proposal
+        try {
+            persistPendingEdits()
+        } catch (error: Exception) {
+            pendingEdits.remove(proposal.id)
+            throw error
+        }
+    }
+
+    companion object {
+        private const val MAX_PENDING_EDITS = 20
+        private const val MAX_PENDING_BYTES = 24L * 1024L * 1024L
+    }
+
 
     suspend fun execute(call: AtomToolCall): AtomToolResult = withContext(Dispatchers.IO) {
         try {
@@ -282,11 +382,11 @@ class AtomToolEngine(
         if (source.length() > maxReadBytes) return failure("Исходный файл превышает лимит 8 МБ.")
         val oldText = source.readText(Charsets.UTF_8)
         val id = UUID.randomUUID().toString()
-        pendingEdits[id] = AtomPendingEdit(
+        stagePendingEdit(AtomPendingEdit(
             id, fileId, entry.displayName,
             summary.ifBlank { "Изменение файла " + entry.displayName },
             oldText, newText
-        )
+        ))
         return success(
             JSONObject()
                 .put("status", "awaiting_user_approval")
@@ -316,7 +416,7 @@ class AtomToolEngine(
         if (!target.path.startsWith(root.path + File.separator)) return failure("Путь выходит за пределы проекта.")
         if (target.exists()) return failure("Файл уже существует. Используйте project.propose_edit для изменения существующего файла.")
         val id = UUID.randomUUID().toString()
-        pendingEdits[id] = AtomPendingEdit(id, "", relativePath, summary.ifBlank { "Создать файл $relativePath" }, "", content, true)
+        stagePendingEdit(AtomPendingEdit(id, "", relativePath, summary.ifBlank { "Создать файл $relativePath" }, "", content, true))
         return success(JSONObject().put("status","awaiting_user_approval").put("proposal_id",id).put("file",relativePath).put("summary",pendingEdits.getValue(id).summary).put("new_characters",content.length).put("note","Новый файл подготовлен; папки и файл ещё не созданы. Требуется подтверждение пользователя.").toString())
     }
 
@@ -352,7 +452,7 @@ class AtomToolEngine(
         val oldText = target.readText(Charsets.UTF_8)
         val restoredText = backup.readText(Charsets.UTF_8)
         val id = UUID.randomUUID().toString()
-        pendingEdits[id] = AtomPendingEdit(id, fileId, entry.displayName, "Восстановить из $backupName", oldText, restoredText)
+        stagePendingEdit(AtomPendingEdit(id, fileId, entry.displayName, "Восстановить из $backupName", oldText, restoredText))
         return success(JSONObject().put("status","awaiting_user_approval").put("proposal_id",id).put("file",entry.displayName).put("backup",backupName).put("note","Восстановление подготовлено; текущий файл не менялся. Подтвердите просмотренное изменение.").toString())
     }
 
@@ -412,7 +512,10 @@ class AtomToolEngine(
             } else {
                 Result.failure(IllegalStateException("Папка облачной сборки не выбрана; синхронизация пропущена."))
             }
-            pendingEdits.remove(proposalId)
+            synchronized(this@AtomToolEngine) {
+                pendingEdits.remove(proposalId)
+                persistPendingEdits()
+            }
             val localMessage = if (proposal.isNewFile) {
                 "Создан файл ${proposal.fileName} после подтверждения."
             } else {
@@ -425,8 +528,9 @@ class AtomToolEngine(
         }
     }
 
+    @Synchronized
     fun discardPendingEdit(proposalId: String) {
-        pendingEdits.remove(proposalId)
+        if (pendingEdits.remove(proposalId) != null) persistPendingEdits()
     }
 
     private fun sha256(value: String): String =

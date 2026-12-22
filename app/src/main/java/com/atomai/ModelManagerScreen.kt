@@ -197,8 +197,8 @@ private suspend fun downloadModel(
     val directory = File(context.filesDir, "models").apply { mkdirs() }
     val destination = File(directory, "${artifact.id}.litertlm")
     val temporary = File(directory, "${artifact.id}.litertlm.part")
-    ensureModelStorage(directory, artifact.expectedBytes)
     temporary.delete()
+    ensureModelStorage(directory, artifact.expectedBytes)
     val connection = (URL(artifact.downloadUrl).openConnection() as HttpURLConnection).apply {
         connectTimeout = 30_000
         readTimeout = 90_000
@@ -248,8 +248,8 @@ private suspend fun importModelFile(context: Context, uri: Uri, artifact: ModelA
         val destinationDir = File(context.filesDir, "models").apply { mkdirs() }
         val temporary = File(destinationDir, "${artifact.id}.import.part")
         val destination = File(destinationDir, "${artifact.id}.litertlm")
-        ensureModelStorage(destinationDir, artifact.expectedBytes)
         temporary.delete()
+        ensureModelStorage(destinationDir, artifact.expectedBytes)
         val digest = MessageDigest.getInstance("SHA-256")
         var received = 0L
         resolver.openInputStream(uri)?.use { input ->

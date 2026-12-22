@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -543,133 +545,220 @@ fun SettingsScreen(
     var detail by remember { mutableStateOf(characterPrefs.getInt("detail", 55).toFloat()) }
     var humor by remember { mutableStateOf(characterPrefs.getInt("humor", 30).toFloat()) }
     var styleMenuExpanded by remember { mutableStateOf(false) }
+    var activeSection by remember { mutableStateOf("Общие") }
     fun saveCharacter(key: String, value: Int) { characterPrefs.edit().putInt(key, value).apply() }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         AtomPageHeader(
             title = "Настройки",
-            subtitle = "Управление Atom, моделями и рабочими подключениями"
+            subtitle = "Настройте Atom под свой рабочий процесс"
         )
-        Spacer(Modifier.height(18.dp))
-        DownloadsAccessSection()
-        Spacer(Modifier.height(18.dp))
-        GitHubPawnBuildSection()
-        GitHubProjectBuildSection()
-        Spacer(Modifier.height(20.dp))
-        Text("Визуализации в чате", style = MaterialTheme.typography.titleMedium)
-        Text("Разрешить Atom добавлять в ответы изображения, графики, диаграммы и схемы, когда это действительно помогает.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (visualizationsEnabled) "Включено" else "Выключено", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = visualizationsEnabled, onCheckedChange = onVisualizationsChange)
-        }
-        Spacer(Modifier.height(20.dp))
-        Text("Характер Atom", style = MaterialTheme.typography.titleLarge)
-        Text("Настройте манеру общения. Изменения сохраняются автоматически и применяются к следующим ответам.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Стиль и тон", style = MaterialTheme.typography.titleSmall)
-            TextButton(onClick = { styleMenuExpanded = true }) { Text("$characterStyle  ▾") }
-            DropdownMenu(expanded = styleMenuExpanded, onDismissRequest = { styleMenuExpanded = false }) {
-                listOf("По умолчанию", "Дружелюбный", "Деловой", "Профессиональный", "Неформальный", "Сдержанный", "С юмором").forEach { option ->
-                    DropdownMenuItem(text = { Text(option) }, onClick = {
-                        characterStyle = option
-                        characterPrefs.edit().putString("style", option).apply()
-                        styleMenuExpanded = false
-                    })
+        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("Общие", "Поведение", "Модели", "Подключения").forEach { section ->
+                    val selected = activeSection == section
+                    Surface(
+                        modifier = Modifier.weight(1f).clickable { activeSection = section },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent
+                    ) {
+                        Text(
+                            section,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal
+                        )
+                    }
                 }
             }
         }
-        Text("Дружелюбие: ${friendliness.toInt()}%")
-        Slider(value = friendliness, onValueChange = { friendliness = it; saveCharacter("friendliness", it.toInt()) }, valueRange = 0f..100f)
-        Text("Энтузиазм: ${enthusiasm.toInt()}%")
-        Slider(value = enthusiasm, onValueChange = { enthusiasm = it; saveCharacter("enthusiasm", it.toInt()) }, valueRange = 0f..100f)
-        Text("Заголовки и списки: ${structure.toInt()}%")
-        Slider(value = structure, onValueChange = { structure = it; saveCharacter("structure", it.toInt()) }, valueRange = 0f..100f)
-        Text("Эмодзи: ${emojis.toInt()}%")
-        Slider(value = emojis, onValueChange = { emojis = it; saveCharacter("emojis", it.toInt()) }, valueRange = 0f..100f)
-        Text("Подробность: ${detail.toInt()}%")
-        Slider(value = detail, onValueChange = { detail = it; saveCharacter("detail", it.toInt()) }, valueRange = 0f..100f)
-        Text("Юмор и ирония: ${humor.toInt()}%")
-        Slider(value = humor, onValueChange = { humor = it; saveCharacter("humor", it.toInt()) }, valueRange = 0f..100f)
-        TextButton(onClick = {
-            characterStyle = "По умолчанию"
-            friendliness = 55f; enthusiasm = 65f; structure = 55f; emojis = 15f; detail = 55f; humor = 30f
-            characterPrefs.edit().clear().apply()
-        }) { Text("Сбросить характер") }
-        Spacer(Modifier.height(14.dp))
-        Text("Оформление", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("light" to "Светлая", "black" to "Чёрная", "original" to "Оригинальная").forEach { (mode, label) ->
-                TextButton(onClick = { onThemeChange(mode) }) {
-                    Text(if (themeMode == mode) "● $label" else label)
+        androidx.compose.animation.Crossfade(targetState = activeSection, label = "settings-section") { section ->
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                when (section) {
+                    "Общие" -> {
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AtomSectionTitle("Оформление")
+                                Text("Выберите визуальный режим приложения.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("light" to "Светлая", "black" to "Ночная", "original" to "Оригинал").forEach { (mode, label) ->
+                                        val selected = themeMode == mode
+                                        Surface(
+                                            modifier = Modifier.weight(1f).clickable { onThemeChange(mode) },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Text(label, modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Визуализации в чате", style = MaterialTheme.typography.titleSmall)
+                                        Text("Изображения, графики и схемы в ответах, когда они полезны.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Switch(checked = visualizationsEnabled, onCheckedChange = onVisualizationsChange)
+                                }
+                            }
+                        }
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AtomSectionTitle("О приложении")
+                                Text("Atom AI", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                Text("Локальный AI-помощник с проектами, файлами, памятью, инструментами и облачными сборками.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    "Поведение" -> {
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AtomSectionTitle("Характер Atom")
+                                Text("Изменения сохраняются автоматически и применяются к следующим ответам.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("Стиль и тон", style = MaterialTheme.typography.titleSmall)
+                                    TextButton(onClick = { styleMenuExpanded = true }) { Text("$characterStyle  ▾") }
+                                    DropdownMenu(expanded = styleMenuExpanded, onDismissRequest = { styleMenuExpanded = false }) {
+                                        listOf("По умолчанию", "Дружелюбный", "Деловой", "Профессиональный", "Неформальный", "Сдержанный", "С юмором").forEach { option ->
+                                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                                characterStyle = option
+                                                characterPrefs.edit().putString("style", option).apply()
+                                                styleMenuExpanded = false
+                                            })
+                                        }
+                                    }
+                                }
+                                listOf(
+                                    "Дружелюбие" to friendliness,
+                                    "Энтузиазм" to enthusiasm,
+                                    "Заголовки и списки" to structure,
+                                    "Эмодзи" to emojis,
+                                    "Подробность" to detail,
+                                    "Юмор и ирония" to humor
+                                ).forEach { (label, value) ->
+                                    Text("$label: ${value.toInt()}%", style = MaterialTheme.typography.labelLarge)
+                                    Slider(
+                                        value = value,
+                                        onValueChange = { next ->
+                                            when (label) {
+                                                "Дружелюбие" -> friendliness = next
+                                                "Энтузиазм" -> enthusiasm = next
+                                                "Заголовки и списки" -> structure = next
+                                                "Эмодзи" -> emojis = next
+                                                "Подробность" -> detail = next
+                                                else -> humor = next
+                                            }
+                                            saveCharacter(
+                                                when (label) {
+                                                    "Дружелюбие" -> "friendliness"
+                                                    "Энтузиазм" -> "enthusiasm"
+                                                    "Заголовки и списки" -> "structure"
+                                                    "Эмодзи" -> "emojis"
+                                                    "Подробность" -> "detail"
+                                                    else -> "humor"
+                                                },
+                                                next.toInt()
+                                            )
+                                        },
+                                        valueRange = 0f..100f
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    characterStyle = "По умолчанию"
+                                    friendliness = 55f; enthusiasm = 65f; structure = 55f; emojis = 15f; detail = 55f; humor = 30f
+                                    characterPrefs.edit().clear().apply()
+                                }) { Text("Сбросить характер") }
+                            }
+                        }
+                    }
+                    "Модели" -> {
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AtomSectionTitle("Параметры генерации")
+                                Text("Temperature: ${"%.2f".format(temperature)}")
+                                Slider(value = temperature, onValueChange = { temperature = it }, valueRange = 0f..1.5f)
+                                Text("Контекст: ${contextLength.toInt()} токенов")
+                                Slider(value = contextLength, onValueChange = { contextLength = it }, valueRange = 2048f..32768f, steps = 5)
+                                Text("Потоки CPU: ${threads.toInt()}")
+                                Slider(value = threads, onValueChange = { threads = it }, valueRange = 1f..8f, steps = 6)
+                                Text("Автоперенос контекста: ${rollover.toInt()}%")
+                                Slider(value = rollover, onValueChange = { rollover = it }, valueRange = 60f..90f, steps = 5)
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            repository.saveSettings(settings.copy(
+                                                temperature = temperature,
+                                                contextLength = contextLength.toInt(),
+                                                threads = threads.toInt(),
+                                                rolloverThresholdPercent = rollover.toInt(),
+                                                systemPrompt = systemPrompt
+                                            ))
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Сохранить параметры") }
+                            }
+                        }
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AtomSectionTitle("Персональные инструкции")
+                                Text("Постоянные правила для новых чатов. Инструкции проекта имеют дополнительный приоритет внутри выбранного проекта.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                OutlinedTextField(
+                                    value = systemPrompt,
+                                    onValueChange = { systemPrompt = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 4,
+                                    maxLines = 10,
+                                    placeholder = { Text("Например: отвечай на русском; сначала краткий вывод, затем детали; проверяй крайние случаи…") },
+                                    label = { Text("Мои правила и предписания") }
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { systemPrompt = listOf(systemPrompt, "Отвечай на русском языке, если я явно не попрошу другой язык.").filter { it.isNotBlank() }.joinToString("\n") }) { Text("Русский") }
+                                    TextButton(onClick = { systemPrompt = listOf(systemPrompt, "Сначала давай краткий ответ, затем необходимые детали.").filter { it.isNotBlank() }.joinToString("\n") }) { Text("Кратко") }
+                                    TextButton(onClick = { systemPrompt = listOf(systemPrompt, "Проверяй факты, явно отмечай неопределённость и не выдумывай источники.").filter { it.isNotBlank() }.joinToString("\n") }) { Text("Проверка фактов") }
+                                }
+                                Button(
+                                    onClick = { scope.launch { repository.saveSettings(settings.copy(systemPrompt = systemPrompt)) } },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Сохранить инструкции") }
+                            }
+                        }
+                    }
+                    else -> {
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AtomSectionTitle("Доступ к файлам")
+                                DownloadsAccessSection()
+                            }
+                        }
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AtomSectionTitle("Облачная компиляция Pawn")
+                                GitHubPawnBuildSection()
+                            }
+                        }
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AtomSectionTitle("Облачная сборка проектов")
+                                GitHubProjectBuildSection()
+                            }
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Text("Temperature: ${"%.2f".format(temperature)}")
-        Slider(value = temperature, onValueChange = { temperature = it }, valueRange = 0f..1.5f)
-        Spacer(Modifier.height(8.dp))
-        Text("Контекст: ${contextLength.toInt()} токенов")
-        Slider(
-            value = contextLength,
-            onValueChange = { contextLength = it },
-            valueRange = 2048f..32768f,
-            steps = 5
-        )
-        Spacer(Modifier.height(8.dp))
-        Text("Потоки CPU: ${threads.toInt()}")
-        Slider(value = threads, onValueChange = { threads = it }, valueRange = 1f..8f, steps = 6)
-        Spacer(Modifier.height(8.dp))
-        Text("Автоперенос контекста: ${rollover.toInt()}%")
-        Slider(value = rollover, onValueChange = { rollover = it }, valueRange = 60f..90f, steps = 5)
-        Spacer(Modifier.height(12.dp))
-        Text("Персональные инструкции Atom", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Постоянные правила для всех новых чатов: стиль ответа, язык, формат, приоритеты и запреты. " +
-                "Инструкции проекта имеют дополнительный приоритет внутри выбранного проекта.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        OutlinedTextField(
-            value = systemPrompt,
-            onValueChange = { systemPrompt = it },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 4,
-            maxLines = 10,
-            placeholder = { Text("Например: отвечай на русском; сначала давай краткий вывод, затем детали; при работе с кодом объясняй изменения и проверяй крайние случаи…") },
-            label = { Text("Мои правила и предписания") }
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = {
-                systemPrompt = listOf(systemPrompt, "Отвечай на русском языке, если я явно не попрошу другой язык.").filter { it.isNotBlank() }.joinToString("\n")
-            }) { Text("Русский") }
-            TextButton(onClick = {
-                systemPrompt = listOf(systemPrompt, "Сначала давай краткий ответ, затем необходимые детали.").filter { it.isNotBlank() }.joinToString("\n")
-            }) { Text("Кратко") }
-            TextButton(onClick = {
-                systemPrompt = listOf(systemPrompt, "Проверяй факты, явно отмечай неопределённость и не выдумывай источники.").filter { it.isNotBlank() }.joinToString("\n")
-            }) { Text("Проверка фактов") }
-        }
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = {
-            scope.launch {
-                repository.saveSettings(
-                    settings.copy(
-                        temperature = temperature,
-                        contextLength = contextLength.toInt(),
-                        threads = threads.toInt(),
-                        rolloverThresholdPercent = rollover.toInt(),
-                        systemPrompt = systemPrompt
-                    )
-                )
-            }
-        }, modifier = Modifier.fillMaxWidth()) {
-            Text("Сохранить настройки")
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Настройки и персональные инструкции хранятся только на устройстве. Они применяются при подготовке следующего ответа; лимит контекста дополнительно ограничивается возможностями выбранной модели.",
-            style = MaterialTheme.typography.bodySmall,
+            "Настройки и персональные инструкции хранятся на устройстве. Лимит контекста дополнительно ограничивается возможностями выбранной модели.",
+            modifier = Modifier.padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

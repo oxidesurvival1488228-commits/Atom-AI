@@ -83,36 +83,43 @@ class LocalModelRuntime(context: Context) {
                 temperature = temperature.toDouble()
             )
 
-            val initialized: Result<Pair<Engine, String>> = try {
-                val candidate = Engine(
-                    EngineConfig(
-                        modelPath = file.absolutePath,
-                        backend = Backend.GPU(),
-                        visionBackend = if (supportsImages) Backend.GPU() else null,
-                        maxNumTokens = contextLength,
-                        cacheDir = appContext.cacheDir.absolutePath
-                    )
-                )
-                candidate.initialize()
-                Result.success(candidate to "GPU")
-            } catch (gpuError: Exception) {
-                try {
-                    val candidate = Engine(
+            fun initializeCandidate(backend: Backend, visionBackend: Backend?): Result<Engine> {
+                var candidate: Engine? = null
+                return try {
+                    candidate = Engine(
                         EngineConfig(
                             modelPath = file.absolutePath,
-                            backend = Backend.CPU(threadCount = threads),
-                            visionBackend = if (supportsImages) Backend.CPU(threadCount = threads) else null,
+                            backend = backend,
+                            visionBackend = visionBackend,
                             maxNumTokens = contextLength,
                             cacheDir = appContext.cacheDir.absolutePath
                         )
                     )
                     candidate.initialize()
-                    Result.success(candidate to "CPU")
-                } catch (cpuError: Exception) {
-                    cpuError.addSuppressed(gpuError)
-                    Result.failure(cpuError)
+                    Result.success(candidate)
+                } catch (error: Exception) {
+                    // LiteRT-LM may allocate native resources before initialize() fails.
+                    // Close the partially-created engine before trying another backend.
+                    candidate?.let { runCatching { it.close() } }
+                    Result.failure(error)
                 }
             }
+
+            val gpuResult = initializeCandidate(
+                backend = Backend.GPU(),
+                visionBackend = if (supportsImages) Backend.GPU() else null
+            )
+            val initialized: Result<Pair<Engine, String>> = gpuResult
+                .map { it to "GPU" }
+                .recoverCatching { gpuError ->
+                    initializeCandidate(
+                        backend = Backend.CPU(threadCount = threads),
+                        visionBackend = if (supportsImages) Backend.CPU(threadCount = threads) else null
+                    ).getOrElse { cpuError ->
+                        cpuError.addSuppressed(gpuError)
+                        throw cpuError
+                    } to "CPU"
+                }
 
             val pair = initialized.getOrElse { error ->
                 val message = error.message ?: "Не удалось инициализировать LiteRT-LM."

@@ -224,6 +224,7 @@ private fun ProjectWorkspaceScreen(
                         Text(formatBytes(file.sizeBytes), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    TextButton(onClick = { scope.launch { repository.deleteAttachment(file.id) } }) { Text("×") }
                 }
             }
         }

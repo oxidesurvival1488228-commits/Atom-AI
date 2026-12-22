@@ -95,6 +95,7 @@ fun FileLibraryScreen(
     modifier: Modifier = Modifier
 ) {
     val files by repository.observeAllFiles().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
     Column(modifier.fillMaxSize().padding(18.dp)) {
         Text("Библиотека файлов", style = MaterialTheme.typography.headlineSmall)
         Text("Файлы, добавленные в проекты и сообщения.", style = MaterialTheme.typography.bodySmall,
@@ -105,7 +106,17 @@ fun FileLibraryScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(files, key = { it.id }) { file ->
-                    FileLibraryRow(file)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            FileLibraryRow(file)
+                        }
+                        TextButton(onClick = { scope.launch { repository.deleteAttachment(file.id) } }) {
+                            Text("Удалить")
+                        }
+                    }
                 }
             }
         }

@@ -165,7 +165,6 @@ object AtomProjectCloudTransfer {
         val encodedRef = URLEncoder.encode("heads/$baseRef", "UTF-8").replace("+", "%20")
         val baseReference = api("GET", "$repoPath/git/ref/$encodedRef", token)
         val baseCommitSha = baseReference.getJSONObject("object").getString("sha")
-        val baseCommit = api("GET", "$repoPath/git/commits/$baseCommitSha", token)
         val treeItems = JSONArray()
 
         files.forEachIndexed { index, file ->

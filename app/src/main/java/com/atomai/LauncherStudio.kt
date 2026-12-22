@@ -274,14 +274,28 @@ private fun extractStudioZip(archive: File, destination: File) {
     val root = destination.canonicalFile
     var extracted = 0L
     var count = 0
+    val seenFiles = mutableSetOf<String>()
     ZipInputStream(archive.inputStream().buffered()).use { input ->
         while (true) {
             val entry = input.nextEntry ?: break
             count++
             require(count <= MAX_STUDIO_ENTRIES) { "Превышен лимит количества файлов." }
-            val output = File(root, entry.name).canonicalFile
-            require(output.toPath().startsWith(root.toPath())) { "В архиве обнаружен небезопасный путь." }
+            val normalizedName = entry.name.replace('\\', '/')
+            val segments = normalizedName.trimEnd('/').split('/')
+            require(normalizedName.isNotBlank() && !normalizedName.startsWith("/") &&
+                normalizedName.length <= 1024 &&
+                segments.all { segment ->
+                    segment.isNotBlank() && segment != "." && segment != ".." &&
+                        segment.length <= 255 && segment.none { it.isISOControl() }
+                }) { "В архиве обнаружен небезопасный или неоднозначный путь." }
+            val output = File(root, normalizedName).canonicalFile
+            require(output.path.startsWith(root.path + File.separator)) { "В архиве обнаружен небезопасный путь." }
+            val normalizedPath = output.relativeTo(root).invariantSeparatorsPath
+            if (!entry.isDirectory) {
+                require(seenFiles.add(normalizedPath)) { "В архиве повторяется файл: $normalizedPath." }
+            }
             if (entry.isDirectory) {
+                require(!seenFiles.contains(normalizedPath)) { "Путь одновременно обозначен как файл и папка: $normalizedPath." }
                 output.mkdirs()
             } else {
                 output.parentFile?.mkdirs()

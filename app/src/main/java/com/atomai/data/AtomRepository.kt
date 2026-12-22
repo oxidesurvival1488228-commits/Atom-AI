@@ -2,6 +2,7 @@ package com.atomai.data
 
 import androidx.room.withTransaction
 import java.util.UUID
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 
 fun interface MemorySummarizer {
@@ -88,7 +89,7 @@ class AtomRepository(private val database: AtomDatabase) {
     suspend fun deleteChat(chatId: String) {
         database.withTransaction {
             val messages = database.messageDao().getMessages(chatId)
-            messages.forEach { database.attachmentDao().deleteMessageFiles(it.id) }
+            messages.forEach { deleteMessageAttachments(it.id) }
             database.messageDao().deleteForChat(chatId)
             database.chatDao().delete(chatId)
         }
@@ -120,6 +121,20 @@ class AtomRepository(private val database: AtomDatabase) {
         )
     }
 
+    private suspend fun deleteMessageAttachments(messageId: String) {
+        database.attachmentDao().getMessageAttachments(messageId).forEach { attachment ->
+            runCatching { File(attachment.localPath).delete() }
+            database.attachmentDao().delete(attachment.id)
+        }
+    }
+
+    suspend fun deleteProjectFiles(projectId: String) {
+        database.attachmentDao().getProjectFiles(projectId).forEach { attachment ->
+            runCatching { File(attachment.localPath).delete() }
+            database.attachmentDao().delete(attachment.id)
+        }
+    }
+
     suspend fun deleteMessageAndFollowing(messageId: String) {
         val message = database.messageDao().getMessage(messageId) ?: return
         val messages = database.messageDao().getMessages(message.chatId)
@@ -128,7 +143,7 @@ class AtomRepository(private val database: AtomDatabase) {
         val removed = messages.drop(startIndex)
         database.withTransaction {
             removed.forEach { item ->
-                database.attachmentDao().deleteMessageFiles(item.id)
+                deleteMessageAttachments(item.id)
                 database.messageDao().delete(item.id)
             }
             database.chatDao().touch(message.chatId, System.currentTimeMillis())

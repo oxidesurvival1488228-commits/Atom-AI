@@ -4,6 +4,8 @@ import android.os.Bundle
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -159,6 +161,18 @@ private fun ChatScreen(
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val pendingFiles = remember { mutableStateListOf<PendingAttachment>() }
+    val attachmentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        uris.forEach { uri ->
+            scope.launch {
+                runCatching { copyChatAttachment(context, uri) }
+                    .onSuccess { pendingFiles.add(it) }
+                    .onFailure { runtimeError -> runtime.reportError(runtimeError.message ?: "Не удалось добавить файл.") }
+            }
+        }
+    }
     val runtime = remember(context) { LocalModelRuntime(context) }
     val runtimeState by runtime.state.collectAsState()
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
@@ -414,6 +428,19 @@ private fun ChatScreen(
                     tonalElevation = 2.dp
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        pendingFiles.forEachIndexed { index, file ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                TextButton(onClick = { pendingFiles.removeAt(index) }) { Text("×") }
+                            }
+                        }
                         OutlinedTextField(
                             value = input,
                             onValueChange = { input = it },
@@ -427,8 +454,8 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = { showModels = true }) { Text("＋") }
-                            TextButton(onClick = { showModels = true }) { Text("▧") }
+                            TextButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) { Text("＋") }
+                            TextButton(onClick = { attachmentPicker.launch(arrayOf("image/*")) }) { Text("▧") }
                             Text(
                                 "Сначала загрузите выбранную модель",
                                 modifier = Modifier.weight(1f),
@@ -436,16 +463,26 @@ private fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             TextButton(
-                                enabled = input.isNotBlank(),
+                                enabled = input.isNotBlank() && runtimeState.ready && !runtimeState.generating,
                                 onClick = {
                                     val value = input.trim()
+                                    val filesToSend = pendingFiles.toList()
                                     if (value.isNotEmpty()) {
                                         scope.launch {
                                             var chatId = activeChatId ?: repository.createChat(
                                                 title = value.take(48),
                                                 modelId = selectedModel?.id ?: "atom-mini"
                                             ).id.also { activeChatId = it }
-                                            repository.saveMessage(chatId, "user", value)
+                                            val originalUserMessage = repository.saveMessage(chatId, "user", value)
+                                            filesToSend.forEach { file ->
+                                                repository.saveMessageAttachment(
+                                                    messageId = originalUserMessage.id,
+                                                    displayName = file.displayName,
+                                                    mimeType = file.mimeType,
+                                                    sizeBytes = file.sizeBytes,
+                                                    localPath = file.localPath
+                                                )
+                                            }
 
                                             val rollover = repository.rolloverIfNeeded(
                                                 chatId = chatId,
@@ -476,7 +513,16 @@ private fun ChatScreen(
                                             if (rollover is RolloverResult.Created) {
                                                 chatId = rollover.continuation.id
                                                 activeChatId = chatId
-                                                repository.saveMessage(chatId, "user", value)
+                                                val continuedUserMessage = repository.saveMessage(chatId, "user", value)
+                                                filesToSend.forEach { file ->
+                                                    repository.saveMessageAttachment(
+                                                        messageId = continuedUserMessage.id,
+                                                        displayName = file.displayName,
+                                                        mimeType = file.mimeType,
+                                                        sizeBytes = file.sizeBytes,
+                                                        localPath = file.localPath
+                                                    )
+                                                }
                                             }
 
                                             val chat = repository.getChat(chatId)
@@ -502,6 +548,7 @@ private fun ChatScreen(
                                                 runtime.reportError(it.message ?: "Ошибка генерации.")
                                             }
                                         }
+                                        pendingFiles.clear()
                                         input = ""
                                     }
                                 }

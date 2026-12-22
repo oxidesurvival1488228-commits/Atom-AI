@@ -692,11 +692,14 @@ private fun ChatScreen(
                         }
                     },
                     navigationIcon = {
-                        TextButton(onClick = {
-                            scope.launch {
-                                if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                        TextButton(
+                            enabled = setupComplete,
+                            onClick = {
+                                scope.launch {
+                                    if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                }
                             }
-                        }) {
+                        ) {
                             Icon(Icons.Filled.Menu, contentDescription = "Открыть меню")
                         }
                     },
@@ -740,7 +743,10 @@ private fun ChatScreen(
                                 Text("Продолжить ↗", style = MaterialTheme.typography.labelMedium)
                             }
                         }
-                        TextButton(onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false }) {
+                        TextButton(
+                            enabled = setupComplete,
+                            onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false }
+                        ) {
                             Icon(Icons.Filled.Add, contentDescription = "Новый чат")
                         }
                     }

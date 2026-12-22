@@ -459,7 +459,8 @@ private fun ChatScreen(
                                             input = previousUser.text
                                         }
                                     }
-                                }
+                                },
+                                visualizationsEnabled = visualizationsEnabled
                             )
                         }
                         if (runtimeState.generating) {

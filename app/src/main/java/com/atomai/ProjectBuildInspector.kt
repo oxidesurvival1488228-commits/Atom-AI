@@ -16,12 +16,19 @@ object ProjectBuildInspector {
         fun matching(predicate: (String) -> Boolean) = normalized.filterIndexed { index, _ -> predicate(lower[index]) }.take(20)
         val profiles = mutableListOf<ProjectBuildProfile>()
 
-        val pawn = matching { it.endsWith(".pwn") || it.endsWith(".pawn") }
-        if (pawn.isNotEmpty()) profiles += ProjectBuildProfile(
-            "pawn", "Pawn / SA-MP / CRMP", pawn,
-            "pawncc <file.pwn> -i<include-dir> -o<output.amx>",
-            "Обнаружены Pawn-исходники. Облачный workflow Pawn существует в репозитории Atom-AI, но приложение пока не загружает сюда произвольные проекты и не запускает workflow автоматически."
-        )
+        val pawnSources = matching { it.endsWith(".pwn") || it.endsWith(".pawn") }
+        if (pawnSources.isNotEmpty()) {
+            val pawnSupport = matching {
+                it.endsWith(".inc") || it.endsWith("server.cfg") ||
+                    it.endsWith("server.json") || it.contains("plugins/")
+            }
+            profiles += ProjectBuildProfile(
+                "pawn", "Pawn / SA-MP / CRMP",
+                (pawnSources + pawnSupport).distinct().take(20),
+                "pawncc <file.pwn> -i<include-dir> -o<output.amx>",
+                "Обнаружены Pawn-исходники и связанные include/config-файлы. Atom может отправить .pwn/.pawn/.inc из выбранной SAF-папки в изолированную ветку и вернуть .amx/логи через облачный workflow. Совместимость CRMP/SA-MP/open.mp зависит от точной версии include и плагинов; запуск игрового сервера и проверка runtime здесь не выполняются."
+            )
+        }
 
         val unity = matching { it == "projectsettings/projectversion.txt" }
         if (unity.isNotEmpty()) profiles += ProjectBuildProfile(

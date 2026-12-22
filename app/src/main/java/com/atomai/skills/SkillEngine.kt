@@ -109,7 +109,7 @@ object SkillEngine {
                 it.endsWith("/SKILL.md", true) || it.endsWith("/AGENTS.md", true)
             }) {
             searched = true
-            val finderSources = sources.filter { "discovery" in it.categories }.take(7)
+            val finderSources = sources.filter { "discovery" in it.categories }.take(8)
             finderSources.forEach { source ->
                 runCatching { loadBestSkills(context, source, normalized) }.getOrDefault(emptyList())
                     .forEach { (name, body) ->

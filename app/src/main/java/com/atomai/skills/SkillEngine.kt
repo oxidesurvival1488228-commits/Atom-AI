@@ -105,7 +105,9 @@ object SkillEngine {
         }
 
         var searched = false
-        if (loaded.isEmpty()) {
+        if (loaded.isEmpty() || loaded.keys.none {
+                it.endsWith("/SKILL.md", true) || it.endsWith("/AGENTS.md", true)
+            }) {
             searched = true
             val finderSources = sources.filter { "discovery" in it.categories }.take(7)
             finderSources.forEach { source ->
@@ -115,7 +117,7 @@ object SkillEngine {
                     }
             }
             if (loaded.isEmpty()) {
-                runCatching { discoverSkills(context, task) }.getOrDefault(emptyList())
+                runCatching { discoverSkills(context, categories.joinToString(" ")) }.getOrDefault(emptyList())
                     .forEach { (name, body) ->
                         if (body.isNotBlank() && loaded.size < 4) loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
                     }
@@ -152,7 +154,13 @@ object SkillEngine {
 
     private fun loadBestSkills(context: Context, source: SkillSource, task: String): List<Pair<String, String>> {
         val cacheDir = File(context.filesDir, "skills/cache").apply { mkdirs() }
-        val metadata = request("https://api.github.com/repos/${source.fullName}") ?: return emptyList()
+        val metadataFile = File(cacheDir, "meta_${source.owner}_${source.repo}.json")
+        val metadata = if (metadataFile.isFile && System.currentTimeMillis() - metadataFile.lastModified() < 7L * 24 * 60 * 60 * 1000) {
+            metadataFile.readText()
+        } else {
+            request("https://api.github.com/repos/${source.fullName}")?.also { metadataFile.writeText(it) }
+                ?: return emptyList()
+        }
         val branch = JSONObject(metadata).optString("default_branch").ifBlank { "main" }
         val treeFile = File(cacheDir, "tree_${source.owner}_${source.repo}.json")
         val treeJson = if (treeFile.isFile && System.currentTimeMillis() - treeFile.lastModified() < 7L * 24 * 60 * 60 * 1000) {

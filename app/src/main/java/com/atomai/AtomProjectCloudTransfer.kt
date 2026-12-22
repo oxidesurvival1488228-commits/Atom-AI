@@ -61,7 +61,7 @@ object AtomProjectCloudTransfer {
             }
             require(Regex("^[A-Za-z0-9_./-]{1,200}$").matches(ref) &&
                 !ref.startsWith("/") && !ref.contains("..")) { "Недопустимая базовая ветка." }
-            require(selectedProfile in setOf("auto", "android", "gradle", "maven", "cmake", "node", "godot")) {
+            require(selectedProfile in setOf("auto", "android", "gradle", "maven", "cmake", "node", "godot", "pawn")) {
                 "Неизвестный профиль облачной сборки."
             }
             val token = AtomGitHubBuildClient.readToken(context)
@@ -139,7 +139,7 @@ object AtomProjectCloudTransfer {
             }
             require(Regex("^[A-Za-z0-9_./-]{1,200}$").matches(ref) &&
                 !ref.startsWith("/") && !ref.contains("..")) { "Недопустимая базовая ветка." }
-            require(selectedProfile in setOf("auto", "android", "gradle", "maven", "cmake", "node", "godot")) {
+            require(selectedProfile in setOf("auto", "android", "gradle", "maven", "cmake", "node", "godot", "pawn")) {
                 "Неизвестный профиль облачной сборки."
             }
             val token = AtomGitHubBuildClient.readToken(context)

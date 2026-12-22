@@ -76,7 +76,7 @@ object GitHubPawnProjectTransfer {
             val runId = run.getLong("id")
             onProgress("Скачиваю результат сборки и журналы…")
             val artifact = findBuildArtifact(runId, token)
-                ?: error("Workflow завершился успешно, но артефакт pawn-build не найден.")
+                ?: error("GitHub Actions не предоставил артефакт pawn-build для этого запуска.")
             val zip = downloadArtifact(artifact.getLong("id"), token)
             onProgress("Возвращаю .amx и журналы в выбранную папку…")
             val written = extractArtifact(context, treeUri, zip)
@@ -361,7 +361,8 @@ object GitHubPawnProjectTransfer {
                 val entry = zip.nextEntry ?: break
                 require(count < 500) { "Артефакт содержит слишком много файлов." }
                 val path = entry.name.replace('\\', '/')
-                require(!path.startsWith("/") && path.split('/').none { it == ".." }) {
+                val pathSegments = path.trimEnd('/').split('/')
+                require(!path.startsWith("/") && pathSegments.none { it.isBlank() || it == "." || it == ".." }) {
                     "Артефакт содержит недопустимый путь."
                 }
                 if (entry.isDirectory) {

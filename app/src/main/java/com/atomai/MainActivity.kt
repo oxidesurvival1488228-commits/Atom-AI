@@ -457,6 +457,7 @@ private fun ChatScreen(
     var showModels by remember { mutableStateOf(!setupComplete) }
     var showLauncherStudio by remember { mutableStateOf(false) }
     var showSkillLibrary by remember { mutableStateOf(false) }
+    var showAtomStudio by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeChatId) {
         activeChatId?.let { chatId ->
@@ -522,7 +523,7 @@ private fun ChatScreen(
                     label = { Text("Новый чат", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null) },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels && !showLauncherStudio && !showSkillLibrary,
-                    onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; scope.launch { drawerState.close() } },
+                    onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; showAtomStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -570,6 +571,24 @@ private fun ChatScreen(
                         showSkillLibrary = true
                         showProjects = false
                         showAtomCode = true
+                        showHistory = false
+                        showLibrary = false
+                        showSettings = false
+                        showModels = false
+                        showLauncherStudio = false
+                        scope.launch { drawerState.close() }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("Atom Studio · 3D", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                    selected = showAtomStudio,
+                    onClick = {
+                        showAtomStudio = true
+                        showProjects = false
+                        showAtomCode = false
+                        showSkillLibrary = false
                         showHistory = false
                         showLibrary = false
                         showSettings = false
@@ -778,6 +797,7 @@ private fun ChatScreen(
         ) { innerPadding ->
             Crossfade(
                 targetState = when {
+                    showAtomStudio -> "atom-studio"
                     showSkillLibrary -> "skills"
                     showProjects -> if (showAtomCode) "atom-code" else "projects"
                     showHistory -> "history"
@@ -790,6 +810,9 @@ private fun ChatScreen(
                 label = "main-screen-transition"
             ) { _ ->
             when {
+                showAtomStudio -> AtomStudioScreen(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                )
                 showSkillLibrary -> SkillLibraryScreen(
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )

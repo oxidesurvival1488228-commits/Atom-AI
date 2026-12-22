@@ -54,7 +54,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle
-        if: ${{ inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '')) }}
+        if: ${{ inputs.build_profile == 'gradle' || inputs.build_profile == 'android' || (inputs.build_profile == 'auto' && (hashFiles('source/gradlew') != '' || hashFiles('source/build.gradle*') != '' || hashFiles('source/app/build.gradle*') != '')) }}
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'

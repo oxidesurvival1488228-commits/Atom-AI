@@ -2,6 +2,7 @@ package com.atomai.inference
 
 import android.content.Context
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -28,7 +29,8 @@ data class ModelRuntimeState(
     val response: String = "",
     val status: String? = null,
     val error: String? = null,
-    val backend: String? = null
+    val backend: String? = null,
+    val supportsImages: Boolean = false
 )
 
 /**
@@ -46,6 +48,7 @@ class LocalModelRuntime(context: Context) {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
     private var loadedPath: String? = null
+    private var loadedSupportsImages: Boolean = false
 
     private val mutableState = MutableStateFlow(ModelRuntimeState())
     val state: StateFlow<ModelRuntimeState> = mutableState.asStateFlow()
@@ -53,10 +56,11 @@ class LocalModelRuntime(context: Context) {
     suspend fun loadModel(
         modelPath: String,
         systemPrompt: String,
-        temperature: Float
+        temperature: Float,
+        supportsImages: Boolean
     ): Result<Unit> = withContext(dispatcher) {
         mutex.withLock {
-            if (loadedPath == modelPath && engine != null && conversation != null) {
+            if (loadedPath == modelPath && loadedSupportsImages == supportsImages && engine != null && conversation != null) {
                 return@withLock Result.success(Unit)
             }
             releaseCurrent()
@@ -80,6 +84,7 @@ class LocalModelRuntime(context: Context) {
                     EngineConfig(
                         modelPath = file.absolutePath,
                         backend = Backend.GPU(),
+                        visionBackend = if (supportsImages) Backend.GPU() else null,
                         cacheDir = appContext.cacheDir.absolutePath
                     )
                 )
@@ -118,10 +123,12 @@ class LocalModelRuntime(context: Context) {
                 engine = pair.first
                 conversation = newConversation
                 loadedPath = file.absolutePath
+                loadedSupportsImages = supportsImages
                 mutableState.value = ModelRuntimeState(
                     ready = true,
                     modelPath = file.absolutePath,
-                    backend = pair.second
+                    backend = pair.second,
+                    supportsImages = supportsImages
                 )
                 Result.success(Unit)
             } catch (error: Exception) {
@@ -135,15 +142,27 @@ class LocalModelRuntime(context: Context) {
     suspend fun generate(
         prompt: String,
         exposeStream: Boolean = true,
-        statusLabel: String = "Думаю…"
+        statusLabel: String = "Думаю…",
+        imagePaths: List<String> = emptyList()
     ): Result<String> = withContext(dispatcher) {
         mutex.withLock {
             val activeConversation = conversation
                 ?: return@withLock Result.failure(IllegalStateException("Сначала загрузите модель."))
+            if (imagePaths.isNotEmpty() && !mutableState.value.supportsImages) {
+                return@withLock Result.failure(IllegalStateException("Выбранная модель не поддерживает анализ изображений. Используйте Atom Max 4.0."))
+            }
+            val missingImage = imagePaths.firstOrNull { !File(it).isFile }
+            if (missingImage != null) {
+                return@withLock Result.failure(IllegalArgumentException("Файл изображения не найден: $missingImage"))
+            }
             mutableState.update { it.copy(generating = true, response = "", status = statusLabel, error = null) }
             val output = StringBuilder()
             try {
-                activeConversation.sendMessageAsync(prompt).collect { chunk ->
+                val contents = buildList {
+                    add(Content.Text(prompt))
+                    imagePaths.forEach { add(Content.ImageFile(it)) }
+                }
+                activeConversation.sendMessageStream(Contents.of(*contents.toTypedArray())).collect { chunk ->
                     val text = chunk.toString()
                     output.append(text)
                     if (exposeStream) mutableState.update { it.copy(response = output.toString()) }
@@ -203,6 +222,7 @@ class LocalModelRuntime(context: Context) {
         engine?.let { runCatching { it.close() } }
         engine = null
         loadedPath = null
+        loadedSupportsImages = false
         mutableState.value = ModelRuntimeState()
     }
 }

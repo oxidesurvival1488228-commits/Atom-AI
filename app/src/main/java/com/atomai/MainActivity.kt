@@ -37,6 +37,17 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -495,42 +506,49 @@ private fun ChatScreen(
                 }
                 NavigationDrawerItem(
                     label = { Text("Новый чат", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null) },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels && !showLauncherStudio,
                     onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Проекты", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
                     selected = showProjects,
                     onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("История чатов", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.History, contentDescription = null) },
                     selected = showHistory,
                     onClick = { showHistory = true; showProjects = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Библиотека файлов", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.FolderOpen, contentDescription = null) },
                     selected = showLibrary,
                     onClick = { showLibrary = true; showProjects = false; showHistory = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Настройки", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     selected = showSettings,
                     onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Launcher Studio", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.Build, contentDescription = null) },
                     selected = showLauncherStudio,
                     onClick = { showLauncherStudio = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Модели", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.Memory, contentDescription = null) },
                     selected = showModels,
                     onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -617,7 +635,7 @@ private fun ChatScreen(
                                 if (drawerState.isOpen) drawerState.close() else drawerState.open()
                             }
                         }) {
-                            Text("☰", style = MaterialTheme.typography.titleLarge)
+                            Icon(Icons.Filled.Menu, contentDescription = "Открыть меню")
                         }
                     },
                     actions = {
@@ -661,7 +679,7 @@ private fun ChatScreen(
                             }
                         }
                         TextButton(onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false }) {
-                            Text("＋", style = MaterialTheme.typography.titleLarge)
+                            Icon(Icons.Filled.Add, contentDescription = "Новый чат")
                         }
                     }
                 )

@@ -92,6 +92,18 @@ No project license has been added. All third-party model and library terms remai
 - The prompt explicitly prevents Atom from claiming file edits, compilation, tests, uploads, or deployment unless an actual connected operation succeeds.
 
 
+## Atom Code: two-role execution pipeline
+
+- Selecting **Atom Code** activates a focused two-role workflow, not a swarm of agents.
+- **Atom Architect** is the planner: it studies the task and available project files, then produces a structured technical specification, architecture, implementation steps, acceptance criteria, and test plan.
+- **Atom Executor** is the implementer: it receives the Architect brief, verifies it against the actual project, and performs the task using only tools available in the app.
+- Models run sequentially through the single LiteRT-LM runtime. The app does not keep both models loaded in RAM at once.
+- Preferred Architect model: **Atom Max 4.0** when its local model file is installed; fallback: **Atom Mini**. **Atom Code** remains the Executor.
+- If no Architect model is installed or it fails to initialize, Atom Code falls back to a single-model workflow and reports the fallback. It never pretends that the second model ran.
+- Other chat models keep the normal single-model workflow. This feature does not add model downloads; each required model must already be installed.
+- Current project tools remain read-only. The Executor can inspect imported project files, but cannot yet edit files, compile projects, or run arbitrary shell commands.
+
+
 ## Atom Tool Engine (first executable tools)
 
 The regular chat now uses a bounded tool-call loop over the same local-model conversation. The first tool set is deliberately read-only:

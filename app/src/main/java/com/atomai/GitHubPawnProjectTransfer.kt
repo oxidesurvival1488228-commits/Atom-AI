@@ -3,7 +3,6 @@ package com.atomai
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import android.util.Base64
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -11,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.zip.ZipInputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -46,7 +46,7 @@ object GitHubPawnProjectTransfer {
         baseRef: String,
         onProgress: (String) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val repo = repository.trim()
             require(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo)) {
                 "Репозиторий должен иметь формат owner/name."
@@ -68,7 +68,7 @@ object GitHubPawnProjectTransfer {
             dispatchWorkflow(repo, uploadBranch, token)
 
             onProgress("Жду завершения облачной компиляции…")
-            val run = waitForWorkflow(dispatchedAt, token, onProgress)
+            val run = waitForWorkflow(dispatchedAt, uploadBranch, token, onProgress)
             val conclusion = run.optString("conclusion")
             val runId = run.getLong("id")
             if (conclusion != "success") {
@@ -81,7 +81,11 @@ object GitHubPawnProjectTransfer {
             val zip = downloadArtifact(artifact.getLong("id"), token)
             onProgress("Возвращаю .amx и журналы в выбранную папку…")
             val written = extractArtifact(context, treeUri, zip)
-            "Готово: загружено исходников — ${files.size}; создана ветка — $uploadBranch; сборка завершилась успешно; файлов результата сохранено — $written. Артефакты находятся в папке Atom-Pawn-Build."
+            Result.success("Готово: загружено исходников — ${files.size}; создана ветка — $uploadBranch; сборка завершилась успешно; файлов результата сохранено — $written. Артефакты находятся в папке Atom-Pawn-Build.")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         }
     }
 
@@ -256,6 +260,7 @@ object GitHubPawnProjectTransfer {
 
     private suspend fun waitForWorkflow(
         dispatchedAt: Long,
+        expectedBranch: String,
         token: String,
         onProgress: (String) -> Unit
     ): JSONObject {
@@ -272,7 +277,7 @@ object GitHubPawnProjectTransfer {
                 val run = runs.getJSONObject(index)
                 val created = run.optString("created_at")
                 val createdAt = runCtime(created)
-                if (createdAt >= dispatchedAt - 30_000L) {
+                if (createdAt >= dispatchedAt - 120_000L && run.optString("display_title").contains(expectedBranch)) {
                     candidate = run
                     break
                 }
@@ -348,9 +353,11 @@ object GitHubPawnProjectTransfer {
         val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
         val outputDir = findOrCreateDirectory(resolver, treeUri, rootUri, "Atom-Pawn-Build")
         var count = 0
+        var totalExtracted = 0
         ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
+                require(count < 500) { "Артефакт содержит слишком много файлов." }
                 val path = entry.name.replace('\\\\', '/')
                 require(!path.startsWith("/") && path.split('/').none { it == ".." }) {
                     "Артефакт содержит недопустимый путь."
@@ -369,6 +376,8 @@ object GitHubPawnProjectTransfer {
                     val n = zip.read(buffer)
                     if (n < 0) break
                     require(bytes.size() + n <= MAX_ARTIFACT_BYTES) { "Файл артефакта слишком большой." }
+                    totalExtracted += n
+                    require(totalExtracted <= MAX_ARTIFACT_BYTES) { "Распакованный артефакт превышает лимит 40 МБ." }
                     bytes.write(buffer, 0, n)
                 }
                 val existing = findChild(resolver, treeUri, parent, name)

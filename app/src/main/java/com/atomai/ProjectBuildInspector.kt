@@ -34,7 +34,7 @@ object ProjectBuildInspector {
                 if (sampProject) "Atom cloud profile: samp (Pawn compile + open.mp Linux server package)"
                 else "pawncc <file.pwn> -i<include-dir> -o<output.amx>",
                 if (sampProject)
-                    "Обнаружен серверный Pawn-проект. Облачная сборка может скомпилировать скрипты и упаковать Linux-сервер open.mp. Это не VPS и не запуск сервера; совместимость CRMP зависит от include, плагинов и используемых native-функций."
+                    "Обнаружен серверный Pawn-проект. Облачная сборка может скомпилировать скрипты и упаковать Linux-сервер open.mp. Это не VPS и не запуск сервера; runtime-проверка не выполняется. Совместимость CRMP зависит от include, плагинов и используемых native-функций."
                 else
                     "Обнаружены Pawn-исходники и связанные include/config-файлы. Atom может вернуть .amx и логи через облачный workflow. Это компиляция, не runtime-тест."
             )

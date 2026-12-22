@@ -3,29 +3,44 @@ package com.atomai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -36,7 +51,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 
@@ -47,7 +70,11 @@ private data class AtomModel(
     val description: String
 )
 
-private data class ChatMessage(val text: String, val fromUser: Boolean)
+private data class ChatMessage(
+    val id: Long,
+    val text: String,
+    val fromUser: Boolean
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,14 +100,40 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AtomAiApp(models: List<AtomModel>) {
-    var darkTheme by remember { mutableStateOf(false) }
-    MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            ChatScreen(models, darkTheme) { darkTheme = it }
+    var darkTheme by remember { mutableStateOf(true) }
+    val colors = if (darkTheme) {
+        darkColorScheme(
+            primary = Color(0xFF398CFF),
+            secondary = Color(0xFF8A83FF),
+            background = Color(0xFF000000),
+            surface = Color(0xFF10131B),
+            surfaceVariant = Color(0xFF171D29)
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF176FE5),
+            secondary = Color(0xFF7770E8),
+            background = Color(0xFFF2F8FF),
+            surface = Color(0xFFF9FCFF),
+            surfaceVariant = Color(0xFFE7F1FF)
+        )
+    }
+
+    MaterialTheme(colorScheme = colors) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            ChatScreen(
+                models = models,
+                darkTheme = darkTheme,
+                onThemeChange = { darkTheme = it }
+            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatScreen(
     models: List<AtomModel>,
@@ -88,109 +141,313 @@ private fun ChatScreen(
     onThemeChange: (Boolean) -> Unit
 ) {
     var selectedModel by remember(models) { mutableStateOf(models.firstOrNull()) }
-    var menuExpanded by remember { mutableStateOf(false) }
+    var modelMenuExpanded by remember { mutableStateOf(false) }
+    var drawerOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
-    val messages = remember {
-        mutableStateListOf(ChatMessage("Здравствуйте. Я Atom AI. Выберите модель и отправьте сообщение.", false))
-    }
+    val messages = remember { mutableStateListOf<ChatMessage>() }
 
-    Column(
-        Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text("ATOM AI", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Локальный ИИ-ассистент", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Тёмная тема", style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.width(6.dp))
-                Switch(checked = darkTheme, onCheckedChange = onThemeChange)
-            }
-        }
-
-        Box {
-            TextButton(onClick = { menuExpanded = true }, enabled = models.isNotEmpty()) {
-                Text(selectedModel?.name ?: "Модели не найдены")
-                Text("  ▾")
-            }
-            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                models.forEach { model ->
-                    DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(model.name, fontWeight = FontWeight.SemiBold)
-                                Text(model.baseModel, style = MaterialTheme.typography.labelSmall)
-                            }
-                        },
-                        onClick = { selectedModel = model; menuExpanded = false }
-                    )
-                }
-            }
-        }
-
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(messages) { message ->
+    ModalNavigationDrawer(
+        drawerState = androidx.compose.material3.rememberDrawerState(
+            initialValue = if (drawerOpen) androidx.compose.material3.DrawerValue.Open
+            else androidx.compose.material3.DrawerValue.Closed
+        ),
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+            ) {
+                Text(
+                    "ATOM AI",
+                    modifier = Modifier.padding(start = 24.dp, top = 28.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    "Локальный ИИ-ассистент",
+                    modifier = Modifier.padding(start = 24.dp, bottom = 24.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NavigationDrawerItem(
+                    label = { Text("＋  Новый чат") },
+                    selected = true,
+                    onClick = { messages.clear() },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("◷  История чатов") },
+                    selected = false,
+                    onClick = {},
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("▦  Модели") },
+                    selected = false,
+                    onClick = { modelMenuExpanded = true },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                Spacer(Modifier.height(20.dp))
                 Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Card(
-                        Modifier.fillMaxWidth(0.88f),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (message.fromUser)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant
-                        )
+                    Text("Тёмная тема", modifier = Modifier.weight(1f))
+                    Switch(checked = darkTheme, onCheckedChange = onThemeChange)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Настройки и дополнительные функции появятся в следующих этапах.",
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    ) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(
+                                        onClick = { modelMenuExpanded = true },
+                                        enabled = models.isNotEmpty()
+                                    ) {
+                                        Text(
+                                            selectedModel?.name ?: "Atom AI",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text("  ▾", color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                Text(
+                                    "Локальный режим",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = modelMenuExpanded,
+                                onDismissRequest = { modelMenuExpanded = false }
+                            ) {
+                                models.forEach { model ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(model.name, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    model.baseModel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            selectedModel = model
+                                            modelMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        TextButton(onClick = { drawerOpen = !drawerOpen }) {
+                            Text("☰", style = MaterialTheme.typography.titleLarge)
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = { messages.clear() }) {
+                            Text("＋", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                )
+            },
+            containerColor = Color.Transparent
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (messages.isEmpty()) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(message.text, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSurface)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            LiquidAtom(
+                                modifier = Modifier.size(210.dp),
+                                darkTheme = darkTheme
+                            )
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                "Чем могу помочь?",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                selectedModel?.description ?: "Выберите модель, чтобы начать.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(messages, key = { it.id }) { message ->
+                            ChatBubble(message)
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
+                    tonalElevation = 2.dp
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Напишите сообщение…") },
+                            maxLines = 5,
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = {}) { Text("＋") }
+                            TextButton(onClick = {}) { Text("▧") }
+                            Text(
+                                "Вложения появятся на следующем этапе",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                enabled = input.isNotBlank(),
+                                onClick = {
+                                    val value = input.trim()
+                                    if (value.isNotEmpty()) {
+                                        messages.add(
+                                            ChatMessage(
+                                                id = System.currentTimeMillis(),
+                                                text = value,
+                                                fromUser = true
+                                            )
+                                        )
+                                        input = ""
+                                    }
+                                }
+                            ) {
+                                Text("↑", color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
 
-        Text(
-            selectedModel?.description ?: "Каталог моделей пуст.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Напишите сообщение…") },
-                maxLines = 4
-            )
-            Button(
-                enabled = input.isNotBlank(),
-                onClick = {
-                    val text = input.trim()
-                    if (text.isNotEmpty()) {
-                        messages.add(ChatMessage(text, true))
-                        messages.add(ChatMessage(
-                            "Интерфейс готов. Локальный движок будет подключён отдельным этапом.",
-                            false
-                        ))
-                        input = ""
-                    }
-                }
-            ) { Text("Отправить") }
+@Composable
+private fun ChatBubble(message: ChatMessage) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Top
+    ) {
+        if (!message.fromUser) {
+            LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = true)
+            Spacer(Modifier.width(8.dp))
         }
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.86f),
+            shape = RoundedCornerShape(20.dp),
+            color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+            else MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Text(
+                message.text,
+                modifier = Modifier.padding(14.dp),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiquidAtom(
+    modifier: Modifier = Modifier,
+    darkTheme: Boolean
+) {
+    val transition = rememberInfiniteTransition(label = "liquid-atom")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "liquid-phase"
+    )
+    val blue = if (darkTheme) Color(0xFF278BFF) else Color(0xFF176FE5)
+    val cyan = Color(0xFF75E5FF)
+    val violet = Color(0xFF8277FF)
+
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * (0.34f + phase * 0.025f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(cyan.copy(alpha = 0.24f), blue.copy(alpha = 0.10f), Color.Transparent),
+                center = center,
+                radius = size.minDimension * 0.52f
+            ),
+            radius = size.minDimension * 0.49f,
+            center = center
+        )
+        val path = Path().apply {
+            moveTo(center.x - radius, center.y)
+            cubicTo(
+                center.x - radius * 0.92f, center.y - radius * (1.35f + phase * 0.12f),
+                center.x + radius * 0.85f, center.y - radius * (1.2f - phase * 0.10f),
+                center.x + radius, center.y
+            )
+            cubicTo(
+                center.x + radius * 0.82f, center.y + radius * (1.25f - phase * 0.12f),
+                center.x - radius * 0.9f, center.y + radius * (1.35f + phase * 0.10f),
+                center.x - radius, center.y
+            )
+            close()
+        }
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(listOf(cyan, blue, violet, cyan)),
+            style = Stroke(width = size.minDimension * 0.055f, cap = StrokeCap.Round)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), cyan, blue)),
+            radius = radius * 0.20f,
+            center = Offset(center.x + radius * 0.12f, center.y - radius * 0.10f)
+        )
     }
 }

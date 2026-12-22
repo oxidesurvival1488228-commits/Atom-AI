@@ -1,0 +1,41 @@
+package com.atomai.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ContextWindowPolicyTest {
+    @Test
+    fun effectiveContextNeverExceedsModelLimit() {
+        assertEquals(2048, ContextWindowPolicy.effectiveContextLength(8192, 2048))
+        assertEquals(1024, ContextWindowPolicy.effectiveContextLength(1024, 4096))
+    }
+
+    @Test
+    fun effectiveContextClampsInvalidValuesToOne() {
+        assertEquals(1, ContextWindowPolicy.effectiveContextLength(0, 4096))
+        assertEquals(1, ContextWindowPolicy.effectiveContextLength(4096, -1))
+    }
+
+    @Test
+    fun tokenEstimateUsesFourCharactersPerToken() {
+        assertEquals(0, ContextWindowPolicy.estimateTokens(""))
+        assertEquals(2, ContextWindowPolicy.estimateTokens("12345678"))
+        assertEquals(2, ContextWindowPolicy.estimateTokens("123456789"))
+    }
+
+    @Test
+    fun rolloverThresholdReservesResponseBudget() {
+        assertEquals(1228, ContextWindowPolicy.rolloverThreshold(2048, 512, 80))
+    }
+
+    @Test
+    fun rolloverThresholdClampsPercentToSafeRange() {
+        assertEquals(768, ContextWindowPolicy.rolloverThreshold(2048, 512, 0))
+        assertEquals(1459, ContextWindowPolicy.rolloverThreshold(2048, 512, 100))
+    }
+
+    @Test
+    fun rolloverThresholdNeverBecomesZeroForTinyContext() {
+        assertEquals(1, ContextWindowPolicy.rolloverThreshold(128, 512, 80))
+    }
+}

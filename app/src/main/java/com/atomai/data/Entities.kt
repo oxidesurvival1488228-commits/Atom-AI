@@ -84,3 +84,14 @@ data class AppSettingsEntity(
     val systemPrompt: String = "",
     val addAppSafetyFilters: Boolean = false
 )
+
+@Entity(tableName = "project_tasks", indices = [Index("projectId"), Index("updatedAt")])
+data class ProjectTaskEntity(
+    @PrimaryKey val id: String,
+    val projectId: String,
+    val title: String,
+    val description: String = "",
+    val isDone: Boolean = false,
+    val createdAt: Long,
+    val updatedAt: Long
+)

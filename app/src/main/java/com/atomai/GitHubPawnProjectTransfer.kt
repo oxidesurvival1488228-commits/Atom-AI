@@ -373,7 +373,9 @@ object GitHubPawnProjectTransfer {
                 require(count < 500) { "Артефакт содержит слишком много файлов." }
                 val path = entry.name.replace('\\', '/')
                 val pathSegments = path.trimEnd('/').split('/')
-                require(!path.startsWith("/") && pathSegments.none { it.isBlank() || it == "." || it == ".." }) {
+                require(path.length <= 1024 && !path.startsWith("/") && pathSegments.all {
+                    it.isNotBlank() && it != "." && it != ".." && it.length <= 255 && it.none { char -> char.isISOControl() }
+                }) {
                     "Артефакт содержит недопустимый путь."
                 }
                 if (entry.isDirectory) {
@@ -395,7 +397,7 @@ object GitHubPawnProjectTransfer {
                     bytes.write(buffer, 0, n)
                 }
                 val existing = findChild(resolver, treeUri, parent, name)
-                if (existing != null) DocumentsContract.deleteDocument(resolver, existing)
+                require(existing == null) { "Артефакт содержит повторяющееся имя файла: $path." }
                 val created = DocumentsContract.createDocument(resolver, parent, mimeFor(name), name)
                     ?: error("Не удалось создать файл результата $name.")
                 resolver.openOutputStream(created, "w")?.use { it.write(bytes.toByteArray()) }

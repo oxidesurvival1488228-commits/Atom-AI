@@ -88,6 +88,34 @@ object AtomPluginRegistry {
 
     fun callableTools(): List<AtomPluginDescriptor> =
         integrations.filter { it.state == AtomIntegrationState.READY }
+
+    fun instructionsForTask(task: String): String {
+        val normalized = task.lowercase()
+        val relevant = when {
+            listOf("3d", "sculta", "модель", "mesh", "glb", "gltf", "stl", "shader", "шейдер").any(normalized::contains) ->
+                integrations.filter { it.category.contains("3D") || it.id == "game-creator" }
+            listOf("игр", "game", "unity", "unreal", "godot").any(normalized::contains) ->
+                integrations.filter { it.id == "game-creator" || it.id == "sculta" }
+            listOf("дизайн", "интерфейс", "ui", "ux", "glass").any(normalized::contains) ->
+                integrations.filter { it.category == "Дизайн" || it.category.contains("визуализация") }
+            else -> emptyList()
+        }
+        if (relevant.isEmpty()) return ""
+        val status = relevant.joinToString("\\n") { plugin ->
+            val availability = when (plugin.state) {
+                AtomIntegrationState.READY -> "CALLABLE"
+                AtomIntegrationState.ADAPTER_REQUIRED -> "NOT CALLABLE — adapter required"
+                AtomIntegrationState.REFERENCE_ONLY -> "REFERENCE ONLY — not an executable tool"
+            }
+            "- ${plugin.name}: $availability. ${plugin.description}"
+        }
+        return """
+            TASK-SPECIFIC INTEGRATION ROUTING
+            The following registry is authoritative for this runtime. Only entries marked CALLABLE may be invoked as tools.
+            Never simulate unavailable integrations or claim that a model was generated, exported or tested without a successful adapter operation.
+            $status
+        """.trimIndent()
+    }
 }
 
 @Composable

@@ -17,7 +17,7 @@ class ProjectBuildInspectorTest {
         val profile = ProjectBuildInspector.inspect(
             listOf("gamemodes/main.pwn", "pawno/include/crmp.inc", "server.cfg")
         ).single()
-        assertEquals("pawn", profile.type)
+        assertEquals("samp", profile.type)
         assertTrue(profile.detectedFiles.contains("pawno/include/crmp.inc"))
         assertTrue(profile.detectedFiles.contains("server.cfg"))
         assertTrue(profile.note.contains("runtime"))

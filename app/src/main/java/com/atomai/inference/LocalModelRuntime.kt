@@ -49,6 +49,7 @@ class LocalModelRuntime(context: Context) {
     private var conversation: Conversation? = null
     private var loadedPath: String? = null
     private var loadedSupportsImages: Boolean = false
+    private var loadedThreads: Int = 0
 
     private val mutableState = MutableStateFlow(ModelRuntimeState())
     val state: StateFlow<ModelRuntimeState> = mutableState.asStateFlow()
@@ -57,10 +58,11 @@ class LocalModelRuntime(context: Context) {
         modelPath: String,
         systemPrompt: String,
         temperature: Float,
-        supportsImages: Boolean
+        supportsImages: Boolean,
+        threads: Int
     ): Result<Unit> = withContext(dispatcher) {
         mutex.withLock {
-            if (loadedPath == modelPath && loadedSupportsImages == supportsImages && engine != null && conversation != null) {
+            if (loadedPath == modelPath && loadedSupportsImages == supportsImages && loadedThreads == threads && engine != null && conversation != null) {
                 return@withLock Result.success(Unit)
             }
             releaseCurrent()
@@ -95,8 +97,8 @@ class LocalModelRuntime(context: Context) {
                     val candidate = Engine(
                         EngineConfig(
                             modelPath = file.absolutePath,
-                            backend = Backend.CPU(),
-                            visionBackend = if (supportsImages) Backend.CPU() else null,
+                            backend = Backend.CPU(threadCount = threads),
+                            visionBackend = if (supportsImages) Backend.CPU(threadCount = threads) else null,
                             cacheDir = appContext.cacheDir.absolutePath
                         )
                     )
@@ -125,6 +127,7 @@ class LocalModelRuntime(context: Context) {
                 conversation = newConversation
                 loadedPath = file.absolutePath
                 loadedSupportsImages = supportsImages
+                loadedThreads = threads
                 mutableState.value = ModelRuntimeState(
                     ready = true,
                     modelPath = file.absolutePath,
@@ -228,6 +231,7 @@ class LocalModelRuntime(context: Context) {
         engine = null
         loadedPath = null
         loadedSupportsImages = false
+        loadedThreads = 0
         mutableState.value = ModelRuntimeState()
     }
 }

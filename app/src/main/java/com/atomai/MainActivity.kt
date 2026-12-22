@@ -1128,7 +1128,7 @@ private fun ChatScreen(
                                             val systemPrompt = listOf(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
-                                                taskPlan.systemInstructions,
+                                                taskPlan.systemInstructions,\n                                                AtomPluginRegistry.instructionsForTask(value),
                                                 AtomToolEngine.systemInstructions(),
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
                                                 skillSelection?.instructions.orEmpty(),
@@ -1211,7 +1211,7 @@ private fun ChatScreen(
                                                     val architectSystemPrompt = listOf(
                                                         appSettings.systemPrompt,
                                                         projectInstructions,
-                                                        taskPlan.systemInstructions,
+                                                        taskPlan.systemInstructions,\n                                                AtomPluginRegistry.instructionsForTask(value),
                                                         AtomToolEngine.systemInstructions(),
                                                         AtomCodeAgents.architectInstructions(),
                                                         if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",

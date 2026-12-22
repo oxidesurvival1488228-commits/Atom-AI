@@ -159,7 +159,7 @@ class AgentOrchestratorTest {
     @Test
     fun threeDimensionalModelingUsesDedicatedRoute() {
         val plan = AgentOrchestrator.plan(
-            task = "Создай процедурную 3D модель и экспортируй её в GLB через Sculta",
+            task = "Создай процедурную 3D модель и подготовь экспорт в GLB",
             projectId = null,
             projectInstructions = ""
         )

@@ -10,9 +10,10 @@ import androidx.room.RoomDatabase
         MessageEntity::class,
         AttachmentEntity::class,
         MemorySnapshotEntity::class,
-        AppSettingsEntity::class
+        AppSettingsEntity::class,
+        ProjectTaskEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AtomDatabase : RoomDatabase() {
@@ -22,4 +23,5 @@ abstract class AtomDatabase : RoomDatabase() {
     abstract fun attachmentDao(): AttachmentDao
     abstract fun memoryDao(): MemoryDao
     abstract fun settingsDao(): SettingsDao
+    abstract fun projectTaskDao(): ProjectTaskDao
 }

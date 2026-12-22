@@ -77,6 +77,7 @@ class AtomToolEngine(
                 "project.inspect_build" -> inspectBuild()
                 "project.build_dispatch" -> dispatchProjectBuild(call.arguments)
                 "project.build_status" -> projectBuildStatus()
+                "project.build_download_artifact" -> downloadBuildArtifact()
                 "project.propose_edit" -> proposeEdit(call.arguments)
                 "project.propose_create" -> proposeCreate(call.arguments)
                 "project.list_backups" -> listBackups(call.arguments.optString("file_id"))
@@ -117,6 +118,14 @@ class AtomToolEngine(
                 .toString()) },
             onFailure = { failure(it.message ?: "Не удалось загрузить проект и запустить GitHub Actions.") }
         )
+    }
+
+    private suspend fun downloadBuildArtifact(): AtomToolResult {
+        if (!allowBuildActions) return failure("Скачивание артефактов доступно только исполнителю Atom.")
+        val treeUri = AtomGitHubBuildClient.loadProjectTreeUri(appContext)?.let { android.net.Uri.parse(it) }
+            ?: return failure("Сначала выберите папку проекта в настройках облачной сборки.")
+        val result = AtomProjectCloudTransfer.downloadLatestArtifact(appContext, treeUri)
+        return result.fold(::success) { failure(it.message ?: "Не удалось скачать артефакт облачной сборки.") }
     }
 
     private suspend fun projectBuildStatus(): AtomToolResult {
@@ -428,7 +437,7 @@ class AtomToolEngine(
                 - project.search_files: arguments {"query":"..."}; searches supported text files.
                 - project.inspect_build: arguments {}; detects project build systems and reports command examples without executing them.
                 - project.build_dispatch: arguments {"profile":"auto|android|gradle|maven|cmake|node"}; uploads the currently selected SAF project folder as a snapshot to a new branch of the configured public GitHub repository, then dispatches a cloud build for that branch. Use only when the user explicitly asks to build/compile/package. The selected folder must be configured in Atom Settings; the source folder is read-only and never modified.
-                - project.build_status: arguments {}; returns the latest universal cloud build status and Actions URL.
+                - project.build_status: arguments {}; returns the latest universal cloud build status, artifact metadata, and failure logs.\n                - project.build_download_artifact: arguments {}; downloads the latest successful build artifact and safely extracts it into the selected SAF project folder. Use only when the user explicitly asks to download/get the build result.
                 - project.propose_edit: arguments {"file_id":"...","summary":"...","content":"complete replacement text"}; stages a replacement for a text file in the active project. User approval is mandatory before writing.
                 - project.propose_create: arguments {"path":"relative/path/File.kt","summary":"...","content":"complete file text"}; stages a new text file in the active project. User approval is mandatory before creating it.
                 - project.list_backups: arguments {"file_id":"..."}; lists backups for one active-project file.

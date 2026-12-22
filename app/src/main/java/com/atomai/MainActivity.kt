@@ -164,7 +164,8 @@ class MainActivity : ComponentActivity() {
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
         val preferences = getSharedPreferences("atom-ai-ui", MODE_PRIVATE)
-        val initialThemeMode = preferences.getString("themeMode", "light") ?: "light"
+        val savedThemeMode = preferences.getString("themeMode", "light") ?: "light"
+        val initialThemeMode = if (savedThemeMode == "black") "light" else savedThemeMode
         val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
         val initialSetupComplete = preferences.getBoolean("initialModelSetupComplete", false)
         setContent { AtomAiApp(models, repository, initialThemeMode, initialModelId, initialSetupComplete) }
@@ -448,7 +449,8 @@ private fun ChatScreen(
     var showHistory by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showModels by remember { mutableStateOf(!initialSetupComplete) }
+    var setupComplete by remember { mutableStateOf(initialSetupComplete) }
+    var showModels by remember { mutableStateOf(!setupComplete) }
     var showLauncherStudio by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeChatId) {
@@ -752,6 +754,7 @@ private fun ChatScreen(
                     onSelectModel = { modelId ->
                         selectedModel = models.firstOrNull { it.id == modelId }
                         context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("initialModelSetupComplete", true).apply()
+                        setupComplete = true
                         if (modelId == "atom-code") showProjects = true
                         activeChatId?.let { chatId ->
                             scope.launch { repository.updateChatModel(chatId, modelId) }
@@ -760,7 +763,7 @@ private fun ChatScreen(
                         showModels = false
                     },
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    firstRun = !initialSetupComplete
+                    firstRun = !setupComplete
                 )
                 showLauncherStudio -> LauncherStudioScreen(modifier = Modifier.fillMaxSize().padding(innerPadding))
                 showSettings -> SettingsScreen(

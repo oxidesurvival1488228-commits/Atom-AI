@@ -2,6 +2,7 @@ package com.atomai
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -32,6 +33,13 @@ import androidx.compose.ui.unit.sp
  * and motion that communicates state rather than decorating it.
  */
 object AtomDesignTokens {
+    // Purposeful motion tokens inspired by Emil Kowalski's interaction principles.
+    val MotionFastMs = 140
+    val MotionStandardMs = 220
+    val MotionDrawerMs = 320
+    val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+    val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
+
     // New Atom identity: warm paper, ink, and a restrained vermilion signal.
     val Night = Color(0xFF11110F)
     val NightElevated = Color(0xFF24231F)
@@ -101,11 +109,11 @@ fun AtomPanel(
     Surface(
         modifier = modifier.animateContentSize(),
         shape = AtomDesignTokens.panelShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, outline.copy(alpha = 0.72f)),
-        tonalElevation = 1.dp,
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, outline.copy(alpha = 0.58f)),
+        tonalElevation = 2.dp,
+        shadowElevation = 3.dp
     ) {
         content()
     }

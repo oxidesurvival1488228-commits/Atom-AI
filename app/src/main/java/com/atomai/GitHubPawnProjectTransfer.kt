@@ -34,7 +34,7 @@ object GitHubPawnProjectTransfer {
     data class SourceFile(val path: String, val bytes: ByteArray)
 
     fun supportedSource(path: String): Boolean {
-        val clean = path.replace('\\\\', '/')
+        val clean = path.replace('\\', '/')
         val ext = clean.substringAfterLast('.', "").lowercase()
         return ext in SOURCE_EXTENSIONS && clean.split('/').none { it == ".git" || it == "node_modules" }
     }
@@ -358,7 +358,7 @@ object GitHubPawnProjectTransfer {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 require(count < 500) { "Артефакт содержит слишком много файлов." }
-                val path = entry.name.replace('\\\\', '/')
+                val path = entry.name.replace('\\', '/')
                 require(!path.startsWith("/") && path.split('/').none { it == ".." }) {
                     "Артефакт содержит недопустимый путь."
                 }

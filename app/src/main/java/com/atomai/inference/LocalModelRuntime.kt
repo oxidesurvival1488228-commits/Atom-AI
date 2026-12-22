@@ -74,7 +74,7 @@ class LocalModelRuntime(context: Context) {
                 temperature = temperature.toDouble()
             )
 
-            val initialized = runCatching {
+            val initialized: Result<Pair<Engine, String>> = try {
                 val candidate = Engine(
                     EngineConfig(
                         modelPath = file.absolutePath,
@@ -83,18 +83,23 @@ class LocalModelRuntime(context: Context) {
                     )
                 )
                 candidate.initialize()
-                candidate
-            }.map { it to "GPU" }.recoverCatching {
-                val candidate = Engine(
-                    EngineConfig(
-                        modelPath = file.absolutePath,
-                        backend = Backend.CPU(),
-                        cacheDir = appContext.cacheDir.absolutePath
+                Result.success(candidate to "GPU")
+            } catch (gpuError: Exception) {
+                try {
+                    val candidate = Engine(
+                        EngineConfig(
+                            modelPath = file.absolutePath,
+                            backend = Backend.CPU(),
+                            cacheDir = appContext.cacheDir.absolutePath
+                        )
                     )
-                )
-                candidate.initialize()
-                candidate
-            }.map { it to "CPU" }
+                    candidate.initialize()
+                    Result.success(candidate to "CPU")
+                } catch (cpuError: Exception) {
+                    cpuError.addSuppressed(gpuError)
+                    Result.failure(cpuError)
+                }
+            }
 
             val pair = initialized.getOrElse { error ->
                 val message = error.message ?: "Не удалось инициализировать LiteRT-LM."

@@ -93,21 +93,21 @@ fun SkillLibraryScreen(modifier: Modifier = Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("НАВЫКИ", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
-                    Text("\${catalog.count { it.isAgentSkill }}", style = MaterialTheme.typography.headlineSmall)
+                    Text("${catalog.count { it.isAgentSkill }}", style = MaterialTheme.typography.headlineSmall)
                     Text("Agent Skills", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("КАТАЛОГ", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
-                    Text("\${catalog.size}", style = MaterialTheme.typography.headlineSmall)
+                    Text("${catalog.size}", style = MaterialTheme.typography.headlineSmall)
                     Text("записей", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("ИСТОЧНИКИ", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
-                    Text("\${catalog.map { it.source }.distinct().size}", style = MaterialTheme.typography.headlineSmall)
+                    Text("${catalog.map { it.source }.distinct().size}", style = MaterialTheme.typography.headlineSmall)
                     Text("подключено", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

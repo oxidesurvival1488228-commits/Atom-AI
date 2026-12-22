@@ -296,7 +296,7 @@ class AtomRepository(private val database: AtomDatabase) {
         )
 
         val sourceStillExists = database.withTransaction {
-            if (database.chatDao().getChat(sourceChatId) == null) {
+            if (database.chatDao().getChat(sourceChatId) != source) {
                 false
             } else {
                 database.chatDao().upsert(nextChat)
@@ -372,7 +372,7 @@ class AtomRepository(private val database: AtomDatabase) {
             val currentMessages = database.messageDao().getMessages(chatId)
             // Summarization can take time. Never attach a stale handoff to a
             // deleted or concurrently modified source conversation.
-            if (currentChat == null || currentMessages.map { it.id } != messages.map { it.id }) {
+            if (currentChat != chat || currentMessages.map { it.id } != messages.map { it.id }) {
                 false
             } else {
                 database.memoryDao().upsert(snapshot)

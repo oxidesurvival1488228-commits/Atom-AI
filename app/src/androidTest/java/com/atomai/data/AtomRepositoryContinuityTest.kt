@@ -64,6 +64,28 @@ class AtomRepositoryContinuityTest {
     }
 
     @Test
+    fun rolloverAbortsIfSourceChatChangesDuringSummarization() = runBlocking {
+        val chat = repository.createChat("Исходный чат", "atom-mini")
+        repository.saveMessage(chat.id, "assistant", "Предыдущий ответ")
+        repository.saveMessage(chat.id, "user", "Продолжи")
+
+        val result = repository.rolloverIfNeeded(
+            chatId = chat.id,
+            settings = AppSettingsEntity(contextLength = 64, rolloverThresholdPercent = 50),
+            summarizer = MemorySummarizer { _, _ ->
+                repository.updateChatModel(chat.id, "atom-code")
+                "Сводка"
+            },
+            reservedResponseTokens = 1
+        )
+
+        assert(result is RolloverResult.Failed)
+        assertEquals("atom-code", repository.getChat(chat.id)?.modelId)
+        assertNull(database.memoryDao().latest("CHAT", chat.id))
+        assertEquals(1, repository.getMessages(chat.id).size + 1)
+    }
+
+    @Test
     fun latestMemoryUsesInsertionOrderWhenTimestampsMatch() = runBlocking {
         val timestamp = System.currentTimeMillis()
         val first = MemorySnapshotEntity("memory-first", "CHAT", "chat-1", "Старая", null, 2, timestamp)

@@ -380,7 +380,9 @@ class AtomToolEngine(
                 You may inspect imported files and the active project. Tools are scoped to the current chat/project:
                 - project.list_files: arguments {}. Lists files attached to this chat and active project, with file_id values.
                 - project.read_file: arguments {"file_id":"..."}; reads one supported text file (maximum 512 KB).
-                - project.search_files: arguments {"query":"..."}; searches supported text files.\n                - project.propose_edit: arguments {"file_id":"...","summary":"...","content":"complete replacement text"}; stages a replacement for a text file in the active project. User approval is mandatory before writing.
+                - project.search_files: arguments {"query":"..."}; searches supported text files.
+                - project.inspect_build: arguments {}; detects project build systems and reports command examples without executing them.
+                - project.propose_edit: arguments {"file_id":"...","summary":"...","content":"complete replacement text"}; stages a replacement for a text file in the active project. User approval is mandatory before writing.
                 - project.propose_create: arguments {"path":"relative/path/File.kt","summary":"...","content":"complete file text"}; stages a new text file in the active project. User approval is mandatory before creating it.
                 - project.list_backups: arguments {"file_id":"..."}; lists backups for one active-project file.
                 - project.propose_restore: arguments {"file_id":"...","backup_name":"...bak"}; stages restoring a listed backup. User approval is mandatory.

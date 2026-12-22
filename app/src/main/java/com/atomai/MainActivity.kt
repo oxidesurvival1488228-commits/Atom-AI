@@ -153,6 +153,9 @@ private fun ChatScreen(
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var showProjects by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     val messageFlow = remember(activeChatId) {
         activeChatId?.let { repository.observeMessages(it) } ?: flowOf<List<MessageEntity>>(emptyList())
@@ -182,19 +185,31 @@ private fun ChatScreen(
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
                     selected = !showProjects,
-                    onClick = { activeChatId = null; showProjects = false },
+                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("▦  Проекты") },
                     selected = showProjects,
-                    onClick = { showProjects = true },
+                    onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("◷  История чатов") },
-                    selected = false,
-                    onClick = {},
+                    selected = showHistory,
+                    onClick = { showHistory = true; showProjects = false; showLibrary = false; showSettings = false },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("▤  Библиотека файлов") },
+                    selected = showLibrary,
+                    onClick = { showLibrary = true; showProjects = false; showHistory = false; showSettings = false },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("⚙  Настройки") },
+                    selected = showSettings,
+                    onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -212,12 +227,6 @@ private fun ChatScreen(
                     Switch(checked = darkTheme, onCheckedChange = onThemeChange)
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    "Настройки и дополнительные функции появятся в следующих этапах.",
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     ) {
@@ -285,7 +294,7 @@ private fun ChatScreen(
                         }
                     },
                     actions = {
-                        TextButton(onClick = { activeChatId = null; showProjects = false }) {
+                        TextButton(onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false }) {
                             Text("＋", style = MaterialTheme.typography.titleLarge)
                         }
                     }
@@ -293,13 +302,28 @@ private fun ChatScreen(
             },
             containerColor = Color.Transparent
         ) { innerPadding ->
-            if (showProjects) {
-                ProjectsScreen(
+            when {
+                showProjects -> ProjectsScreen(
                     repository = repository,
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    onOpenChat = { chatId -> activeChatId = chatId; showProjects = false }
+                    onOpenChat = { chatId -> activeChatId = chatId; showProjects = false; showHistory = false; showLibrary = false; showSettings = false }
                 )
-            } else Column(
+                showHistory -> ChatHistoryScreen(
+                    repository = repository,
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    onOpenChat = { chatId -> activeChatId = chatId; showHistory = false }
+                )
+                showLibrary -> FileLibraryScreen(
+                    repository = repository,
+                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                )
+                showSettings -> SettingsScreen(
+                    repository = repository,
+                    darkTheme = darkTheme,
+                    onThemeChange = onThemeChange,
+                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                )
+                else -> Column(
                 modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -389,6 +413,7 @@ private fun ChatScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

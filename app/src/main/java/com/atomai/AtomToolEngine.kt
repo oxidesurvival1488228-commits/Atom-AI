@@ -220,7 +220,6 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 "project.build_dispatch" -> dispatchProjectBuild(call.arguments)
                 "project.build_status" -> projectBuildStatus()
                 "project.build_download_artifact" -> downloadBuildArtifact()
-                "sculta.generate_glb" -> generateScultaGlb(call.arguments)
                 "project.propose_edit" -> proposeEdit(call.arguments)
                 "project.propose_create" -> proposeCreate(call.arguments)
                 "project.list_backups" -> listBackups(call.arguments.optString("file_id"))
@@ -235,44 +234,6 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
     }
 
 
-
-    private suspend fun generateScultaGlb(arguments: JSONObject): AtomToolResult {
-        if (!allowWriteProposals) return failure("Sculta generation is available only to the task executor, not the read-only planner.")
-        val serverUrl = ScultaBridgeClient.configuredServerUrl(appContext)
-            ?: return failure("Sculta server не настроен. Откройте Atom Studio · 3D, укажите приватный HTTPS endpoint и проверьте соединение.")
-        val code = arguments.optString("code")
-        if (code.isBlank() || code.length > 64_000) {
-            return failure("Поле code должно содержать Sculta-Pipe сценарий длиной от 1 до 64 000 символов.")
-        }
-        val exported = ScultaBridgeClient.exportGlb(serverUrl, code)
-        val outputDirectory = File(appContext.filesDir, "sculta/generated")
-        if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
-            return failure("Не удалось создать внутреннюю папку для 3D-артефактов.")
-        }
-        val output = File(outputDirectory, "atom-model-${UUID.randomUUID()}.glb")
-        output.writeBytes(exported.bytes)
-        val previewBytes = runCatching { ScultaBridgeClient.exportPreviewPng(serverUrl, code) }.getOrNull()
-        val previewFile = previewBytes?.let { bytes ->
-            val previewDirectory = File(appContext.filesDir, "sculta/previews")
-            if (!previewDirectory.exists() && !previewDirectory.mkdirs()) null
-            else File(previewDirectory, "atom-preview-${UUID.randomUUID()}.png").also { it.writeBytes(bytes) }
-        }
-        return success(
-            JSONObject()
-                .put("status", "generated")
-                .put("file_name", output.name)
-                .put("internal_path", output.absolutePath)
-                .put("preview_path", previewFile?.absolutePath ?: JSONObject.NULL)
-                .put("size_bytes", exported.bytes.size)
-                .put("watertight", exported.watertight)
-                .put("non_manifold_edges", exported.nonManifoldEdges)
-                .put("vertices", exported.vertices)
-                .put("faces", exported.faces)
-                .put("elapsed_ms", exported.elapsedMs)
-                .put("next_step", "Откройте Atom Studio · 3D и сохраните созданный GLB в выбранное пользователем место.")
-                .toString()
-        )
-    }
 
     private suspend fun dispatchProjectBuild(arguments: JSONObject): AtomToolResult {
         if (!allowBuildActions || !allowBuildDispatch) {
@@ -679,7 +640,6 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 - project.inspect_build: arguments {}; detects project build systems and reports command examples without executing them.
                 - project.build_dispatch: arguments {"profile":"auto|android|gradle|maven|cmake|node"}; uploads the currently selected SAF project folder as a snapshot to a new branch of the configured public GitHub repository, then dispatches a cloud build for that branch. Use only when the user explicitly asks to build/compile/package. The selected folder must be configured in Atom Settings; the source folder is read-only and never modified.
                 - project.build_status: arguments {}; returns the latest universal cloud build status, artifact metadata, and failure logs.\n                - project.build_download_artifact: arguments {}; downloads the latest successful build artifact and safely extracts it into the selected SAF project folder. Use only when the user explicitly asks to download/get the build result.
-                - sculta.generate_glb: arguments {"code":"Sculta-Pipe script"}; runs strict geometry validation on the privately configured HTTPS Sculta server and saves a GLB into Atom's private generated-artifacts folder. Use only for explicit 3D model creation tasks. The user can export it from Atom Studio · 3D. Never fabricate success if the tool returns an error.
                 - project.propose_edit: arguments {"file_id":"...","summary":"...","content":"complete replacement text"}; stages a replacement for a text file in the active project. User approval is mandatory before writing.
                 - project.propose_create: arguments {"path":"relative/path/File.kt","summary":"...","content":"complete file text"}; stages a new text file in the active project. User approval is mandatory before creating it.
                 - project.list_backups: arguments {"file_id":"..."}; lists backups for one active-project file.

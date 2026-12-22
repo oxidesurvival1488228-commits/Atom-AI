@@ -406,6 +406,25 @@ private fun ChatScreen(
             }
         }
     }
+    LaunchedEffect(activeChatId) {
+        pendingEditQueue.clear()
+        pendingEditEngine = null
+        val chatId = activeChatId ?: return@LaunchedEffect
+        val chat = repository.getChat(chatId) ?: return@LaunchedEffect
+        val restoredEngine = AtomToolEngine(
+            context = context,
+            repository = repository,
+            projectId = chat.projectId,
+            chatId = chatId,
+            allowWriteProposals = true
+        )
+        val restoredProposals = restoredEngine.getPendingEdits()
+        if (restoredProposals.isNotEmpty()) {
+            pendingEditEngine = restoredEngine
+            pendingEditQueue.addAll(restoredProposals)
+            runtime.reportStatus("Восстановлено предложений изменений: ${restoredProposals.size}. Проверьте их перед применением.")
+        }
+    }
     val messageFlow = remember(activeChatId) {
         activeChatId?.let { repository.observeMessages(it) } ?: flowOf<List<MessageEntity>>(emptyList())
     }
@@ -1104,8 +1123,9 @@ private fun ChatScreen(
     if (nextPendingEdit != null) {
         AlertDialog(
             onDismissRequest = {
-                pendingEditEngine?.discardPendingEdit(nextPendingEdit.id)
-                pendingEditQueue.removeAt(0)
+                runCatching { pendingEditEngine?.discardPendingEdit(nextPendingEdit.id) }
+                    .onSuccess { pendingEditQueue.removeAt(0) }
+                    .onFailure { runtime.reportError("Не удалось отклонить предложение: ${it.message}. Оно останется сохранённым.") }
             },
             title = { Text("Проверка изменения файла") },
             text = {
@@ -1151,9 +1171,14 @@ private fun ChatScreen(
                 TextButton(
                     enabled = !applyingEdit,
                     onClick = {
-                        pendingEditEngine?.discardPendingEdit(nextPendingEdit.id)
-                        pendingEditQueue.removeAt(0)
-                        if (pendingEditQueue.isEmpty()) pendingEditEngine = null
+                        runCatching { pendingEditEngine?.discardPendingEdit(nextPendingEdit.id) }
+                            .onSuccess {
+                                pendingEditQueue.removeAt(0)
+                                if (pendingEditQueue.isEmpty()) pendingEditEngine = null
+                            }
+                            .onFailure {
+                                runtime.reportError("Не удалось отклонить предложение: ${it.message}. Оно останется сохранённым.")
+                            }
                     }
                 ) { Text("Отклонить") }
             }

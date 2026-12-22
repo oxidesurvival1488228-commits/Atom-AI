@@ -29,6 +29,10 @@ enum class AgentDomain(val title: String, val workflow: String) {
         "Разработка игр",
         "Определить движок и платформы, разделить игровой код, ресурсы, сетевую часть и сборку."
     ),
+    THREE_D(
+        "3D и процедурная графика",
+        "Определить формат сцены и целевую платформу; выбрать геометрию, материалы, рендеринг и экспорт через подключённые адаптеры. Не считать Sculta полноценным игровым движком."
+    ),
     WORLD_ASSETS(
         "Карты и игровые ресурсы",
         "Сначала определить формат, версию и происхождение ресурсов; затем выбрать совместимый импортёр, редактор и упаковщик."
@@ -70,6 +74,7 @@ object AgentOrchestrator {
         AgentDomain.LAUNCHER to listOf("лаунчер", "launcher", "клиент", "обновлени", "установщик"),
         AgentDomain.ANDROID to listOf("android", "андроид", "jetpack compose", "kotlin", "manifest", "gradle android"),
         AgentDomain.SERVER to listOf("сервер", "server", "backend", "база данных", "mysql", "postgres", "api", "linux", "деплой", "deploy"),
+        AgentDomain.THREE_D to listOf("3d", "three.js", "threejs", "sculta", "скульта", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
         AgentDomain.GAME to listOf("игр", "unity", "unreal", "godot", "game", "игров", "multiplayer", "мультиплеер", "движок"),
         AgentDomain.BUILD to listOf("собер", "компил", "build", "compile", "gradle", "apk", "aab", "release"),
         AgentDomain.TESTING to listOf("тест", "провер", "ошибк", "debug", "отлад", "диагност"),

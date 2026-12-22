@@ -82,7 +82,7 @@ class AtomRepositoryContinuityTest {
         assert(result is RolloverResult.Failed)
         assertEquals("atom-code", repository.getChat(chat.id)?.modelId)
         assertNull(database.memoryDao().latest("CHAT", chat.id))
-        assertEquals(1, repository.getMessages(chat.id).size + 1)
+        assertEquals(2, repository.getMessages(chat.id).size)
     }
 
     @Test

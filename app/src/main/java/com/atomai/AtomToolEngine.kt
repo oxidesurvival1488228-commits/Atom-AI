@@ -333,9 +333,29 @@ class AtomToolEngine(
                 if (backup?.isFile == true) backup.copyTo(target, overwrite = true)
                 throw error
             }
+            val relativePath = target.relativeTo(root).invariantSeparatorsPath
+            val selectedTree = AtomGitHubBuildClient.loadProjectTreeUri(appContext)
+                ?.let { android.net.Uri.parse(it) }
+            val syncResult = if (selectedTree != null) {
+                AtomProjectCloudTransfer.syncApprovedProjectFile(
+                    context = appContext,
+                    treeUri = selectedTree,
+                    projectRoot = root,
+                    relativePath = relativePath
+                )
+            } else {
+                Result.failure(IllegalStateException("Папка облачной сборки не выбрана; синхронизация пропущена."))
+            }
             pendingEdits.remove(proposalId)
-            if (proposal.isNewFile) "Создан файл " + proposal.fileName + " после подтверждения."
-            else "Файл " + proposal.fileName + " обновлён после подтверждения. Резервная копия: " + backup!!.relativeTo(root).path
+            val localMessage = if (proposal.isNewFile) {
+                "Создан файл ${proposal.fileName} после подтверждения."
+            } else {
+                "Файл ${proposal.fileName} обновлён после подтверждения. Резервная копия: ${backup!!.relativeTo(root).path}."
+            }
+            localMessage + " " + syncResult.fold(
+                onSuccess = { it + " Следующая облачная сборка сможет использовать это изменение." },
+                onFailure = { "ВНИМАНИЕ: локальное изменение применено, но синхронизация с папкой облачной сборки не удалась: ${it.message}. Повторите синхронизацию вручную перед сборкой." }
+            )
         }
     }
 

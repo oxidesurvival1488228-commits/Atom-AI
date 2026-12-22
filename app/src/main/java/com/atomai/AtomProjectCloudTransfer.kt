@@ -92,7 +92,8 @@ object AtomProjectCloudTransfer {
                 while (cursor.moveToNext()) {
                     val id = cursor.getString(idColumn)
                     val name = cursor.getString(nameColumn) ?: continue
-                    if (name.startsWith(".") || name in IGNORED_DIRS) continue
+                    if (name in IGNORED_DIRS || name == ".env" || name.startsWith(".env.") ||
+                        name in setOf(".npmrc", ".pypirc", ".netrc", "id_rsa", "id_ed25519")) continue
                     require(name != "." && name != ".." && !name.contains('/') && !name.contains('\\')) {
                         "В проекте найдено имя файла с недопустимыми символами."
                     }
@@ -165,7 +166,6 @@ object AtomProjectCloudTransfer {
         val baseReference = api("GET", "$repoPath/git/ref/$encodedRef", token)
         val baseCommitSha = baseReference.getJSONObject("object").getString("sha")
         val baseCommit = api("GET", "$repoPath/git/commits/$baseCommitSha", token)
-        val baseTree = baseCommit.getJSONObject("tree").getString("sha")
         val treeItems = JSONArray()
 
         files.forEachIndexed { index, file ->
@@ -189,7 +189,7 @@ object AtomProjectCloudTransfer {
 
         val tree = api(
             "POST", "$repoPath/git/trees", token,
-            JSONObject().put("base_tree", baseTree).put("tree", treeItems)
+            JSONObject().put("tree", treeItems)
         )
         val commit = api(
             "POST", "$repoPath/git/commits", token,

@@ -33,12 +33,12 @@ class ContextWindowPolicyTest {
 
     @Test
     fun continuitySplitPreservesAllTextAndPrefersLineBoundaries() {
-        val source = "user: first message\\nassistant: answer\\nuser: third message\\n"
+        val source = "user: first message\nassistant: answer\nuser: third message\n"
         val chunks = ContextWindowPolicy.splitContinuityText(source, 24)
 
         assertEquals(source, chunks.joinToString(""))
         assert(chunks.all { it.length <= 24 })
-        assert(chunks.dropLast(1).all { it.endsWith("\\n") })
+        assert(chunks.dropLast(1).all { it.endsWith("\n") })
     }
 
     @Test

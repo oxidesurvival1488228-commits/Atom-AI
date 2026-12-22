@@ -36,7 +36,7 @@ object ContextWindowPolicy {
                 chunks += text.substring(start)
                 break
             }
-            val newline = text.lastIndexOf('\\n', hardEnd - 1, start + 1)
+            val newline = text.lastIndexOf('\n', hardEnd - 1)
             val end = if (newline >= start) newline + 1 else hardEnd
             chunks += text.substring(start, end)
             start = end

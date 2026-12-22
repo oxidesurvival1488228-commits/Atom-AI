@@ -242,12 +242,6 @@ private fun ChatScreen(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text(
-                    "Локальный ИИ-ассистент",
-                    modifier = Modifier.padding(start = 24.dp, bottom = 24.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels,
@@ -325,11 +319,6 @@ private fun ChatScreen(
                                         Text("  ▾", color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
-                                Text(
-                                    "Локальный режим",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                             DropdownMenu(
                                 expanded = modelMenuExpanded,
@@ -340,11 +329,6 @@ private fun ChatScreen(
                                         text = {
                                             Column {
                                                 Text(model.name, fontWeight = FontWeight.SemiBold)
-                                                Text(
-                                                    model.baseModel,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
                                             }
                                         },
                                         onClick = {

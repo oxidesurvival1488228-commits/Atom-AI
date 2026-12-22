@@ -110,20 +110,22 @@ No project license has been added. All third-party model and library terms remai
 - Proposals are staged in memory and shown in an in-app approval dialog with before/after previews. No project file is changed before the user explicitly approves.
 - Only active-project files are writable; chat-only attachments and binary assets remain read-only.
 - On approval, Atom verifies that the original file has not changed since the proposal was created, creates a timestamped backup under `.atom-backups`, then applies the replacement.
-- The planner role cannot stage edits. The executor cannot bypass the user approval dialog.
+- The Executor can also stage new text files with `project.propose_create`; relative paths are constrained to the active project, existing paths are rejected, and parent folders are created only after approval.
+- The planner role cannot stage edits or file creation. The executor cannot bypass the user approval dialog.
 - Current limits: text files up to 512 KiB, complete-file replacement rather than line-based patching, and one active in-memory proposal queue. Pending proposals are not durable across app process death.
 - No terminal, shell, compiler, APK rebuild/signing, or cloud build worker is connected yet.
 
 ## Atom Tool Engine (first executable tools)
 
-The regular chat now uses a bounded tool-call loop over the same local-model conversation. Inspection tools are read-only; the Executor can stage project-file replacements for explicit user approval:
+The regular chat now uses a bounded tool-call loop over the same local-model conversation. The Executor can inspect files and stage changes for explicit user approval:
 
 - `project.list_files` — lists files imported into the current chat and its active project.
 - `project.read_file` — reads supported text files by attachment ID (512 KB per file).
 - `project.search_files` — searches supported text files with bounded scan size and result count.\n- `project.propose_edit` — stages a complete replacement for an active-project text file; the app previews it and requires explicit approval before writing.
+- `project.propose_create` — stages a new supported text file at a relative path inside the active project; the app requires approval before creating it.
 - Tool access is restricted to the app-private directory assigned to the current chat/project; canonical-path checks prevent path traversal and access to unrelated files.
 - Tool calls use a structured `<atom_tool_call>...` marker and are executed by the application, not by shell or model-generated code.
 - A maximum of four tool calls is allowed per user request. File contents are treated as untrusted data.
 - The same chat pipeline is used regardless of whether the user thinks of the task as general assistance or coding work.
 
-Not implemented yet: file creation/deletion, line-based patching, shell/terminal execution, compilers, APK patching/signing, game asset format adapters, cloud build workers, Git operations, or deployment. The current tool engine does not execute arbitrary project scripts.
+Not implemented yet: file deletion, line-based patching, shell/terminal execution, compilers, APK patching/signing, game asset format adapters, cloud build workers, Git operations, or deployment. The current tool engine does not execute arbitrary project scripts.

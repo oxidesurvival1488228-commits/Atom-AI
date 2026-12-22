@@ -246,19 +246,22 @@ object AtomProjectCloudTransfer {
         val parentId = DocumentsContract.getDocumentId(parent)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
         var existingFile: Uri? = null
+        var existingSize: Long? = null
         var conflictingDirectory = false
         resolver.query(
             children,
             arrayOf(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE
             ),
             null, null, null
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
             while (cursor.moveToNext()) {
                 if (cursor.getString(nameColumn) == fileName) {
                     val documentUri = DocumentsContract.buildDocumentUriUsingTree(
@@ -268,6 +271,7 @@ object AtomProjectCloudTransfer {
                         conflictingDirectory = true
                     } else {
                         existingFile = documentUri
+                        existingSize = if (cursor.isNull(sizeColumn)) null else cursor.getLong(sizeColumn)
                     }
                 }
             }
@@ -283,6 +287,9 @@ object AtomProjectCloudTransfer {
             val current = existingFile ?: error(
                 "В выбранной папке не найден исходный файл $relativePath. Выберите папку, из которой был импортирован проект."
             )
+            require(existingSize != null && existingSize <= MAX_FILE_BYTES) {
+                "Не удалось безопасно проверить размер исходного файла $relativePath."
+            }
             val currentText = resolver.openInputStream(current)?.bufferedReader(Charsets.UTF_8)?.use {
                 it.readText()
             } ?: error("Не удалось проверить исходную версию $relativePath.")

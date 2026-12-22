@@ -437,7 +437,7 @@ private fun ChatScreen(
                         if (runtimeState.generating) {
                             item(key = "atom-streaming") {
                                 ChatBubble(
-                                    message = ChatMessage("atom-streaming", runtimeState.response, false),
+                                    message = ChatMessage("atom-streaming", runtimeState.response.ifBlank { runtimeState.status ?: "Думаю…" }, false),
                                     repository = repository,
                                     onEdit = {},
                                     onRetry = {}
@@ -569,7 +569,11 @@ private fun ChatScreen(
                                                             append(attachmentContext)
                                                         }
                                                     }
-                                                    runtime.generate(summaryInput).getOrThrow()
+                                                    runtime.generate(
+                                                        summaryInput,
+                                                        exposeStream = false,
+                                                        statusLabel = "Сжимаю контекст…"
+                                                    ).getOrThrow()
                                                 }
                                             )
 

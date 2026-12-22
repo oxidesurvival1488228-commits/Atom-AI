@@ -160,7 +160,7 @@ class AtomToolEngine(
     private suspend fun proposeCreate(arguments: JSONObject): AtomToolResult {
         if (!allowWriteProposals) return failure("Создание файлов доступно только исполнителю, не планировщику.")
         if (projectId.isNullOrBlank()) return failure("Для создания файлов сначала откройте или создайте проект.")
-        val relativePath = arguments.optString("path").trim().replace('\\\\', '/')
+        val relativePath = arguments.optString("path").trim().replace('\\', '/')
         val summary = arguments.optString("summary").trim().take(300)
         val content = arguments.optString("content")
         if (relativePath.isBlank() || relativePath.startsWith('/') || relativePath.contains(':')) return failure("Укажите относительный путь внутри проекта.")

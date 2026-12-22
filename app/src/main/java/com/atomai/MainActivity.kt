@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -410,11 +411,30 @@ private fun ChatScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(messages, key = { it.id }) { message ->
-                            ChatBubble(message, repository)
+                            ChatBubble(
+                                message = message,
+                                repository = repository,
+                                onEdit = { draft ->
+                                    scope.launch { repository.deleteMessageAndFollowing(message.id) }
+                                    input = draft
+                                },
+                                onRetry = {
+                                    val previousUser = messages.takeWhile { it.id != message.id }.lastOrNull { it.fromUser }
+                                    if (previousUser != null) {
+                                        scope.launch { repository.deleteMessageAndFollowing(previousUser.id) }
+                                        input = previousUser.text
+                                    }
+                                }
+                            )
                         }
                         if (runtimeState.generating) {
                             item(key = "atom-streaming") {
-                                ChatBubble(ChatMessage("atom-streaming", runtimeState.response, false), repository)
+                                ChatBubble(
+                                    message = ChatMessage("atom-streaming", runtimeState.response, false),
+                                    repository = repository,
+                                    onEdit = {},
+                                    onRetry = {}
+                                )
                             }
                         }
                     }
@@ -572,8 +592,16 @@ private fun ChatScreen(
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage, repository: AtomRepository) {
+private fun ChatBubble(
+    message: ChatMessage,
+    repository: AtomRepository,
+    onEdit: (String) -> Unit,
+    onRetry: () -> Unit
+) {
     val attachments by repository.observeMessageAttachments(message.id).collectAsState(initial = emptyList())
+    var showEditDialog by remember(message.id) { mutableStateOf(false) }
+    var editDraft by remember(message.id, message.text) { mutableStateOf(message.text) }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
@@ -583,26 +611,57 @@ private fun ChatBubble(message: ChatMessage, repository: AtomRepository) {
             LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = true)
             Spacer(Modifier.width(8.dp))
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth(0.86f),
-            shape = RoundedCornerShape(20.dp),
-            color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-            else MaterialTheme.colorScheme.surfaceVariant
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    message.text,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                attachments.forEach { file ->
-                    Text(
-                        "📎 ${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        Column(modifier = Modifier.fillMaxWidth(0.86f)) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                else MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(message.text, color = MaterialTheme.colorScheme.onSurface)
+                    attachments.forEach { file ->
+                        Text(
+                            "📎 ${file.displayName} · ${formatAttachmentSize(file.sizeBytes)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
+            if (message.fromUser) {
+                TextButton(onClick = { showEditDialog = true }) { Text("Изменить") }
+            } else if (message.id != "atom-streaming") {
+                TextButton(onClick = onRetry) { Text("Повторить запрос") }
+            }
         }
+    }
+
+    if (showEditDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text("Изменить сообщение") },
+            text = {
+                OutlinedTextField(
+                    value = editDraft,
+                    onValueChange = { editDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 8
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editDraft.isNotBlank(),
+                    onClick = {
+                        showEditDialog = false
+                        onEdit(editDraft.trim())
+                    }
+                ) { Text("Сохранить и продолжить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) { Text("Отмена") }
+            }
+        )
     }
 }
 

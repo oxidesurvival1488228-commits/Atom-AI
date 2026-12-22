@@ -116,14 +116,14 @@ No project license has been added. All third-party model and library terms remai
 
 ## Atom Tool Engine (first executable tools)
 
-The regular chat now uses a bounded tool-call loop over the same local-model conversation. The first tool set is deliberately read-only:
+The regular chat now uses a bounded tool-call loop over the same local-model conversation. Inspection tools are read-only; the Executor can stage project-file replacements for explicit user approval:
 
 - `project.list_files` — lists files imported into the current chat and its active project.
 - `project.read_file` — reads supported text files by attachment ID (512 KB per file).
-- `project.search_files` — searches supported text files with bounded scan size and result count.
+- `project.search_files` — searches supported text files with bounded scan size and result count.\n- `project.propose_edit` — stages a complete replacement for an active-project text file; the app previews it and requires explicit approval before writing.
 - Tool access is restricted to the app-private directory assigned to the current chat/project; canonical-path checks prevent path traversal and access to unrelated files.
 - Tool calls use a structured `<atom_tool_call>...` marker and are executed by the application, not by shell or model-generated code.
 - A maximum of four tool calls is allowed per user request. File contents are treated as untrusted data.
 - The same chat pipeline is used regardless of whether the user thinks of the task as general assistance or coding work.
 
-Not implemented yet: file creation/editing, diff approval UI, shell/terminal execution, compilers, APK patching/signing, game asset format adapters, cloud build workers, Git operations, or deployment. The current tool engine does not execute arbitrary project scripts.
+Not implemented yet: file creation/deletion, line-based patching, shell/terminal execution, compilers, APK patching/signing, game asset format adapters, cloud build workers, Git operations, or deployment. The current tool engine does not execute arbitrary project scripts.

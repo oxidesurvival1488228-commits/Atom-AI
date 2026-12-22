@@ -412,7 +412,7 @@ private fun GitHubProjectBuildSection() {
             }
         }
         Button(
-            enabled = !running && hasToken && sourceRepository.isNotBlank(),
+            enabled = !running && hasToken && sourceRepository.isNotBlank() && projectFolderUri != null,
             onClick = {
                 AtomGitHubBuildClient.saveSettings(context, sourceRepository, sourceRef)
                 if (token.isNotBlank()) {
@@ -425,7 +425,6 @@ private fun GitHubProjectBuildSection() {
                         return@Button
                     }
                 }
-                running = true
                 val selectedFolder = projectFolderUri?.let { Uri.parse(it) }
                 if (selectedFolder == null) {
                     status = "Сначала выберите папку проекта."

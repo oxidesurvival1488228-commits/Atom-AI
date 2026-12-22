@@ -1,0 +1,70 @@
+package com.atomai.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AtomRepositoryContinuityTest {
+    private lateinit var database: AtomDatabase
+    private lateinit var repository: AtomRepository
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, AtomDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = AtomRepository(database)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun deletingParentChatDetachesChildAndPreservesChildMemory() = runBlocking {
+        val parent = repository.createChat("Исходный чат", "atom-mini")
+        val child = repository.createContinuationChat(parent.id, "Важная сводка")!!
+
+        assertEquals(parent.id, database.memoryDao().latest("CHAT", child.id)?.sourceChatId)
+
+        repository.deleteChat(parent.id)
+
+        assertNull(repository.getChat(parent.id))
+        assertNull(repository.getChat(child.id)?.parentChatId)
+        assertNull(database.memoryDao().latest("CHAT", parent.id))
+        val retainedMemory = repository.latestMemoryForChat(child.id)
+        assertNotNull(retainedMemory)
+        assertEquals("Важная сводка", retainedMemory?.summary)
+        assertNull(database.memoryDao().latest("CHAT", child.id)?.sourceChatId)
+    }
+
+    @Test
+    fun deletingProjectRemovesChatContinuitySnapshots() = runBlocking {
+        val project = repository.createProject("Тестовый проект")
+        val parent = repository.createChat("Исходный чат", "atom-mini", project.id)
+        val child = repository.createContinuationChat(parent.id, "Память проекта")!!
+
+        assertNotNull(database.memoryDao().latest("CHAT", parent.id))
+        assertNotNull(database.memoryDao().latest("CHAT", child.id))
+
+        repository.deleteProject(project.id)
+
+        assertNull(repository.getChat(parent.id))
+        assertNull(repository.getChat(child.id))
+        assertNull(database.memoryDao().latest("CHAT", parent.id))
+        assertNull(database.memoryDao().latest("CHAT", child.id))
+        assertNull(repository.getProject(project.id))
+    }
+}

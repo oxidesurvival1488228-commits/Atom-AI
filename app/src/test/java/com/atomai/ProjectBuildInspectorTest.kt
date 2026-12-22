@@ -13,6 +13,17 @@ class ProjectBuildInspectorTest {
     }
 
     @Test
+    fun pawnProfileIncludesCrmpSupportFilesAndStatesRuntimeBoundary() {
+        val profile = ProjectBuildInspector.inspect(
+            listOf("gamemodes/main.pwn", "pawno/include/crmp.inc", "server.cfg")
+        ).single()
+        assertEquals("pawn", profile.type)
+        assertTrue(profile.detectedFiles.contains("pawno/include/crmp.inc"))
+        assertTrue(profile.detectedFiles.contains("server.cfg"))
+        assertTrue(profile.note.contains("runtime"))
+    }
+
+    @Test
     fun detectsUnityProjectByProjectVersionMarker() {
         val profiles = ProjectBuildInspector.inspect(listOf("Assets/Scripts/Player.cs", "ProjectSettings/ProjectVersion.txt"))
         assertEquals("unity", profiles.single().type)

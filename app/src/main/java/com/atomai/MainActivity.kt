@@ -907,12 +907,18 @@ private fun ChatScreen(
                         if (engine != null) {
                             applyingEdit = true
                             scope.launch {
-                                engine.applyPendingEdit(nextPendingEdit.id)
-                                    .onSuccess { message -> runtime.reportStatus(message) }
-                                    .onFailure { error -> runtime.reportError(error.message ?: "Не удалось применить изменение.") }
-                                pendingEditQueue.removeAt(0)
+                                val result = engine.applyPendingEdit(nextPendingEdit.id)
+                                result.onSuccess { message ->
+                                    runtime.reportStatus(message)
+                                    pendingEditQueue.removeAt(0)
+                                    if (pendingEditQueue.isEmpty()) pendingEditEngine = null
+                                }.onFailure { error ->
+                                    runtime.reportError(
+                                        (error.message ?: "Не удалось применить изменение.") +
+                                            " Предложение оставлено открытым: можно повторить подтверждение или отклонить его."
+                                    )
+                                }
                                 applyingEdit = false
-                                if (pendingEditQueue.isEmpty()) pendingEditEngine = null
                             }
                         }
                     }

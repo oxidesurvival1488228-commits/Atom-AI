@@ -126,6 +126,8 @@ A separate GitHub Actions workflow compiles `.pwn` and `.pawn` files without run
 - The workflow has read-only repository permissions and does not run Gradle scripts, server binaries, or other project executables. Private repositories are accessible only when GitHub Actions has permission to check them out.
 - `examples/pawn/atom_smoke.pwn` is a minimal compiler smoke test. This confirms the compiler toolchain, not compatibility with every SA-MP/CRMP server include set.
 
+Atom Tool Engine also exposes `project.inspect_build`: it identifies Pawn, Gradle/Android, Unity, CMake, Maven, Node.js and .NET project markers from the imported project tree and returns command examples. This is inspection only; no build scripts or shell commands run on the phone.
+
 This is the first cloud compiler integration. Atom’s Android app does not yet upload arbitrary local projects or trigger this workflow itself; that requires a separately configured GitHub connection and explicit repository authorization. It also does not yet compile Java, C/C++, Unity or APK projects through this workflow.
 
 ## Atom Tool Engine (first executable tools)

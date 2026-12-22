@@ -159,7 +159,7 @@ object AtomProjectCloudTransfer {
                         val entry = zip.nextEntry ?: break
                         entries++
                         require(entries <= 500) { "В артефакте больше 500 элементов." }
-                        val raw = entry.name.replace('\\\\', '/')
+                        val raw = entry.name.replace('\\', '/')
                         val parts = raw.split('/').filter { it.isNotEmpty() }
                         require(parts.isNotEmpty() && parts.none { it == "." || it == ".." || it.startsWith(".") }) {
                             "Артефакт содержит небезопасный путь: ${entry.name}"

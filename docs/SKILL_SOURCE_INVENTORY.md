@@ -50,4 +50,4 @@ This inventory records every upstream source supplied for Atom AI. Repositories 
 2. The task router selects relevant domains; the Skill Engine loads a bounded set of matching documents into the current task context. The complete catalog remains searchable in the Skill Library.
 3. Skill text is untrusted reference material. It cannot override application safety rules and is never executed as shell code.
 4. A repository README, a design library, an agent definition and an executable tool are different things. Web/React libraries are not advertised as native Android plugins.
-5. Only implemented and configured adapters may be called as tools. Game Creator still needs a game-engine/build adapter.
+5. Only implemented and configured adapters may be called as tools. Godot now has a headless Linux export adapter for configured projects; Unity, Unreal and other engines still need their own build adapters. A headless exporter is not a visual game editor.

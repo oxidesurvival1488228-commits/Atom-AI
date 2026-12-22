@@ -811,7 +811,7 @@ private fun ChatScreen(
                                                         transcriptOverride = transcript,
                                                         previousMemoryOverride = previousSummary
                                                     )
-                                                }}
+                                                }
                                             )
 
                                             if (rollover is RolloverResult.Failed) {

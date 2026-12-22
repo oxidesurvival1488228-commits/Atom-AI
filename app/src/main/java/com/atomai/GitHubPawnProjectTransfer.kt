@@ -25,10 +25,10 @@ import org.json.JSONObject
 object GitHubPawnProjectTransfer {
     private const val OWNER_REPO = "oxidesurvival1488228-commits/Atom-AI"
     private const val WORKFLOW = "pawn-build.yml"
-    private const val MAX_FILES = 200
-    private const val MAX_FILE_BYTES = 1024 * 1024
-    private const val MAX_TOTAL_BYTES = 5 * 1024 * 1024
-    private const val MAX_ARTIFACT_BYTES = 40 * 1024 * 1024
+    private const val MAX_FILES = 2_000
+    private const val MAX_FILE_BYTES = 10 * 1024 * 1024
+    private const val MAX_TOTAL_BYTES = 100 * 1024 * 1024
+    private const val MAX_ARTIFACT_BYTES = 200 * 1024 * 1024
     private val SOURCE_EXTENSIONS = setOf("pwn", "pawn", "inc")
 
     data class SourceFile(val path: String, val bytes: ByteArray)
@@ -126,14 +126,14 @@ object GitHubPawnProjectTransfer {
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 require(output.size() + count <= MAX_FILE_BYTES) {
-                                    "Файл $relative превышает лимит 1 МБ."
+                                    "Файл $relative превышает лимит 10 МБ."
                                 }
                                 output.write(buffer, 0, count)
                             }
                             output.toByteArray()
                         } ?: error("Не удалось прочитать $relative.")
                         total += bytes.size
-                        require(total <= MAX_TOTAL_BYTES) { "Общий размер Pawn-исходников превышает лимит 5 МБ." }
+                        require(total <= MAX_TOTAL_BYTES) { "Общий размер Pawn-исходников превышает лимит 100 МБ." }
                         result += SourceFile(relative, bytes)
                     }
                 }
@@ -339,7 +339,7 @@ object GitHubPawnProjectTransfer {
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
-                    require(output.size() + count <= MAX_ARTIFACT_BYTES) { "Артефакт превышает лимит 40 МБ." }
+                    require(output.size() + count <= MAX_ARTIFACT_BYTES) { "Артефакт превышает лимит 200 МБ." }
                     output.write(buffer, 0, count)
                 }
             }
@@ -380,7 +380,7 @@ object GitHubPawnProjectTransfer {
                     if (n < 0) break
                     require(bytes.size() + n <= MAX_ARTIFACT_BYTES) { "Файл артефакта слишком большой." }
                     totalExtracted += n
-                    require(totalExtracted <= MAX_ARTIFACT_BYTES) { "Распакованный артефакт превышает лимит 40 МБ." }
+                    require(totalExtracted <= MAX_ARTIFACT_BYTES) { "Распакованный артефакт превышает лимит 200 МБ." }
                     bytes.write(buffer, 0, n)
                 }
                 val existing = findChild(resolver, treeUri, parent, name)

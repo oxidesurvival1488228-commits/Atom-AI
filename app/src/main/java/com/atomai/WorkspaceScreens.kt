@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,9 +56,10 @@ fun ChatHistoryScreen(
     var pendingDelete by remember { mutableStateOf<ChatEntity?>(null) }
 
     Column(modifier.fillMaxSize().padding(18.dp)) {
-        Text("История чатов", style = MaterialTheme.typography.headlineSmall)
-        Text("Все переписки, включая чаты внутри проектов.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AtomPageHeader(
+            title = "История чатов",
+            subtitle = "Все переписки, включая чаты внутри проектов."
+        )
         Spacer(Modifier.height(14.dp))
         if (chats.isEmpty()) {
             Text("История пока пуста.")
@@ -68,8 +70,10 @@ fun ChatHistoryScreen(
                         chats.firstOrNull { it.id == parentId }
                     }
                     val continuationChats = chats.filter { it.parentChatId == chat.id }
+                    AtomEntrance(modifier = Modifier.fillMaxWidth()) {
+                    AtomPanel(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        Modifier.fillMaxWidth().clickable { onOpenChat(chat.id) }.padding(12.dp),
+                        Modifier.fillMaxWidth().clickable { onOpenChat(chat.id) }.padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -98,6 +102,8 @@ fun ChatHistoryScreen(
                             }
                         }
                         TextButton(onClick = { pendingDelete = chat }) { Text("Удалить") }
+                    }
+                    }
                     }
                 }
             }
@@ -128,17 +134,20 @@ fun FileLibraryScreen(
     val files by repository.observeAllFiles().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     Column(modifier.fillMaxSize().padding(18.dp)) {
-        Text("Библиотека файлов", style = MaterialTheme.typography.headlineSmall)
-        Text("Файлы, добавленные в проекты и сообщения.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AtomPageHeader(
+            title = "Библиотека файлов",
+            subtitle = "Файлы, добавленные в проекты и сообщения."
+        )
         Spacer(Modifier.height(14.dp))
         if (files.isEmpty()) {
             Text("Библиотека пока пуста. Добавляйте документы в проектах или к сообщениям.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(files, key = { it.id }) { file ->
+                    AtomEntrance(modifier = Modifier.fillMaxWidth()) {
+                    AtomPanel(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -147,6 +156,8 @@ fun FileLibraryScreen(
                         TextButton(onClick = { scope.launch { repository.deleteAttachment(file.id) } }) {
                             Text("Удалить")
                         }
+                    }
+                    }
                     }
                 }
             }
@@ -535,8 +546,11 @@ fun SettingsScreen(
     fun saveCharacter(key: String, value: Int) { characterPrefs.edit().putInt(key, value).apply() }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        Text("Настройки", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(16.dp))
+        AtomPageHeader(
+            title = "Настройки",
+            subtitle = "Управление Atom, моделями и рабочими подключениями"
+        )
+        Spacer(Modifier.height(18.dp))
         DownloadsAccessSection()
         Spacer(Modifier.height(18.dp))
         GitHubPawnBuildSection()

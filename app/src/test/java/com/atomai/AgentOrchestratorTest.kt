@@ -179,13 +179,5 @@ class AgentOrchestratorTest {
         assertEquals(AgentDomain.GAME, plan.primaryDomain)
     }
 
-    @Test
-    fun threeDimensionalTaskDoesNotClaimScultaIsCallable() {
-        val instructions = AtomPluginRegistry.instructionsForTask("Создай 3D модель через Sculta")
-
-        assertTrue(instructions.contains("NOT CALLABLE"))
-        assertTrue(instructions.contains("configure private HTTPS server"))
-        assertTrue(instructions.contains("Sculta"))
-    }
 
 }

@@ -1,5 +1,9 @@
 package com.atomai
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -148,13 +152,32 @@ private fun GitHubPawnBuildSection() {
     var sourceRef by remember { mutableStateOf(AtomGitHubBuildClient.loadRef(context)) }
     var token by remember { mutableStateOf("") }
     var hasToken by remember { mutableStateOf(AtomGitHubBuildClient.hasToken(context)) }
+    var projectTree by remember { mutableStateOf<String?>(null) }
     var running by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                projectTree = uri.toString()
+                status = "Папка проекта выбрана. Будут отправлены только .pwn, .pawn и .inc."
+            } catch (error: Exception) {
+                status = error.message ?: "Не удалось получить доступ к папке."
+            }
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Облачная компиляция Pawn", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Atom может запустить отдельный GitHub Actions workflow для публичного репозитория с .pwn/.pawn файлами. Скрипты сервера не запускаются — компилируются только Pawn-исходники.",
+            "Выберите папку на телефоне: Atom загрузит Pawn-исходники в отдельную ветку GitHub, запустит компиляцию и автоматически вернёт .amx и журналы в эту же папку.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -163,14 +186,14 @@ private fun GitHubPawnBuildSection() {
             onValueChange = { sourceRepository = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Публичный GitHub-репозиторий (owner/name)") }
+            label = { Text("Публичный репозиторий для исходников (owner/name)") }
         )
         OutlinedTextField(
             value = sourceRef,
             onValueChange = { sourceRef = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Ветка / тег / commit") }
+            label = { Text("Базовая ветка (например main)") }
         )
         OutlinedTextField(
             value = token,
@@ -178,11 +201,11 @@ private fun GitHubPawnBuildSection() {
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-            label = { Text(if (hasToken) "Новый GitHub token (оставьте пустым, чтобы использовать сохранённый)" else "GitHub token") }
+            label = { Text(if (hasToken) "Новый GitHub token (пусто — использовать сохранённый)" else "GitHub token") }
         )
         Text(
-            if (hasToken) "Token сохранён в зашифрованном виде через Android Keystore."
-            else "Token ещё не сохранён. Нужен Fine-grained PAT с Actions: Read and write для репозитория Atom-AI.",
+            if (hasToken) "Token хранится зашифрованным через Android Keystore."
+            else "Fine-grained PAT: Contents Read and write для исходного репозитория; Actions Read and write для oxidesurvival1488228-commits/Atom-AI. Выберите оба репозитория в настройках токена.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -209,6 +232,18 @@ private fun GitHubPawnBuildSection() {
                 }) { Text("Удалить token") }
             }
         }
+        OutlinedTextField(
+            value = if (projectTree == null) "Папка не выбрана" else "Папка проекта выбрана",
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            readOnly = true,
+            label = { Text("Локальный проект") }
+        )
+        Button(
+            onClick = { folderPicker.launch(null) },
+            enabled = !running
+        ) { Text("Выбрать папку проекта") }
+
         Button(
             onClick = {
                 AtomGitHubBuildClient.saveSettings(context, sourceRepository, sourceRef)
@@ -222,34 +257,43 @@ private fun GitHubPawnBuildSection() {
                         return@Button
                     }
                 }
+                val selectedTree = projectTree ?: return@Button
                 running = true
-                status = "Отправляю запрос в GitHub Actions…"
+                status = "Подготавливаю проект…"
                 scope.launch {
-                    val result = AtomGitHubBuildClient.dispatchPawnBuild(context, sourceRepository, sourceRef)
-                    status = result.fold({ it }, { it.message ?: "Не удалось запустить сборку." })
+                    val result = GitHubPawnProjectTransfer.uploadBuildAndDownload(
+                        context,
+                        Uri.parse(selectedTree),
+                        sourceRepository,
+                        sourceRef
+                    ) { message -> status = message }
+                    status = result.fold({ it }, { it.message ?: "Не удалось завершить облачную сборку." })
                     running = false
                 }
             },
-            enabled = !running && sourceRepository.isNotBlank()
+            enabled = !running && projectTree != null && sourceRepository.isNotBlank() && hasToken
         ) {
-            Text(if (running) "Запускаю…" else "Запустить Pawn-компиляцию")
+            Text(if (running) "Выполняется…" else "Загрузить проект, собрать и вернуть .amx")
         }
-        TextButton(onClick = {
-            context.startActivity(
-                android.content.Intent(
-                    android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/workflows/pawn-build.yml")
-                )
-            )
-        }) { Text("Открыть GitHub Actions и скачать .amx") }
+        if (running) {
+            Text("Не закрывайте Atom до завершения передачи и скачивания результата.", style = MaterialTheme.typography.labelSmall)
+        }
         status?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
-            "Ограничение: исходный репозиторий должен быть публичным. Сборка выполняется на GitHub; после завершения скачайте артефакт pawn-build из Actions. Бесплатные лимиты GitHub Actions применяются.",
+            "Безопасные ограничения: только .pwn/.pawn/.inc; до 200 файлов, 1 МБ на файл и 5 МБ суммарно. Результаты сохраняются в Atom-Pawn-Build внутри выбранной папки. Поддерживаются публичные репозитории; приватные исходники не отправляются. GitHub Actions применяет собственные лимиты.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        TextButton(onClick = {
+            context.startActivity(
+                android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/workflows/pawn-build.yml")
+                )
+            )
+        }) { Text("Открыть историю GitHub Actions") }
     }
 }
 

@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
         val preferences = getSharedPreferences("atom-ai-ui", MODE_PRIVATE)
-        val savedThemeMode = preferences.getString("themeMode", "light") ?: "light"
+        val savedThemeMode = preferences.getString("themeMode", "glass") ?: "glass"
         val initialThemeMode = if (savedThemeMode == "black") "light" else savedThemeMode
         val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
         val initialSetupComplete = preferences.getBoolean("initialModelSetupComplete", false)

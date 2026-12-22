@@ -6,6 +6,7 @@ import com.atomai.data.AttachmentEntity
 import com.atomai.inference.LocalModelRuntime
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -60,6 +61,8 @@ class AtomToolEngine(
                 "project.search_files" -> searchFiles(call.arguments.optString("query"))
                 else -> failure("Инструмент «${call.name}» не зарегистрирован.")
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             failure(error.message ?: "Не удалось выполнить инструмент.")
         }

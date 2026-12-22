@@ -341,9 +341,9 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
             primary = AtomDesignTokens.Blue,
             secondary = AtomDesignTokens.Cyan,
             tertiary = AtomDesignTokens.Violet,
-            background = Color(0xFF0B101A),
-            surface = Color(0xFF151D2B),
-            surfaceVariant = Color(0xFF202C3D),
+            background = Color(0xFF171612),
+            surface = Color(0xFF24221D),
+            surfaceVariant = Color(0xFF302E29),
             outlineVariant = AtomDesignTokens.OutlineDark
         )
         else -> darkColorScheme(
@@ -603,7 +603,7 @@ private fun ChatScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     Text("Оформление", style = MaterialTheme.typography.titleSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("light" to "Светлая", "black" to "Чёрная", "original" to "Оригинал").forEach { (mode, label) ->
+                        listOf("light" to "Светлая", "black" to "Графитовая", "original" to "Тёплая тёмная").forEach { (mode, label) ->
                             TextButton(onClick = { onThemeChange(mode) }) {
                                 Text(if (themeMode == mode) "● $label" else label,
                                     color = if (themeMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -46,6 +46,15 @@ class AtomToolProtocolTest {
     }
 
     @Test
+    fun parsesBackupRestoreProposalToolCall() {
+        val call = AtomToolProtocol.parse(
+            """<atom_tool_call>{"tool":"project.propose_restore","arguments":{"file_id":"f-2","backup_name":"Main.kt.123.bak"}}</atom_tool_call>"""
+        )
+        assertEquals("project.propose_restore", call?.name)
+        assertEquals("Main.kt.123.bak", call?.arguments?.optString("backup_name"))
+    }
+
+    @Test
     fun parsesMarkerInsideSurroundingText() {
         val call = AtomToolProtocol.parse(
             """Preparing inspection. <atom_tool_call>{"tool":"project.list_files","arguments":{}}</atom_tool_call>"""

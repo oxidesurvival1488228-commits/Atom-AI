@@ -211,6 +211,73 @@ object AtomProjectCloudTransfer {
         }
     }
 
+    /**
+     * Mirrors one already-approved active-project file into the user-selected SAF
+     * source folder. Only a single validated relative path is touched.
+     */
+    fun syncApprovedProjectFile(
+        context: Context,
+        treeUri: Uri,
+        projectRoot: java.io.File,
+        relativePath: String
+    ): Result<String> = runCatching {
+        val segments = relativePath.replace('\\\\', '/').split('/')
+        require(segments.isNotEmpty() && segments.all {
+            it.isNotBlank() && it != "." && it != ".." && !it.startsWith(".") &&
+                it !in IGNORED_DIRS && !it.contains(':')
+        }) { "Недопустимый путь синхронизации." }
+        val root = projectRoot.canonicalFile
+        val source = java.io.File(root, relativePath).canonicalFile
+        require(source.path.startsWith(root.path + java.io.File.separator) && source.isFile) {
+            "Подтверждённый файл не находится внутри активного проекта."
+        }
+        require(source.length() <= MAX_FILE_BYTES) { "Файл превышает лимит синхронизации 10 МБ." }
+        val resolver = context.contentResolver
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        var parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+        for (segment in segments.dropLast(1)) {
+            parent = findOrCreateDirectory(context, treeUri, parent, segment)
+        }
+        val fileName = segments.last()
+        val parentId = DocumentsContract.getDocumentId(parent)
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        var existing: Uri? = null
+        resolver.query(
+            children,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE),
+            null, null, null
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameColumn) == fileName &&
+                    cursor.getString(mimeColumn) != DocumentsContract.Document.MIME_TYPE_DIR) {
+                    existing = DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(idColumn))
+                    break
+                }
+            }
+        }
+        existing?.let {
+            require(DocumentsContract.deleteDocument(resolver, it)) {
+                "Не удалось заменить файл $relativePath в выбранной папке."
+            }
+        }
+        val target = DocumentsContract.createDocument(
+            resolver, parent, "application/octet-stream", fileName
+        ) ?: error("Не удалось создать $relativePath в выбранной папке.")
+        try {
+            source.inputStream().use { input ->
+                resolver.openOutputStream(target, "w")?.use { output -> input.copyTo(output) }
+                    ?: error("Не удалось записать $relativePath в выбранную папку.")
+            }
+        } catch (error: Exception) {
+            runCatching { DocumentsContract.deleteDocument(resolver, target) }
+            throw error
+        }
+        "Файл $relativePath синхронизирован с выбранной папкой сборки."
+    }
+
     private fun findOrCreateDirectory(
         context: Context,
         treeUri: Uri,

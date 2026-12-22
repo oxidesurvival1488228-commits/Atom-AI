@@ -803,6 +803,9 @@ private fun ChatScreen(
 
                                             val executorSystemPrompt = listOf(
                                                 systemPrompt,
+                                                if (availableImagePaths.isNotEmpty() && executorModel?.supportsImages != true) {
+                                                    "Пользователь приложил изображения, но выбранная модель-исполнитель не умеет анализировать изображения. Используй только явно описанные в ТЗ Architect визуальные наблюдения. Если Architect не предоставил таких наблюдений, честно сообщи, что изображения не удалось проанализировать; не делай вид, будто видел их."
+                                                } else "",
                                                 when {
                                                     codeAgents == null -> ""
                                                     !codeAgents.usesTwoModels ->

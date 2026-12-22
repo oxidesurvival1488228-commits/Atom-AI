@@ -163,7 +163,7 @@ object BuildActionIntentPolicy {
      */
     private fun hasExplicitBuildNegation(text: String): Boolean {
         val negatedAction = Regex(
-            """(?:^|[\\s,;.!?])(?:не|don't|dont|do not|never)\\s+(?:(?:надо|нужно|стоит|please)\\s+){0,2}(?:собер\\w*|компил\\w*|запуска\\w*|запуст\\w*|build\\w*|compile\\w*|assemble\\w*|package\\w*)"""
+            """(?:^|[\s,;.!?])(?:не|don't|dont|do not|never)\s+(?:(?:надо|нужно|стоит|please)\s+){0,2}(?:собер\w*|компил\w*|запуска\w*|запуст\w*|build\w*|compile\w*|assemble\w*|package\w*)"""
         )
         return negatedAction.containsMatchIn(text)
     }

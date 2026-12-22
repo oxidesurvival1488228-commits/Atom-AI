@@ -60,7 +60,7 @@ object ScultaBridgeClient {
     }
 
     suspend fun exportGlb(baseUrl: String, code: String): ScultaGlbExport = withContext(Dispatchers.IO) {
-        require(code.isNotBlank()) { "Введите Sculta-Pipe сценарий." }
+        require(code.isNotBlank() && code.length <= 64_000) { "Sculta-Pipe сценарий должен содержать от 1 до 64 000 символов." }
         val connection = (URL(endpoint(baseUrl, "/v1/eval")).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10_000

@@ -75,6 +75,13 @@ fun ChatHistoryScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (chat.parentChatId != null) {
+                                Text(
+                                    "Продолжение связанной переписки",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                         TextButton(onClick = { pendingDelete = chat }) { Text("Удалить") }
                     }

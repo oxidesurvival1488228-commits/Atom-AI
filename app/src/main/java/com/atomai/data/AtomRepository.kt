@@ -28,12 +28,32 @@ class AtomRepository(private val database: AtomDatabase) {
     fun observeMessages(chatId: String): Flow<List<MessageEntity>> = database.messageDao().observeMessages(chatId)
     suspend fun getMessages(chatId: String): List<MessageEntity> = database.messageDao().getMessages(chatId)
     suspend fun getChat(chatId: String): ChatEntity? = database.chatDao().getChat(chatId)
+    /**
+     * Combines chat-chain memory with project-wide memory. A continuation can
+     * inherit its conversation without hiding shared project facts.
+     */
     suspend fun latestMemoryForChat(chatId: String): MemorySnapshotEntity? {
         val chat = database.chatDao().getChat(chatId) ?: return null
-        return database.memoryDao().latest(
-            if (chat.projectId == null) "CHAT" else "PROJECT",
-            chat.projectId ?: chatId
-        )
+        val chatMemory = database.memoryDao().latest("CHAT", chatId)
+        val projectMemory = chat.projectId?.let {
+            database.memoryDao().latest("PROJECT", it)
+        }
+        return when {
+            chatMemory != null && projectMemory != null -> {
+                val combined = buildString {
+                    append("CHAT CONTINUITY:\n")
+                    append(chatMemory.summary)
+                    append("\n\nPROJECT-WIDE MEMORY:\n")
+                    append(projectMemory.summary)
+                }
+                chatMemory.copy(
+                    summary = combined,
+                    tokenEstimate = ContextWindowPolicy.estimateTokens(combined)
+                )
+            }
+            chatMemory != null -> chatMemory
+            else -> projectMemory
+        }
     }
     suspend fun getProject(projectId: String): ProjectEntity? = database.projectDao().getProject(projectId)
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeProjectFiles(projectId)
@@ -229,6 +249,53 @@ class AtomRepository(private val database: AtomDatabase) {
     }
 
     /**
+     * Creates an explicit child chat and transfers a durable continuity summary.
+     * The source transcript remains untouched and the child is linked through parentChatId.
+     */
+    suspend fun createContinuationChat(
+        sourceChatId: String,
+        summaryText: String
+    ): ChatEntity? {
+        val source = database.chatDao().getChat(sourceChatId) ?: return null
+        val summary = summaryText.trim()
+        require(summary.isNotBlank()) { "Сводка памяти пуста; новый чат не создан." }
+
+        val now = System.currentTimeMillis()
+        val nextChat = ChatEntity(
+            id = UUID.randomUUID().toString(),
+            title = "${source.title.take(40)} — продолжение",
+            projectId = source.projectId,
+            modelId = source.modelId,
+            parentChatId = source.id,
+            createdAt = now,
+            updatedAt = now
+        )
+        val snapshot = MemorySnapshotEntity(
+            id = UUID.randomUUID().toString(),
+            scopeType = "CHAT",
+            scopeId = nextChat.id,
+            summary = summary,
+            sourceChatId = source.id,
+            tokenEstimate = ContextWindowPolicy.estimateTokens(summary),
+            createdAt = now
+        )
+        val handoffNote = MessageEntity(
+            id = UUID.randomUUID().toString(),
+            chatId = nextChat.id,
+            role = "system",
+            content = "Контекст перенесён из чата «${source.title}». Полная исходная переписка сохранена в истории; краткая память доступна ассистенту.",
+            createdAt = now
+        )
+
+        database.withTransaction {
+            database.chatDao().upsert(nextChat)
+            database.memoryDao().upsert(snapshot)
+            database.messageDao().upsert(handoffNote)
+        }
+        return nextChat
+    }
+
+    /**
      * A continuation is created only after a non-empty summary is produced.
      * The original chat and its complete transcript are never deleted.
      */
@@ -242,9 +309,7 @@ class AtomRepository(private val database: AtomDatabase) {
             ?: return RolloverResult.Failed("Исходный чат не найден.")
 
         val messages = database.messageDao().getMessages(chatId)
-        val memoryScopeType = if (chat.projectId == null) "CHAT" else "PROJECT"
-        val memoryScopeId = chat.projectId ?: chatId
-        val previous = database.memoryDao().latest(memoryScopeType, memoryScopeId)
+        val previous = latestMemoryForChat(chatId)
         val fullTranscript = messages.joinToString("\n") { "${it.role}: ${it.content}" }
         val historyToSummarize = if (messages.lastOrNull()?.role == "user") messages.dropLast(1) else messages
         val transcript = historyToSummarize.joinToString("\n") { "${it.role}: ${it.content}" }
@@ -281,8 +346,8 @@ class AtomRepository(private val database: AtomDatabase) {
         )
         val snapshot = MemorySnapshotEntity(
             id = UUID.randomUUID().toString(),
-            scopeType = memoryScopeType,
-            scopeId = if (chat.projectId == null) nextChat.id else chat.projectId,
+            scopeType = "CHAT",
+            scopeId = nextChat.id,
             summary = summaryText,
             sourceChatId = chat.id,
             tokenEstimate = ContextWindowPolicy.estimateTokens(summaryText),

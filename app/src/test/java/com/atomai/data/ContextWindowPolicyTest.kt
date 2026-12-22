@@ -25,6 +25,13 @@ class ContextWindowPolicyTest {
     }
 
     @Test
+    fun continuityChunksStayWithinPracticalModelInputBudget() {
+        assertEquals(3_500, ContextWindowPolicy.continuityChunkCharacters(1024))
+        assertEquals(8_192, ContextWindowPolicy.continuityChunkCharacters(4096))
+        assertEquals(9_000, ContextWindowPolicy.continuityChunkCharacters(32768))
+    }
+
+    @Test
     fun rolloverThresholdReservesResponseBudget() {
         assertEquals(1228, ContextWindowPolicy.rolloverThreshold(2048, 512, 80))
     }

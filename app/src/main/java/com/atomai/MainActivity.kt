@@ -186,6 +186,9 @@ private fun ChatScreen(
     var selectedModel by remember(models) { mutableStateOf(models.firstOrNull { it.id == initialModelId } ?: models.firstOrNull()) }
     var modelReloadKey by remember { mutableStateOf(0) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
+    val pendingEditQueue = remember { mutableStateListOf<AtomPendingEdit>() }
+    var pendingEditEngine by remember { mutableStateOf<AtomToolEngine?>(null) }
+    var applyingEdit by remember { mutableStateOf(false) }
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -689,11 +692,19 @@ private fun ChatScreen(
                                                     append(attachmentContext)
                                                 }
                                             }
+                                            val plannerToolEngine = AtomToolEngine(
+                                                context = context,
+                                                repository = repository,
+                                                projectId = chat?.projectId,
+                                                chatId = chatId,
+                                                allowWriteProposals = false
+                                            )
                                             val toolEngine = AtomToolEngine(
                                                 context = context,
                                                 repository = repository,
                                                 projectId = chat?.projectId,
-                                                chatId = chatId
+                                                chatId = chatId,
+                                                allowWriteProposals = true
                                             )
                                             val executorModel = selectedModel
                                             val installedModelIds = models.filter { model ->
@@ -739,7 +750,7 @@ private fun ChatScreen(
                                                     if (plannerReady) {
                                                         architectBrief = runtime.generateWithAtomTools(
                                                             prompt = completePrompt,
-                                                            toolEngine = toolEngine,
+                                                            toolEngine = plannerToolEngine,
                                                             imagePaths = emptyList(),
                                                             onToolStatus = { status -> runtime.reportStatus("Atom Architect: $status") }
                                                         ).getOrNull()?.takeIf { it.isNotBlank() }
@@ -806,6 +817,11 @@ private fun ChatScreen(
                                             }.onFailure {
                                                 runtime.reportError(it.message ?: "Ошибка генерации.")
                                             }
+                                            val stagedEdits = toolEngine.getPendingEdits()
+                                            if (stagedEdits.isNotEmpty()) {
+                                                pendingEditEngine = toolEngine
+                                                pendingEditQueue.addAll(stagedEdits)
+                                            }
                                         }
                                         pendingFiles.clear()
                                         input = ""
@@ -821,6 +837,62 @@ private fun ChatScreen(
             }
             }
         }
+    }
+
+    val nextPendingEdit = pendingEditQueue.firstOrNull()
+    if (nextPendingEdit != null) {
+        AlertDialog(
+            onDismissRequest = {
+                pendingEditEngine?.discardPendingEdit(nextPendingEdit.id)
+                pendingEditQueue.removeAt(0)
+            },
+            title = { Text("Проверка изменения файла") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(nextPendingEdit.fileName, fontWeight = FontWeight.SemiBold)
+                    Text(nextPendingEdit.summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Было:", fontWeight = FontWeight.Medium)
+                    Text(nextPendingEdit.oldText.take(700).ifBlank { "(пустой файл)" })
+                    Text("Станет:", fontWeight = FontWeight.Medium)
+                    Text(nextPendingEdit.newText.take(700))
+                    if (nextPendingEdit.oldText.length > 700 || nextPendingEdit.newText.length > 700) {
+                        Text("Показан фрагмент. Полный файл будет заменён после подтверждения.",
+                            color = MaterialTheme.colorScheme.error)
+                    }
+                    Text("Исходная версия будет сохранена в .atom-backups.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !applyingEdit,
+                    onClick = {
+                        val engine = pendingEditEngine
+                        if (engine != null) {
+                            applyingEdit = true
+                            scope.launch {
+                                engine.applyPendingEdit(nextPendingEdit.id)
+                                    .onSuccess { message -> runtime.reportStatus(message) }
+                                    .onFailure { error -> runtime.reportError(error.message ?: "Не удалось применить изменение.") }
+                                pendingEditQueue.removeAt(0)
+                                applyingEdit = false
+                                if (pendingEditQueue.isEmpty()) pendingEditEngine = null
+                            }
+                        }
+                    }
+                ) { Text(if (applyingEdit) "Применяю…" else "Подтвердить") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !applyingEdit,
+                    onClick = {
+                        pendingEditEngine?.discardPendingEdit(nextPendingEdit.id)
+                        pendingEditQueue.removeAt(0)
+                        if (pendingEditQueue.isEmpty()) pendingEditEngine = null
+                    }
+                ) { Text("Отклонить") }
+            }
+        )
     }
 }
 

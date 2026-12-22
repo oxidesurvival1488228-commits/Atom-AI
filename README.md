@@ -18,6 +18,8 @@ Atom AI is an Android-first local assistant. Model inference is designed to run 
 - Context rollover: when the estimated context reaches the configured threshold, Atom AI summarizes earlier conversation, preserves the full original chat, and creates a linked continuation.
 - Project memory is shared across chats in the same project. Chat continuation memory follows the continuation chain and is independent of the selected model.
 - A global file library and local settings for temperature, context budget, CPU threads, system prompt, and rollover threshold.
+- Automatic task-matched skill routing: selects relevant specialist instructions from the configured public GitHub skill sources, caches repository indexes and skill documents, and searches GitHub for additional `SKILL.md` files when the curated sources do not provide a real skill document.
+- Third-party skill content is treated as untrusted reference material; it is never executed as code, and prompt-injection instructions inside skills are explicitly rejected.
 
 ## Model catalog
 
@@ -49,7 +51,7 @@ The downloads are checked against the configured expected byte count and SHA-256
 
 ## Privacy
 
-Inference runs locally. Projects, chat history, attachments, model files, and memory snapshots are stored in the app's private storage. Network access is used for user-initiated model downloads only. No cloud inference endpoint is configured.
+Inference runs locally. Projects, chat history, attachments, model files, and memory snapshots are stored in the app's private storage. Network access is used for model downloads and automatic retrieval of public skill documentation/indexes from GitHub. When discovery is needed, Atom sends generic skill-category keywords to GitHub Search, not the full user prompt. Retrieved skill text is cached in app-private storage and is not executed as code. No cloud inference endpoint is configured.
 
 ## License
 

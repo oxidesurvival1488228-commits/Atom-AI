@@ -27,6 +27,7 @@ on:
           - node
           - godot
           - pawn
+          - samp
 
 permissions:
   contents: read
@@ -81,7 +82,7 @@ jobs:
           "$SDKMANAGER" "platforms;android-35" "build-tools;36.0.0"
 
       - name: Checkout pinned Pawn Community Compiler
-        if: ${{ inputs.build_profile == 'pawn' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
+        if: ${{ inputs.build_profile == 'pawn' || inputs.build_profile == 'samp' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
         uses: actions/checkout@v4
         with:
           repository: pawn-lang/compiler
@@ -135,7 +136,8 @@ jobs:
             if grep -RqsE 'com\.android\.(application|library)' --include='*.gradle' --include='*.gradle.kts' .; then PROFILE=android
             elif [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
             elif [ -f pom.xml ]; then PROFILE=maven
-            elif find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -print -quit | grep -q .; then PROFILE=pawn
+            elif find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -print -quit | grep -q .; then
+              if [ -f server.cfg ] || [ -d gamemodes ] || [ -d filterscripts ]; then PROFILE=samp; else PROFILE=pawn; fi
             elif [ -f project.godot ]; then PROFILE=godot
             elif [ -f CMakeLists.txt ]; then PROFILE=cmake
             elif [ -f package.json ]; then PROFILE=node
@@ -191,6 +193,98 @@ jobs:
                 fi
               done
               test "$failures" -eq 0
+              ;;
+            samp)
+              COMPILER="$RUNNER_TEMP/pawn-compiler-build/pawncc"
+              export LD_LIBRARY_PATH="$RUNNER_TEMP/pawn-compiler-build:${LD_LIBRARY_PATH:-}"
+              OUTPUT="$GITHUB_WORKSPACE/build-output"
+              mkdir -p "$OUTPUT/amx"
+              mapfile -d '' SOURCES < <(find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -not -path './.git/*' -print0 | sort -z)
+              if [ "${#SOURCES[@]}" -eq 0 ]; then
+                echo "SA-MP/open.mp profile requires at least one .pwn/.pawn gamemode or filterscript." >&2
+                exit 2
+              fi
+              mapfile -d '' INCLUDE_DIRS < <(find . -type d -iname include -not -path './.git/*' -print0 | sort -z)
+              failures=0
+              for source in "${SOURCES[@]}"; do
+                relative="${source#./}"
+                source_dir="$(dirname "$relative")"
+                filename="$(basename "$relative")"
+                stem="${filename%.*}"
+                target_dir="$OUTPUT/amx/$source_dir"
+                mkdir -p "$target_dir"
+                args=("-i$GITHUB_WORKSPACE/source/$source_dir" "-i$GITHUB_WORKSPACE/pawn-compiler/include")
+                for include_dir in "${INCLUDE_DIRS[@]}"; do args+=("-i$GITHUB_WORKSPACE/source/$include_dir"); done
+                if (cd "$GITHUB_WORKSPACE/source/$source_dir" && "$COMPILER" "$filename" "${args[@]}" "-o$target_dir/$stem.amx") >"$target_dir/$stem.log" 2>&1; then
+                  echo "Compiled $relative"
+                else
+                  failures=$((failures + 1))
+                  cat "$target_dir/$stem.log"
+                fi
+              done
+              test "$failures" -eq 0
+
+              SERVER_DIR="$OUTPUT/open.mp-server"
+              mkdir -p "$SERVER_DIR"
+              curl -fL "https://github.com/openmultiplayer/open.mp/releases/download/v1.6.7.3218/open.mp-linux-x86-dynssl.tar.gz" -o "$RUNNER_TEMP/open.mp-server.tar.gz"
+              tar -xzf "$RUNNER_TEMP/open.mp-server.tar.gz" -C "$SERVER_DIR"
+              SERVER_BIN="$(find "$SERVER_DIR" -type f -name omp-server -print -quit)"
+              if [ -z "$SERVER_BIN" ]; then
+                echo "The open.mp archive did not contain omp-server." >&2
+                exit 3
+              fi
+              SERVER_ROOT="$(dirname "$SERVER_BIN")"
+              chmod +x "$SERVER_BIN"
+
+              while IFS= read -r -d '' source; do
+                relative="${source#./}"
+                source_dir="$(dirname "$relative")"
+                filename="$(basename "$relative")"
+                stem="${filename%.*}"
+                compiled="$OUTPUT/amx/$source_dir/$stem.amx"
+                target="$SERVER_ROOT/${relative%.*}.amx"
+                mkdir -p "$(dirname "$target")"
+                cp "$compiled" "$target"
+              done < <(printf '%s\0' "${SOURCES[@]}")
+
+              for runtime_dir in scriptfiles plugins components models filterscripts; do
+                if [ -d "$GITHUB_WORKSPACE/source/$runtime_dir" ]; then
+                  cp -a "$GITHUB_WORKSPACE/source/$runtime_dir" "$SERVER_ROOT/"
+                fi
+              done
+              if [ -f "$GITHUB_WORKSPACE/source/config.json" ]; then
+                cp "$GITHUB_WORKSPACE/source/config.json" "$SERVER_ROOT/config.json"
+              elif [ ! -f "$SERVER_ROOT/config.json" ]; then
+                (cd "$SERVER_ROOT" && ./omp-server --default-config)
+              fi
+              if [ ! -f "$SERVER_ROOT/config.json" ]; then
+                echo "Could not generate open.mp config.json." >&2
+                exit 3
+              fi
+              if [ ! -f "$GITHUB_WORKSPACE/source/config.json" ]; then
+                python3 - "$SERVER_ROOT/config.json" "$OUTPUT/amx" <<'PY'
+          import json, pathlib, sys
+          config_path = pathlib.Path(sys.argv[1])
+          amx_root = pathlib.Path(sys.argv[2])
+          config = json.loads(config_path.read_text())
+          gamemodes = sorted((p.relative_to(amx_root).as_posix()[:-4] for p in amx_root.rglob("*.amx") if p.relative_to(amx_root).parts[0].lower() in ("gamemodes", "gamemode")))
+          filterscripts = sorted((p.relative_to(amx_root).as_posix()[:-4] for p in amx_root.rglob("*.amx") if p.relative_to(amx_root).parts[0].lower() == "filterscripts"))
+          pawn = config.setdefault("pawn", {})
+          if gamemodes:
+              pawn["main_scripts"] = [gamemodes[0] + " 1"]
+          if filterscripts:
+              pawn["side_scripts"] = filterscripts
+          config_path.write_text(json.dumps(config, indent=2) + "\n")
+          PY
+              fi
+              cat > "$SERVER_ROOT/ATOM-BUILD-INFO.txt" <<'EOF'
+          Built by Atom AI using the open.mp Linux server distribution.
+          This is a server package, not a hosted VPS. Configure secrets, database credentials,
+          RCON password, plugins and firewall/network settings before deployment.
+          CRMP-specific behavior depends on compatibility of the gamemode, includes and plugins
+          with the selected open.mp/SA-MP runtime. No runtime game-server test was performed.
+          EOF
+              tar -czf "$OUTPUT/open.mp-server.tar.gz" -C "$SERVER_ROOT" .
               ;;
             godot)
               if [ ! -f project.godot ]; then

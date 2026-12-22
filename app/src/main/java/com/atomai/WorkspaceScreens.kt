@@ -64,6 +64,10 @@ fun ChatHistoryScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(chats, key = { it.id }) { chat ->
+                    val parentChat = chat.parentChatId?.let { parentId ->
+                        chats.firstOrNull { it.id == parentId }
+                    }
+                    val continuationChats = chats.filter { it.parentChatId == chat.id }
                     Row(
                         Modifier.fillMaxWidth().clickable { onOpenChat(chat.id) }.padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -81,6 +85,16 @@ fun ChatHistoryScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
+                            }
+                            if (parentChat != null) {
+                                TextButton(onClick = { onOpenChat(parentChat.id) }) {
+                                    Text("← К предыдущему чату: " + parentChat.title)
+                                }
+                            }
+                            continuationChats.forEach { continuation ->
+                                TextButton(onClick = { onOpenChat(continuation.id) }) {
+                                    Text("Открыть продолжение: " + continuation.title)
+                                }
                             }
                         }
                         TextButton(onClick = { pendingDelete = chat }) { Text("Удалить") }

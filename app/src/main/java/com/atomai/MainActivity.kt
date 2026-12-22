@@ -672,6 +672,7 @@ private fun ChatScreen(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
                                                 taskPlan.systemInstructions,
+                                                AtomToolEngine.systemInstructions(chat?.projectId),
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
                                                 skillSelection?.instructions.orEmpty(),
                                                 buildCharacterInstructions(context),
@@ -692,7 +693,17 @@ private fun ChatScreen(
                                                     append(attachmentContext)
                                                 }
                                             }
-                                            runtime.generate(completePrompt, imagePaths = imagePaths).onSuccess { answer ->
+                                            val toolEngine = AtomToolEngine(
+                                                context = context,
+                                                repository = repository,
+                                                projectId = chat?.projectId
+                                            )
+                                            runtime.generateWithAtomTools(
+                                                prompt = completePrompt,
+                                                toolEngine = toolEngine,
+                                                imagePaths = imagePaths,
+                                                onToolStatus = { status -> runtime.reportStatus(status) }
+                                            ).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                             }.onFailure {
                                                 runtime.reportError(it.message ?: "Ошибка генерации.")

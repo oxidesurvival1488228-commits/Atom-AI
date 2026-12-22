@@ -107,7 +107,8 @@ private val modelArtifacts = listOf(
 fun ModelManagerScreen(
     onSelectModel: (String) -> Unit,
     modifier: Modifier = Modifier,
-    firstRun: Boolean = false
+    firstRun: Boolean = false,
+    initialSelectedModelId: String = "atom-mini"
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -120,7 +121,7 @@ fun ModelManagerScreen(
     )
     var status by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var selectedArtifactId by remember { mutableStateOf("atom-mini") }
+    var selectedArtifactId by remember(initialSelectedModelId) { mutableStateOf(initialSelectedModelId) }
     var importTarget by remember { mutableStateOf<ModelArtifact?>(null) }
 
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

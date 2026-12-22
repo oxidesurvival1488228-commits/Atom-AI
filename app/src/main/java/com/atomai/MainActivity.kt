@@ -415,6 +415,8 @@ private fun ChatScreen(
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var setupComplete by remember { mutableStateOf(initialSetupComplete) }
+    var requestedModelId by remember { mutableStateOf(initialModelId) }
     LaunchedEffect(selectedModel?.id) {
         selectedModel?.id?.let {
             context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE)
@@ -438,10 +440,12 @@ private fun ChatScreen(
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()
     val effectiveContextLength = ContextWindowPolicy.effectiveContextLength(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
-    LaunchedEffect(selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads, effectiveContextLength) {
-        selectedModel?.let { model ->
-            val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
-            runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages, appSettings.threads, effectiveContextLength)
+    LaunchedEffect(setupComplete, selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads, effectiveContextLength) {
+        if (setupComplete) {
+            selectedModel?.let { model ->
+                val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
+                runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages, appSettings.threads, effectiveContextLength)
+            }
         }
     }
     var input by remember { mutableStateOf("") }
@@ -450,8 +454,6 @@ private fun ChatScreen(
     var showHistory by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var setupComplete by remember { mutableStateOf(initialSetupComplete) }
-    var requestedModelId by remember { mutableStateOf(initialModelId) }
     var showModels by remember { mutableStateOf(!setupComplete) }
     var showLauncherStudio by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }

@@ -15,6 +15,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -152,9 +154,11 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
     MaterialTheme(colorScheme = colors) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+            color = Color.Transparent
         ) {
-            ChatScreen(
+            Box(modifier = Modifier.fillMaxSize()) {
+                AtomAtmosphere(darkTheme = darkTheme)
+                ChatScreen(
                 models = models,
                 repository = repository,
                 initialModelId = initialModelId,
@@ -165,6 +169,7 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
                         .edit().putBoolean("darkTheme", it).apply()
                 }
             )
+            }
         }
     }
 }
@@ -304,6 +309,7 @@ private fun ChatScreen(
             modifier = Modifier.blur(if (drawerState.isOpen) 12.dp else 0.dp),
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                     title = {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
@@ -490,8 +496,9 @@ private fun ChatScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
-                    tonalElevation = 2.dp
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (darkTheme) 0.78f else 0.82f),
+                    shadowElevation = 16.dp,
+                    tonalElevation = 0.dp
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         pendingFiles.forEachIndexed { index, file ->
@@ -692,6 +699,22 @@ private fun ChatScreen(
 }
 
 @Composable
+private fun AtomAtmosphere(darkTheme: Boolean) {
+    val transition = rememberInfiniteTransition(label = "atom-atmosphere")
+    val drift by transition.animateFloat(initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(12000, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "atmosphere-drift")
+    val base = if (darkTheme) Color(0xFF070A12) else Color(0xFFF4F8FF)
+    val blue = if (darkTheme) Color(0xFF123B75) else Color(0xFFB9D7FF)
+    val violet = if (darkTheme) Color(0xFF33205E) else Color(0xFFDCD4FF)
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawRect(base)
+        val first = Offset(size.width * (0.12f + drift * 0.12f), size.height * 0.18f)
+        drawCircle(brush = Brush.radialGradient(listOf(blue.copy(alpha = 0.42f), Color.Transparent), center = first, radius = size.maxDimension * 0.72f), radius = size.maxDimension * 0.72f, center = first)
+        val second = Offset(size.width * (0.92f - drift * 0.10f), size.height * 0.82f)
+        drawCircle(brush = Brush.radialGradient(listOf(violet.copy(alpha = 0.36f), Color.Transparent), center = second, radius = size.maxDimension * 0.62f), radius = size.maxDimension * 0.62f, center = second)
+    }
+}
+
+@Composable
 private fun ChatBubble(
     message: ChatMessage,
     repository: AtomRepository,
@@ -715,8 +738,9 @@ private fun ChatBubble(
         Column(modifier = Modifier.fillMaxWidth(0.86f)) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                else MaterialTheme.colorScheme.surfaceVariant
+                color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                else MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+                shadowElevation = if (message.fromUser) 8.dp else 2.dp
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(message.text, color = MaterialTheme.colorScheme.onSurface)

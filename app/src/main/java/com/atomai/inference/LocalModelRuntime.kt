@@ -58,8 +58,8 @@ class LocalModelRuntime(context: Context) {
             if (loadedPath == modelPath && engine != null && conversation != null) {
                 return@withLock Result.success(Unit)
             }
-            mutableState.value = ModelRuntimeState(loading = true, modelPath = modelPath)
             releaseCurrent()
+            mutableState.value = ModelRuntimeState(loading = true, modelPath = modelPath)
             val file = File(modelPath)
             if (!file.isFile || file.length() <= 0L) {
                 val message = "Файл модели не найден: ${file.name}. Сначала загрузите модель."
@@ -175,6 +175,8 @@ class LocalModelRuntime(context: Context) {
                         )
                     )
                     mutableState.update { it.copy(response = "", error = null) }
+                }.onFailure { error ->
+                    mutableState.update { it.copy(error = error.message ?: "Не удалось создать новый диалог.") }
                 }
             }
         }

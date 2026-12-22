@@ -493,9 +493,9 @@ private fun ChatScreen(
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.075f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
                 ) {
                     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                         Text(
@@ -506,7 +506,7 @@ private fun ChatScreen(
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "ЛОКАЛЬНЫЙ ИНТЕЛЛЕКТ · ВАШЕ ПРОСТРАНСТВО",
+                            "PRIVATE BY DESIGN  /  LOCAL FIRST",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             letterSpacing = 1.1.sp
@@ -786,12 +786,12 @@ private fun ChatScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             LiquidAtom(
-                                modifier = Modifier.size(210.dp),
+                                modifier = Modifier.size(168.dp),
                                 darkTheme = darkTheme
                             )
                             Spacer(Modifier.height(18.dp))
                             Text(
-                                "Чем могу помочь?",
+                                "Что создаём сегодня?",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -857,9 +857,9 @@ private fun ChatScreen(
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).animateContentSize(),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (darkTheme) 0.78f else 0.82f),
-                    shadowElevation = 16.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (darkTheme) 0.96f else 0.98f),
+                    shadowElevation = 8.dp,
                     tonalElevation = 0.dp
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -890,7 +890,7 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("Напишите сообщение…") },
                             maxLines = 5,
-                            shape = RoundedCornerShape(20.dp)
+                            shape = RoundedCornerShape(14.dp)
                         )
                         Spacer(Modifier.height(6.dp))
                         Row(
@@ -1326,8 +1326,8 @@ private fun AtomAtmosphere(darkTheme: Boolean) {
     val transition = rememberInfiniteTransition(label = "atom-atmosphere")
     val drift by transition.animateFloat(initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(12000, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "atmosphere-drift")
     val base = if (darkTheme) AtomDesignTokens.Night else AtomDesignTokens.LightCanvas
-    val blue = if (darkTheme) Color(0xFF123D70) else Color(0xFFB9D7FF)
-    val violet = if (darkTheme) Color(0xFF34275F) else Color(0xFFDCD4FF)
+    val blue = if (darkTheme) Color(0xFF6B392B) else Color(0xFFE9B7A3)
+    val violet = if (darkTheme) Color(0xFF51473A) else Color(0xFFD9D1C4)
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(base)
         val first = Offset(size.width * (0.12f + drift * 0.12f), size.height * 0.18f)
@@ -1543,9 +1543,9 @@ private fun LiquidAtom(
         ),
         label = "liquid-phase"
     )
-    val blue = if (darkTheme) Color(0xFF278BFF) else Color(0xFF176FE5)
-    val cyan = Color(0xFF75E5FF)
-    val violet = Color(0xFF8277FF)
+    val blue = Color(0xFFE05A3F)
+    val cyan = if (darkTheme) Color(0xFFD8B79B) else Color(0xFFB84A32)
+    val violet = if (darkTheme) Color(0xFF9C9282) else Color(0xFF756B5D)
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)

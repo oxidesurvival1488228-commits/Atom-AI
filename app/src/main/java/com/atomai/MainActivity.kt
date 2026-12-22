@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -307,9 +308,33 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
     var visualizationsEnabled by remember { mutableStateOf(context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).getBoolean("visualizationsEnabled", true)) }
     val darkTheme = themeMode != "light"
     val colors = when (themeMode) {
-        "light" -> lightColorScheme(primary = Color(0xFF176FE5), secondary = Color(0xFF7770E8), background = Color(0xFFF2F8FF), surface = Color(0xFFF9FCFF), surfaceVariant = Color(0xFFE7F1FF))
-        "original" -> darkColorScheme(primary = Color(0xFF45D6E8), secondary = Color(0xFFB27CFF), background = Color(0xFF10101B), surface = Color(0xFF1B1A2B), surfaceVariant = Color(0xFF28263B))
-        else -> darkColorScheme(primary = Color(0xFF398CFF), secondary = Color(0xFF8A83FF), background = Color(0xFF000000), surface = Color(0xFF10131B), surfaceVariant = Color(0xFF171D29))
+        "light" -> lightColorScheme(
+            primary = Color(0xFF176FE5),
+            secondary = Color(0xFF635BCE),
+            tertiary = Color(0xFF0B8992),
+            background = AtomDesignTokens.LightCanvas,
+            surface = AtomDesignTokens.LightSurface,
+            surfaceVariant = Color(0xFFE8EFF7),
+            outlineVariant = AtomDesignTokens.OutlineLight
+        )
+        "original" -> darkColorScheme(
+            primary = AtomDesignTokens.Cyan,
+            secondary = AtomDesignTokens.Violet,
+            tertiary = AtomDesignTokens.Blue,
+            background = Color(0xFF0B101A),
+            surface = Color(0xFF151D2B),
+            surfaceVariant = Color(0xFF202C3D),
+            outlineVariant = AtomDesignTokens.OutlineDark
+        )
+        else -> darkColorScheme(
+            primary = AtomDesignTokens.Blue,
+            secondary = AtomDesignTokens.Violet,
+            tertiary = AtomDesignTokens.Cyan,
+            background = AtomDesignTokens.Night,
+            surface = AtomDesignTokens.NightSurface,
+            surfaceVariant = Color(0xFF182437),
+            outlineVariant = AtomDesignTokens.OutlineDark
+        )
     }
 
     MaterialTheme(colorScheme = colors) {
@@ -726,7 +751,7 @@ private fun ChatScreen(
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).animateContentSize(),
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = if (darkTheme) 0.78f else 0.82f),
                     shadowElevation = 16.dp,
@@ -1190,9 +1215,9 @@ private fun ChatScreen(
 private fun AtomAtmosphere(darkTheme: Boolean) {
     val transition = rememberInfiniteTransition(label = "atom-atmosphere")
     val drift by transition.animateFloat(initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(12000, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "atmosphere-drift")
-    val base = if (darkTheme) Color(0xFF070A12) else Color(0xFFF4F8FF)
-    val blue = if (darkTheme) Color(0xFF123B75) else Color(0xFFB9D7FF)
-    val violet = if (darkTheme) Color(0xFF33205E) else Color(0xFFDCD4FF)
+    val base = if (darkTheme) AtomDesignTokens.Night else AtomDesignTokens.LightCanvas
+    val blue = if (darkTheme) Color(0xFF123D70) else Color(0xFFB9D7FF)
+    val violet = if (darkTheme) Color(0xFF34275F) else Color(0xFFDCD4FF)
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(base)
         val first = Offset(size.width * (0.12f + drift * 0.12f), size.height * 0.18f)
@@ -1290,7 +1315,7 @@ private fun ChatBubble(
             LiquidAtom(modifier = Modifier.size(32.dp), darkTheme = darkTheme, isGenerating = message.id == "atom-streaming")
             Spacer(Modifier.width(8.dp))
         }
-        Column(modifier = Modifier.fillMaxWidth(0.86f)) {
+        Column(modifier = Modifier.fillMaxWidth(0.86f).animateContentSize()) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = if (message.fromUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)

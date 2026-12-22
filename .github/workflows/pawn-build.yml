@@ -1,4 +1,5 @@
 name: Pawn cloud compile
+run-name: Pawn compile ${{ inputs.source_repository || github.repository }}@${{ inputs.source_ref || github.ref_name }}
 
 on:
   push:

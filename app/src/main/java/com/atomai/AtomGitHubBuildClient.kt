@@ -203,7 +203,7 @@ object AtomGitHubBuildClient {
                                 if (!entry.isDirectory) {
                                     val entryBytes = ByteArrayOutputStream()
                                     zip.copyTo(entryBytes)
-                                    output.append("\\n--- ").append(entry.name).append(" ---\\n")
+                                    output.append("\n--- ").append(entry.name).append(" ---\n")
                                         .append(String(entryBytes.toByteArray(), Charsets.UTF_8))
                                 }
                             }
@@ -232,9 +232,9 @@ object AtomGitHubBuildClient {
             val title = run.optString("display_title", run.optString("name", "Atom project build"))
             val url = run.optString("html_url")
             val report = StringBuilder()
-                .append("Последняя сборка: $title\\n")
-                .append("Статус: $runStatus\\nРезультат: $conclusion\\n")
-                .append("Run ID: $runId\\nСсылка: $url")
+                .append("Последняя сборка: $title\n")
+                .append("Статус: $runStatus\nРезультат: $conclusion\n")
+                .append("Run ID: $runId\nСсылка: $url")
 
             if (runStatus == "completed") {
                 val jobs = JSONObject(get(
@@ -244,12 +244,12 @@ object AtomGitHubBuildClient {
                     .filter { it.optString("conclusion") == "failure" }
                 failedJobs.forEach { job ->
                     val jobId = job.optLong("id")
-                    report.append("\\n\\nОшибка в задаче: ").append(job.optString("name"))
+                    report.append("\n\nОшибка в задаче: ").append(job.optString("name"))
                     val logs = runCatching {
                         getLogs("/repos/$TARGET_REPOSITORY/actions/jobs/$jobId/logs")
                     }.getOrDefault("Не удалось получить журнал задачи.")
                     val compact = logs.takeLast(12_000)
-                    report.append("\\nЖурнал (последние символы):\\n").append(compact)
+                    report.append("\nЖурнал (последние символы):\n").append(compact)
                 }
                 val artifacts = JSONObject(get(
                     "/repos/$TARGET_REPOSITORY/actions/runs/$runId/artifacts?per_page=50"
@@ -257,7 +257,7 @@ object AtomGitHubBuildClient {
                 for (index in 0 until artifacts.length()) {
                     val artifact = artifacts.getJSONObject(index)
                     if (!artifact.optBoolean("expired")) {
-                        report.append("\\nАртефакт: ")
+                        report.append("\nАртефакт: ")
                             .append(artifact.optString("name"))
                             .append(" (ID ").append(artifact.optLong("id")).append(")")
                     }

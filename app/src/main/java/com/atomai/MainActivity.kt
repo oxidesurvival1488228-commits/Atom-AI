@@ -236,37 +236,37 @@ private fun ChatScreen(
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels,
-                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false },
+                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("▦  Проекты") },
                     selected = showProjects,
-                    onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false; showModels = false },
+                    onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("◷  История чатов") },
                     selected = showHistory,
-                    onClick = { showHistory = true; showProjects = false; showLibrary = false; showSettings = false; showModels = false },
+                    onClick = { showHistory = true; showProjects = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("▤  Библиотека файлов") },
                     selected = showLibrary,
-                    onClick = { showLibrary = true; showProjects = false; showHistory = false; showSettings = false; showModels = false },
+                    onClick = { showLibrary = true; showProjects = false; showHistory = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("⚙  Настройки") },
                     selected = showSettings,
-                    onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false; showModels = false },
+                    onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("▦  Модели") },
                     selected = showModels,
-                    onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false },
+                    onClick = { showModels = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 Spacer(Modifier.height(20.dp))

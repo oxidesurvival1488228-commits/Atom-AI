@@ -461,6 +461,11 @@ private fun ChatScreen(
                     }
                 }
 
+                if (!runtimeState.generating) {
+                    runtimeState.status?.let { status ->
+                        Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 runtimeState.error?.let { error ->
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
@@ -529,6 +534,7 @@ private fun ChatScreen(
                                                 modelId = selectedModel?.id ?: "atom-mini"
                                             ).id.also { activeChatId = it }
                                             val originalUserMessage = repository.saveMessage(chatId, "user", value)
+                                            runtime.reportStatus("Подготавливаю контекст…")
                                             filesToSend.forEach { file ->
                                                 repository.saveMessageAttachment(
                                                     messageId = originalUserMessage.id,
@@ -559,6 +565,7 @@ private fun ChatScreen(
                                                 attachments = textReferenceAttachments,
                                                 maxCharacters = (effectiveContextLength * 2).coerceAtMost(64_000)
                                             )
+                                            runtime.reportStatus("Проверяю заполнение контекста…")
                                             val rolloverSettings = appSettings.copy(
                                                 contextLength = effectiveContextLength,
                                                 systemPrompt = listOf(
@@ -629,6 +636,7 @@ private fun ChatScreen(
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else ""
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
+                                            runtime.reportStatus("Готовлю диалог…")
                                             runtime.startNewConversation(systemPrompt, appSettings.temperature)
                                                 .onFailure { runtime.reportError(it.message ?: "Не удалось подготовить диалог.") }
                                                 .getOrElse { return@launch }

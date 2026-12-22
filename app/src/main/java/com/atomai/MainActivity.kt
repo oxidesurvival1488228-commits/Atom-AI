@@ -620,12 +620,17 @@ private fun ChatScreen(
                                                 initialChat?.projectId?.let { addAll(repository.getProjectFiles(it)) }
                                                 currentMessages.forEach { addAll(repository.getMessageAttachments(it.id)) }
                                             }
+                                            val availableImagePaths = filesToSend
+                                                .filter { it.mimeType.startsWith("image/") }
+                                                .map { it.localPath }
                                             val imagePaths = if (selectedModel?.supportsImages == true) {
-                                                filesToSend.filter { it.mimeType.startsWith("image/") }.map { it.localPath }
+                                                availableImagePaths
                                             } else {
                                                 emptyList()
                                             }
-                                            val textReferenceAttachments = referenceAttachments.filterNot { it.localPath in imagePaths }
+                                            val textReferenceAttachments = referenceAttachments.filterNot {
+                                                it.mimeType.startsWith("image/")
+                                            }
                                             val attachmentContext = AttachmentContextBuilder.build(
                                                 context = context,
                                                 attachments = textReferenceAttachments,
@@ -789,7 +794,7 @@ private fun ChatScreen(
                                                         architectBrief = runtime.generateWithAtomTools(
                                                             prompt = completePrompt,
                                                             toolEngine = plannerToolEngine,
-                                                            imagePaths = if (architectModel.supportsImages) imagePaths else emptyList(),
+                                                            imagePaths = if (architectModel.supportsImages) availableImagePaths else emptyList(),
                                                             onToolStatus = { status -> runtime.reportStatus("Atom Architect: $status") }
                                                         ).getOrNull()?.takeIf { it.isNotBlank() }
                                                     }

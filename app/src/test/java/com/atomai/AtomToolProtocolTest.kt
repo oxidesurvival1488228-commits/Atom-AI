@@ -63,4 +63,13 @@ class AtomToolProtocolTest {
         assertTrue(call != null)
         assertEquals("project.list_files", call?.name)
     }
+    @Test
+    fun parsesOnlyFirstToolCallWhenModelEmitsSeveral() {
+        val call = AtomToolProtocol.parse(
+            """<atom_tool_call>{"tool":"project.list_files","arguments":{}}</atom_tool_call>
+               <atom_tool_call>{"tool":"project.read_file","arguments":{"file_id":"second"}}</atom_tool_call>"""
+        )
+        assertEquals("project.list_files", call?.name)
+    }
+
 }

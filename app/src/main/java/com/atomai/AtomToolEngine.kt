@@ -63,8 +63,8 @@ class AtomToolEngine(
     private val allowWriteProposals: Boolean = false
 ) {
     private val appContext = context.applicationContext
-    private val maxReadBytes = 512 * 1024L
-    private val maxSearchBytes = 2L * 1024L * 1024L
+    private val maxReadBytes = 8L * 1024L * 1024L
+    private val maxSearchBytes = 32L * 1024L * 1024L
     private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
 
     suspend fun execute(call: AtomToolCall): AtomToolResult = withContext(Dispatchers.IO) {
@@ -146,7 +146,7 @@ class AtomToolEngine(
             return failure("Этот файл не распознан как текстовый. Бинарные ресурсы нельзя читать как исходный текст.")
         }
         if (source.length() > maxReadBytes) {
-            return failure("Файл слишком большой для безопасного чтения (лимит 512 КБ).")
+            return failure("Файл слишком большой для безопасного чтения (лимит 8 МБ).")
         }
         val text = source.readText(Charsets.UTF_8)
         return success(
@@ -163,12 +163,12 @@ class AtomToolEngine(
         val newText = arguments.optString("content")
         if (fileId.isBlank()) return failure("Укажите file_id из project.list_files.")
         if (newText.isBlank()) return failure("Новое содержимое пустое; пустые файлы пока не поддерживаются.")
-        if (newText.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Новое содержимое превышает лимит 512 КБ.")
+        if (newText.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Новое содержимое превышает лимит 8 МБ.")
         val entry = findAccessibleFile(fileId) ?: return failure("Файл не найден в текущем проекте.")
         if (entry.projectId != projectId) return failure("Можно изменять только файлы активного проекта, не вложения чата.")
         if (!isTextFile(entry.displayName, entry.mimeType)) return failure("Разрешены только поддерживаемые текстовые файлы.")
         val source = safeAccessibleFile(entry) ?: return failure("Файл находится вне разрешённой папки или недоступен.")
-        if (source.length() > maxReadBytes) return failure("Исходный файл превышает лимит 512 КБ.")
+        if (source.length() > maxReadBytes) return failure("Исходный файл превышает лимит 8 МБ.")
         val oldText = source.readText(Charsets.UTF_8)
         val id = UUID.randomUUID().toString()
         pendingEdits[id] = AtomPendingEdit(
@@ -199,7 +199,7 @@ class AtomToolEngine(
         val segments = relativePath.split('/')
         if (segments.any { it.isBlank() || it == "." || it == ".." || it.startsWith(".") }) return failure("Путь содержит запрещённый сегмент.")
         if (segments.last().substringAfterLast('.', "").lowercase(Locale.ROOT) !in setOf("txt","md","kt","kts","java","xml","json","yaml","yml","toml","properties","gradle","pro","pwn","inc","pawn","c","h","cpp","hpp","cs","js","ts","tsx","jsx","html","css","scss","sql","sh","py","swift","plist","ini","cfg","log","csv")) return failure("Для новых файлов пока разрешены только поддерживаемые текстовые форматы.")
-        if (content.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Содержимое превышает лимит 512 КБ.")
+        if (content.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Содержимое превышает лимит 8 МБ.")
         val root = File(appContext.filesDir, "projects/" + projectId).canonicalFile
         val target = File(root, relativePath).canonicalFile
         if (!target.path.startsWith(root.path + File.separator)) return failure("Путь выходит за пределы проекта.")
@@ -233,7 +233,7 @@ class AtomToolEngine(
         val entry = findAccessibleFile(fileId) ?: return failure("Файл не найден в активном проекте.")
         if (entry.projectId != projectId) return failure("Можно восстанавливать только файл активного проекта.")
         val target = safeAccessibleFile(entry) ?: return failure("Исходный файл недоступен.")
-        if (target.length() > maxReadBytes) return failure("Текущий файл превышает лимит 512 КБ.")
+        if (target.length() > maxReadBytes) return failure("Текущий файл превышает лимит 8 МБ.")
         val root = File(appContext.filesDir, "projects/" + projectId).canonicalFile
         val backupDir = File(root, ".atom-backups").canonicalFile
         val backup = File(backupDir, backupName).canonicalFile
@@ -386,7 +386,7 @@ class AtomToolEngine(
                 ATOM TOOL ENGINE
                 You may inspect imported files and the active project. Tools are scoped to the current chat/project:
                 - project.list_files: arguments {}. Lists files attached to this chat and active project, with file_id values.
-                - project.read_file: arguments {"file_id":"..."}; reads one supported text file (maximum 512 KB).
+                - project.read_file: arguments {"file_id":"..."}; reads one supported text file (maximum 8 MB).
                 - project.search_files: arguments {"query":"..."}; searches supported text files.
                 - project.inspect_build: arguments {}; detects project build systems and reports command examples without executing them.
                 - project.propose_edit: arguments {"file_id":"...","summary":"...","content":"complete replacement text"}; stages a replacement for a text file in the active project. User approval is mandatory before writing.

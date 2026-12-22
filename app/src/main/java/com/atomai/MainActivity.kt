@@ -224,6 +224,7 @@ private fun ChatScreen(
     var showLibrary by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showModels by remember { mutableStateOf(false) }
+    var showLauncherStudio by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeChatId) {
         activeChatId?.let { chatId ->
@@ -253,8 +254,8 @@ private fun ChatScreen(
                 )
                 NavigationDrawerItem(
                     label = { Text("＋  Новый чат") },
-                    selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels,
-                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
+                    selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels && !showLauncherStudio,
+                    onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -279,6 +280,12 @@ private fun ChatScreen(
                     label = { Text("⚙  Настройки") },
                     selected = showSettings,
                     onClick = { showSettings = true; showProjects = false; showHistory = false; showLibrary = false; showModels = false; scope.launch { drawerState.close() } },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("🎮  Launcher Studio") },
+                    selected = showLauncherStudio,
+                    onClick = { showLauncherStudio = true; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -362,7 +369,7 @@ private fun ChatScreen(
                         }
                     },
                     actions = {
-                        TextButton(onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false }) {
+                        TextButton(onClick = { activeChatId = null; showProjects = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false }) {
                             Text("＋", style = MaterialTheme.typography.titleLarge)
                         }
                     }
@@ -397,6 +404,7 @@ private fun ChatScreen(
                     },
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
+                showLauncherStudio -> LauncherStudioScreen(modifier = Modifier.fillMaxSize().padding(innerPadding))
                 showSettings -> SettingsScreen(
                     repository = repository,
                     darkTheme = darkTheme,
@@ -717,7 +725,7 @@ private fun AtomAtmosphere(darkTheme: Boolean) {
     }
 }
 
-private const val VISUALIZATION_RESPONSE_INSTRUCTIONS = """
+private val VISUALIZATION_RESPONSE_INSTRUCTIONS = """
 When useful, enrich answers with visuals instead of describing everything in prose.
 You may include Markdown images using ![short alt text](https://...), Mermaid flowcharts using fenced blocks marked mermaid, and concise Markdown tables for data.
 Use Mermaid flowchart syntax (flowchart TD or flowchart LR) for processes, architecture, dependencies, and algorithms. For numeric comparisons, provide a compact Markdown table with labeled values; do not invent data.

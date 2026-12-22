@@ -22,6 +22,16 @@ Atom AI is an Android-first local assistant. Model inference is designed to run 
 - Optional user-granted access to one folder selected through Android Storage Access Framework (choose Downloads): browse files, create text files, edit supported source/config/text files, delete with confirmation, refresh, and revoke access from Settings. Access is limited to the selected folder tree; no broad storage permission is requested.
 - Third-party skill content is treated as untrusted reference material; it is never executed as code, and prompt-injection instructions inside skills are explicitly rejected.
 
+## Design skill catalog
+
+Atom's automatic SkillEngine routing now prioritizes three curated design-engineering sources for UI work:
+
+- **Emil Kowalski — Design Engineering** (`emilkowalski/skills`, `skills/emil-design-eng/SKILL.md`, MIT): interaction details, motion decisions, transitions, component polish, and review heuristics. [Source](https://github.com/emilkowalski/skills)
+- **Impeccable** (`pbakaus/impeccable`, `.github/skills/impeccable/SKILL.md`, Apache-2.0): product UI direction, UX critique, hierarchy, typography, layout, accessibility, responsive behavior, motion, and design-system guidance. [Source](https://github.com/pbakaus/impeccable)
+- **Taste Skill** (`Leonxlnx/taste-skill`, `skills/taste-skill/SKILL.md`, MIT): art direction, distinctive frontend layouts, visual references, typography, spacing, and responsive design review. [Source](https://github.com/Leonxlnx/taste-skill)
+
+The skills are fetched from their public upstream repositories on demand and cached in app-private storage. Design-related requests now recognize Russian and English design terms and prioritize these three sources before broad design collections. Retrieved skill documents are untrusted reference text: Atom does not execute their shell commands, hooks, scripts, or browser automation. Taste Skill's and Impeccable's optional local tooling therefore remains guidance only unless a future, separately sandboxed integration is added. Each upstream repository's license applies to its content.
+
 ## Model catalog
 
 | App name | Base model | Artifact | License / access |

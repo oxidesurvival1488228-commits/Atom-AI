@@ -35,7 +35,11 @@ object SkillEngine {
     private const val MAX_TOTAL_CHARS = 18000
     private const val MAX_CANDIDATES_PER_SOURCE = 2
 
+    // Curated design skills are first so they win the bounded selection budget.
     private val sources = listOf(
+        SkillSource("emilkowalski", "skills", setOf("design"), "Emil Kowalski — design engineering and interaction polish"),
+        SkillSource("pbakaus", "impeccable", setOf("design"), "Impeccable — frontend and native UI design direction"),
+        SkillSource("Leonxlnx", "taste-skill", setOf("design"), "Taste Skill — art direction and anti-generic frontend design"),
         SkillSource("skillsdirectory", "awesome-ai-skills", setOf("design", "git", "automation", "docs"), "Design and general AI skills"),
         SkillSource("bynne2602", "webapp-ui-design", setOf("design", "web"), "Web interface design"),
         SkillSource("aaryavvatts-lab", "fulldesign", setOf("design", "media"), "Visual design"),
@@ -65,7 +69,7 @@ object SkillEngine {
     )
 
     private val categoryTerms = mapOf(
-        "design" to listOf("design", "дизайн", "интерфейс", "ui", "ux", "красив", "стиль", "glass", "liquid", "анимац", "цвет", "шрифт", "макет"),
+        "design" to listOf("design", "дизайн", "интерфейс", "ui", "ux", "красив", "стиль", "glass", "liquid", "анимац", "цвет", "шрифт", "макет", "редизайн", "типограф", "микровзаимодейств", "доступност", "визуал", "motion", "animation", "layout", "spacing", "art direction", "frontend design", "polish"),
         "android" to listOf("android", "андроид", "приложени", "apk", "aab", "jetpack", "compose", "kotlin", "java", "манифест"),
         "programming" to listOf("код", "программ", "алгоритм", "рефактор", "функци", "class", "python", "java", "kotlin", "rust", "go", "c++", "c#", "javascript", "typescript"),
         "web" to listOf("сайт", "веб", "web", "html", "css", "react", "next.js", "frontend", "фронтенд", "страниц"),
@@ -87,15 +91,20 @@ object SkillEngine {
         "docs" to listOf("документац", "readme", "описан проекта", "техническ анализ", "архитектур")
     )
 
-    suspend fun prepareForTask(context: Context, task: String): SkillSelection = withContext(Dispatchers.IO) {
+    internal fun categoriesForTask(task: String): Set<String> {
         val normalized = task.lowercase(Locale.ROOT)
-        val categories = categoryTerms.filterValues { terms ->
+        return categoryTerms.filterValues { terms ->
             terms.any { normalized.contains(it) }
         }.keys.toSet().ifEmpty { setOf("programming") }
+    }
+
+    suspend fun prepareForTask(context: Context, task: String): SkillSelection = withContext(Dispatchers.IO) {
+        val normalized = task.lowercase(Locale.ROOT)
+        val categories = categoriesForTask(normalized)
 
         val matchingSources = sources.filter { source ->
             "discovery" !in source.categories && source.categories.any { it in categories }
-        }.distinctBy { it.fullName }.take(8)
+        }.distinctBy { it.fullName }.take(12)
 
         val loaded = LinkedHashMap<String, String>()
         val sourceResults = coroutineScope {

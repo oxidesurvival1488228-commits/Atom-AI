@@ -26,6 +26,7 @@ data class ModelRuntimeState(
     val generating: Boolean = false,
     val modelPath: String? = null,
     val response: String = "",
+    val status: String? = null,
     val error: String? = null,
     val backend: String? = null
 )
@@ -131,17 +132,21 @@ class LocalModelRuntime(context: Context) {
         }
     }
 
-    suspend fun generate(prompt: String): Result<String> = withContext(dispatcher) {
+    suspend fun generate(
+        prompt: String,
+        exposeStream: Boolean = true,
+        statusLabel: String = "Думаю…"
+    ): Result<String> = withContext(dispatcher) {
         mutex.withLock {
             val activeConversation = conversation
                 ?: return@withLock Result.failure(IllegalStateException("Сначала загрузите модель."))
-            mutableState.update { it.copy(generating = true, response = "", error = null) }
+            mutableState.update { it.copy(generating = true, response = "", status = statusLabel, error = null) }
             val output = StringBuilder()
             try {
                 activeConversation.sendMessageAsync(prompt).collect { chunk ->
                     val text = chunk.toString()
                     output.append(text)
-                    mutableState.update { it.copy(response = output.toString()) }
+                    if (exposeStream) mutableState.update { it.copy(response = output.toString()) }
                 }
                 Result.success(output.toString())
             } catch (error: CancellationException) {
@@ -150,7 +155,7 @@ class LocalModelRuntime(context: Context) {
                 mutableState.update { it.copy(error = error.message ?: "Ошибка генерации.") }
                 Result.failure(error)
             } finally {
-                mutableState.update { it.copy(generating = false) }
+                mutableState.update { it.copy(generating = false, status = null) }
             }
         }
     }

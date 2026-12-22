@@ -750,20 +750,24 @@ private fun ChatScreen(
                                             val executorSystemPrompt = listOf(
                                                 systemPrompt,
                                                 when {
-                                                    !codeAgents?.usesTwoModels.orFalse() ->
+                                                    codeAgents == null -> ""
+                                                    !codeAgents.usesTwoModels ->
                                                         AtomCodeAgents.executorInstructions(
-                                                            architectBrief ?: "Отдельный Architect недоступен. Сначала самостоятельно проверь контекст и составь краткий внутренний план, затем выполняй задачу."
+                                                            "Отдельный Architect не установлен. Сначала самостоятельно проверь контекст и составь краткий внутренний план, затем выполняй задачу."
                                                         )
                                                     !architectBrief.isNullOrBlank() ->
                                                         AtomCodeAgents.executorInstructions(architectBrief!!)
-                                                    else -> ""
+                                                    else ->
+                                                        AtomCodeAgents.executorInstructions(
+                                                            "Architect не смог подготовить ТЗ. Проверь контекст самостоятельно, составь план и только затем выполняй задачу."
+                                                        )
                                                 }
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
                                             if (executorModel != null) {
                                                 runtime.reportStatus(
                                                     if (!architectBrief.isNullOrBlank()) "Atom Executor: выполняю техническое задание…"
-                                                    else if (codeAgents != null) "Atom Code: работаю в од Модельном режиме…"
+                                                    else if (codeAgents != null) "Atom Code: работаю в одномодельном режиме…"
                                                     else "Готовлю диалог…"
                                                 )
                                                 val executorReady = runtime.loadModel(

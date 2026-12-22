@@ -446,6 +446,23 @@ private fun GitHubProjectBuildSection() {
                 }
             }
         ) { Text(if (running) "Загрузка и запуск…" else "Загрузить проект и собрать") }
+        OutlinedButton(
+            enabled = !running && hasToken && projectFolderUri != null,
+            onClick = {
+                val selectedFolder = projectFolderUri?.let { Uri.parse(it) } ?: return@OutlinedButton
+                running = true
+                status = "Проверяю последнюю успешную сборку…"
+                scope.launch {
+                    val result = AtomProjectCloudTransfer.downloadLatestArtifact(
+                        context = context,
+                        treeUri = selectedFolder,
+                        onProgress = { message -> scope.launch { status = message } }
+                    )
+                    status = result.fold({ it }, { it.message ?: "Не удалось скачать артефакт." })
+                    running = false
+                }
+            }
+        ) { Text(if (running) "Обработка…" else "Скачать результат последней сборки") }
         status?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

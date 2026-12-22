@@ -8,6 +8,9 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 data class SkillSelection(
@@ -84,16 +87,21 @@ object SkillEngine {
 
         val matchingSources = sources.filter { source ->
             "discovery" !in source.categories && source.categories.any { it in categories }
-        }.distinctBy { it.fullName }.take(4)
+        }.distinctBy { it.fullName }.take(8)
 
         val loaded = LinkedHashMap<String, String>()
-        matchingSources.forEach { source ->
-            if (loaded.values.sumOf { it.length } >= MAX_TOTAL_CHARS) return@forEach
-            runCatching { loadBestSkills(context, source, normalized) }
-                .getOrDefault(emptyList())
-                .forEach { (name, body) ->
-                    if (body.isNotBlank() && loaded.size < 8) loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
+        val sourceResults = coroutineScope {
+            matchingSources.map { source ->
+                async(Dispatchers.IO) {
+                    runCatching { loadBestSkills(context, source, normalized) }.getOrDefault(emptyList())
                 }
+            }.awaitAll()
+        }
+        sourceResults.flatten().forEach { (name, body) ->
+            if (body.isNotBlank() && loaded.size < 8 &&
+                loaded.values.sumOf { it.length } < MAX_TOTAL_CHARS) {
+                loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
+            }
         }
 
         var searched = false
@@ -146,14 +154,21 @@ object SkillEngine {
         val cacheDir = File(context.filesDir, "skills/cache").apply { mkdirs() }
         val metadata = request("https://api.github.com/repos/${source.fullName}") ?: return emptyList()
         val branch = JSONObject(metadata).optString("default_branch").ifBlank { "main" }
-        val treeJson = request("https://api.github.com/repos/${source.fullName}/git/trees/$branch?recursive=1") ?: return emptyList()
+        val treeFile = File(cacheDir, "tree_${source.owner}_${source.repo}.json")
+        val treeJson = if (treeFile.isFile && System.currentTimeMillis() - treeFile.lastModified() < 7L * 24 * 60 * 60 * 1000) {
+            treeFile.readText()
+        } else {
+            request("https://api.github.com/repos/${source.fullName}/git/trees/$branch?recursive=1")
+                ?.also { treeFile.writeText(it) } ?: return emptyList()
+        }
         val tree = JSONObject(treeJson).optJSONArray("tree") ?: return emptyList()
         val skillPaths = mutableListOf<String>()
         for (i in 0 until tree.length()) {
             val item = tree.optJSONObject(i) ?: continue
             val path = item.optString("path")
-            if (path.substringAfterLast('/').equals("SKILL.md", true) ||
-                path.substringAfterLast('/').equals("AGENTS.md", true)) {
+            val fileName = path.substringAfterLast('/')
+            if (fileName.equals("SKILL.md", true) || fileName.equals("AGENTS.md", true) ||
+                ("discovery" !in source.categories && path.equals("README.md", true))) {
                 skillPaths.add(path)
             }
         }
@@ -189,7 +204,9 @@ object SkillEngine {
             for (j in 0 until tree.length()) {
                 val path = tree.optJSONObject(j)?.optString("path") ?: continue
                 if (path.substringAfterLast('/').equals("SKILL.md", true)) {
-                    val raw = "https://raw.githubusercontent.com/$fullName/HEAD/$path"
+                    val metadata = request("https://api.github.com/repos/$fullName") ?: continue
+                    val branch = JSONObject(metadata).optString("default_branch").ifBlank { "main" }
+                    val raw = "https://raw.githubusercontent.com/$fullName/$branch/$path"
                     val body = request(raw) ?: continue
                     val safeName = "$fullName/$path"
                     val cache = File(context.filesDir, "skills/cache/discovered_${safeName.replace('/', '_')}")

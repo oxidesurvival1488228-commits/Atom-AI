@@ -11,7 +11,7 @@ data class ProjectBuildProfile(
 
 object ProjectBuildInspector {
     fun inspect(paths: Collection<String>): List<ProjectBuildProfile> {
-        val normalized = paths.map { it.replace('\\\\', '/').trimStart('./') }
+        val normalized = paths.map { it.replace('\\', '/').trimStart('.', '/') }
         val lower = normalized.map { it.lowercase() }
         fun matching(predicate: (String) -> Boolean) = normalized.filterIndexed { index, _ -> predicate(lower[index]) }.take(20)
         val profiles = mutableListOf<ProjectBuildProfile>()

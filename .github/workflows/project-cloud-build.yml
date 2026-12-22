@@ -256,6 +256,7 @@ jobs:
               if [ -f "$GITHUB_WORKSPACE/source/config.json" ]; then
                 cp "$GITHUB_WORKSPACE/source/config.json" "$SERVER_ROOT/config.json"
               elif [ -f "$GITHUB_WORKSPACE/source/server.cfg" ]; then
+                rm -f "$SERVER_ROOT/config.json"
                 cp "$GITHUB_WORKSPACE/source/server.cfg" "$SERVER_ROOT/server.cfg"
               else
                 python3 - "$SERVER_ROOT/config.json" "$SERVER_ROOT" <<'PY'

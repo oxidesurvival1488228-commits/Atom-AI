@@ -534,7 +534,7 @@ private fun ChatScreen(
                                                     appSettings.systemPrompt,
                                                     initialProjectInstructions,
                                                     attachmentContext
-                                                ).filter { it.isNotBlank() }.joinToString("\\n\\n")
+                                                ).filter { it.isNotBlank() }.joinToString("\n\n")
                                             )
 
                                             val rollover = repository.rolloverIfNeeded(
@@ -542,20 +542,20 @@ private fun ChatScreen(
                                                 settings = rolloverSettings,
                                                 summarizer = MemorySummarizer { transcript, previousSummary ->
                                                     runtime.startNewConversation(
-                                                        "Create a concise factual continuity summary. Preserve user preferences, decisions, constraints, unresolved tasks, and important details. Include important facts from attached reference files. Do not invent facts.\\n" +
+                                                        "Create a concise factual continuity summary. Preserve user preferences, decisions, constraints, unresolved tasks, and important details. Include important facts from attached reference files. Do not invent facts.\n" +
                                                             appSettings.systemPrompt,
                                                         appSettings.temperature
                                                     ).getOrThrow()
                                                     val summaryInput = buildString {
                                                         if (!previousSummary.isNullOrBlank()) {
-                                                            append("Previous continuity summary:\\n")
+                                                            append("Previous continuity summary:\n")
                                                             append(previousSummary)
-                                                            append("\\n\\n")
+                                                            append("\n\n")
                                                         }
-                                                        append("Conversation transcript to summarize:\\n")
+                                                        append("Conversation transcript to summarize:\n")
                                                         append(transcript)
                                                         if (attachmentContext.isNotBlank()) {
-                                                            append("\\n\\nReference files:\\n")
+                                                            append("\n\nReference files:\n")
                                                             append(attachmentContext)
                                                         }
                                                     }
@@ -590,19 +590,19 @@ private fun ChatScreen(
                                             val systemPrompt = listOf(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
-                                                if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\\n$memorySummary" else ""
-                                            ).filter { it.isNotBlank() }.joinToString("\\n\\n")
+                                                if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else ""
+                                            ).filter { it.isNotBlank() }.joinToString("\n\n")
 
                                             runtime.startNewConversation(systemPrompt, appSettings.temperature)
                                                 .onFailure { runtime.reportError(it.message ?: "Не удалось подготовить диалог.") }
                                                 .getOrElse { return@launch }
-                                            val transcript = repository.getMessages(chatId).joinToString("\\n\\n") {
+                                            val transcript = repository.getMessages(chatId).joinToString("\n\n") {
                                                 "${it.role}: ${it.content}"
                                             }
                                             val completePrompt = buildString {
                                                 append(transcript)
                                                 if (attachmentContext.isNotBlank()) {
-                                                    append("\\n\\nReference files and attachments:\\n")
+                                                    append("\n\nReference files and attachments:\n")
                                                     append(attachmentContext)
                                                 }
                                             }

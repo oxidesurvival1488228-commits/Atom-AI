@@ -124,3 +124,18 @@ interface SettingsDao {
     @Upsert
     suspend fun upsert(settings: AppSettingsEntity)
 }
+
+@Dao
+interface ProjectTaskDao {
+    @Query("SELECT * FROM project_tasks WHERE projectId = :projectId ORDER BY isDone ASC, updatedAt DESC")
+    fun observeTasks(projectId: String): Flow<List<ProjectTaskEntity>>
+
+    @Upsert
+    suspend fun upsert(task: ProjectTaskEntity)
+
+    @Query("DELETE FROM project_tasks WHERE id = :taskId")
+    suspend fun delete(taskId: String)
+
+    @Query("DELETE FROM project_tasks WHERE projectId = :projectId")
+    suspend fun deleteForProject(projectId: String)
+}

@@ -102,6 +102,43 @@ private data class ChatMessage(
     val fromUser: Boolean
 )
 
+private fun createLineDiff(before: String, after: String, maxInputLines: Int = 250, maxOutputLines: Int = 100): String {
+    val oldLines = before.lineSequence().take(maxInputLines + 1).toList()
+    val newLines = after.lineSequence().take(maxInputLines + 1).toList()
+    val old = oldLines.take(maxInputLines)
+    val fresh = newLines.take(maxInputLines)
+    val lcs = Array(old.size + 1) { IntArray(fresh.size + 1) }
+    for (i in old.size - 1 downTo 0) {
+        for (j in fresh.size - 1 downTo 0) {
+            lcs[i][j] = if (old[i] == fresh[j]) lcs[i + 1][j + 1] + 1
+            else maxOf(lcs[i + 1][j], lcs[i][j + 1])
+        }
+    }
+    val output = mutableListOf<String>()
+    var i = 0
+    var j = 0
+    while ((i < old.size || j < fresh.size) && output.size < maxOutputLines) {
+        when {
+            i < old.size && j < fresh.size && old[i] == fresh[j] -> {
+                output += "  " + old[i]
+                i++; j++
+            }
+            j < fresh.size && (i == old.size || lcs[i][j + 1] >= lcs[i + 1][j]) -> {
+                output += "+ " + fresh[j]
+                j++
+            }
+            i < old.size -> {
+                output += "− " + old[i]
+                i++
+            }
+        }
+    }
+    if (i < old.size || j < fresh.size || oldLines.size > maxInputLines || newLines.size > maxInputLines) {
+        output += "… предпросмотр ограничен"
+    }
+    return output.joinToString("\\n").ifBlank { "Изменений нет" }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -851,14 +888,12 @@ private fun ChatScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(nextPendingEdit.fileName, fontWeight = FontWeight.SemiBold)
                     Text(nextPendingEdit.summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Было:", fontWeight = FontWeight.Medium)
-                    Text(nextPendingEdit.oldText.take(700).ifBlank { "(пустой файл)" })
-                    Text("Станет:", fontWeight = FontWeight.Medium)
-                    Text(nextPendingEdit.newText.take(700))
-                    if (nextPendingEdit.oldText.length > 700 || nextPendingEdit.newText.length > 700) {
-                        Text("Показан фрагмент. Полный файл будет заменён после подтверждения.",
-                            color = MaterialTheme.colorScheme.error)
-                    }
+                    Text("Предпросмотр изменений:", fontWeight = FontWeight.Medium)
+                    Text(createLineDiff(nextPendingEdit.oldText, nextPendingEdit.newText),
+                        style = MaterialTheme.typography.bodySmall)
+                    Text("При подтверждении будет применено полное содержимое файла, а не только показанные строки.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
                     Text(if (nextPendingEdit.isNewFile) "Файл и необходимые папки будут созданы только после подтверждения." else "Исходная версия будет сохранена в .atom-backups.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

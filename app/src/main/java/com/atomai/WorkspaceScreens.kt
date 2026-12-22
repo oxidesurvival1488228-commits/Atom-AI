@@ -139,7 +139,8 @@ private fun FileLibraryRow(file: AttachmentEntity) {
 fun SettingsScreen(
     repository: AtomRepository,
     darkTheme: Boolean,
-    onThemeChange: (Boolean) -> Unit,
+    themeMode: String,
+    onThemeChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val stored by repository.observeSettings().collectAsState(initial = null)
@@ -154,9 +155,13 @@ fun SettingsScreen(
     Column(modifier.fillMaxSize().padding(18.dp)) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Тёмная тема")
-            Switch(checked = darkTheme, onCheckedChange = onThemeChange)
+        Text("Оформление", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("light" to "Светлая", "black" to "Чёрная", "original" to "Оригинальная").forEach { (mode, label) ->
+                TextButton(onClick = { onThemeChange(mode) }) {
+                    Text(if (themeMode == mode) "● $label" else label)
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         Text("Temperature: ${"%.2f".format(temperature)}")

@@ -96,7 +96,7 @@ class AtomToolEngine(
         val repository = AtomGitHubBuildClient.loadRepository(appContext)
         val ref = AtomGitHubBuildClient.loadRef(appContext)
         if (repository.isBlank()) return failure("Сначала укажите публичный GitHub owner/repository в разделе облачной сборки настроек Atom.")
-        val treeUri = AtomGitHubBuildClient.loadProjectTreeUri(appContext)?.let(android.net.Uri::parse)
+        val treeUri = AtomGitHubBuildClient.loadProjectTreeUri(appContext)?.let { android.net.Uri.parse(it) }
             ?: return failure("Сначала выберите корневую папку проекта в разделе «Универсальная облачная сборка» настроек Atom.")
         val profile = arguments.optString("profile", "auto").ifBlank { "auto" }
         val result = AtomProjectCloudTransfer.uploadAndDispatch(

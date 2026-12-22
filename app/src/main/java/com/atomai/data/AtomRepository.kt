@@ -18,6 +18,11 @@ class AtomRepository(private val database: AtomDatabase) {
     fun observeProjects(): Flow<List<ProjectEntity>> = database.projectDao().observeProjects()
     fun observeProjectChats(projectId: String): Flow<List<ChatEntity>> = database.chatDao().observeChats(projectId)
     fun observeStandaloneChats(): Flow<List<ChatEntity>> = database.chatDao().observeChats(null)
+    fun observeAllChats(): Flow<List<ChatEntity>> = database.chatDao().observeAllChats()
+    fun observeAllFiles(): Flow<List<AttachmentEntity>> = database.attachmentDao().observeAllFiles()
+    fun observeSettings(): Flow<AppSettingsEntity?> = database.settingsDao().observeSettings()
+
+    suspend fun saveSettings(settings: AppSettingsEntity) = database.settingsDao().upsert(settings)
     fun observeMessages(chatId: String): Flow<List<MessageEntity>> = database.messageDao().observeMessages(chatId)
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeProjectFiles(projectId)
 
@@ -63,6 +68,35 @@ class AtomRepository(private val database: AtomDatabase) {
             database.chatDao().touch(chatId, now)
         }
         return message
+    }
+
+    suspend fun deleteChat(chatId: String) {
+        database.withTransaction {
+            val messages = database.messageDao().getMessages(chatId)
+            messages.forEach { database.attachmentDao().deleteMessageFiles(it.id) }
+            database.messageDao().deleteForChat(chatId)
+            database.chatDao().delete(chatId)
+        }
+    }
+
+    suspend fun saveMessageAttachment(
+        messageId: String,
+        displayName: String,
+        mimeType: String,
+        sizeBytes: Long,
+        localPath: String
+    ): AttachmentEntity {
+        val attachment = AttachmentEntity(
+            id = UUID.randomUUID().toString(),
+            messageId = messageId,
+            displayName = displayName,
+            mimeType = mimeType,
+            sizeBytes = sizeBytes,
+            localPath = localPath,
+            createdAt = System.currentTimeMillis()
+        )
+        database.attachmentDao().upsert(attachment)
+        return attachment
     }
 
     suspend fun editMessage(message: MessageEntity, newContent: String) {

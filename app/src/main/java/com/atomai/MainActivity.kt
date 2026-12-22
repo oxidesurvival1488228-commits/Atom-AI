@@ -459,7 +459,11 @@ private fun ChatScreen(
                             TextButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) { Text("＋") }
                             TextButton(onClick = { attachmentPicker.launch(arrayOf("image/*")) }) { Text("▧") }
                             Text(
-                                "Сначала загрузите выбранную модель",
+                                when {
+                                    runtimeState.loading -> "Загрузка модели…"
+                                    runtimeState.ready -> "Локальная модель готова · ${runtimeState.backend}"
+                                    else -> "Откройте «Модели», чтобы установить модель"
+                                },
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -741,7 +741,8 @@ private fun ChatScreen(
                                                 repository = repository,
                                                 projectId = chat?.projectId,
                                                 chatId = chatId,
-                                                allowWriteProposals = true
+                                                allowWriteProposals = true,
+                                                allowBuildActions = true
                                             )
                                             val executorModel = selectedModel
                                             val installedModelIds = models.filter { model ->

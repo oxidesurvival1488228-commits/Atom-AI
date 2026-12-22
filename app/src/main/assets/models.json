@@ -5,6 +5,7 @@
     "baseModel": "Gemma 3 1B",
     "description": "Lightweight assistant for everyday questions.",
     "contextLength": 4096,
+    "supportsImages": false,
     "status": "catalog"
   },
   {
@@ -21,6 +22,7 @@
     "baseModel": "Gemma 4 E4B",
     "description": "Flagship general-purpose assistant.",
     "contextLength": 32768,
+    "supportsImages": true,
     "status": "catalog"
   }
 ]

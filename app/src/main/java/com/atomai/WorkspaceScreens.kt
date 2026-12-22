@@ -140,6 +140,8 @@ fun SettingsScreen(
     repository: AtomRepository,
     darkTheme: Boolean,
     themeMode: String,
+    visualizationsEnabled: Boolean,
+    onVisualizationsChange: (Boolean) -> Unit,
     onThemeChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -157,6 +159,13 @@ fun SettingsScreen(
         Spacer(Modifier.height(16.dp))
         DownloadsAccessSection()
         Spacer(Modifier.height(18.dp))
+        Text("Визуализации в чате", style = MaterialTheme.typography.titleMedium)
+        Text("Разрешить Atom добавлять в ответы изображения, графики, диаграммы и схемы, когда это действительно помогает.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (visualizationsEnabled) "Включено" else "Выключено", style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = visualizationsEnabled, onCheckedChange = onVisualizationsChange)
+        }
+        Spacer(Modifier.height(14.dp))
         Text("Оформление", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("light" to "Светлая", "black" to "Чёрная", "original" to "Оригинальная").forEach { (mode, label) ->

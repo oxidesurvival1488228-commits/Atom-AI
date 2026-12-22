@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -157,6 +159,7 @@ plate = box(80, 40, 8)
     var pendingExport by remember { mutableStateOf<ByteArray?>(null) }
     var selectedArtifact by remember { mutableStateOf<File?>(null) }
     var generatedArtifacts by remember { mutableStateOf<List<File>>(emptyList()) }
+    var previewFile by remember { mutableStateOf<File?>(null) }
     var lastExportInfo by remember { mutableStateOf<String?>(null) }
 
     fun refreshGeneratedArtifacts() {
@@ -166,7 +169,12 @@ plate = box(80, 40, 8)
             .filter { it.isFile && it.extension.equals("glb", ignoreCase = true) }
             .sortedByDescending { it.lastModified() }
     }
-    LaunchedEffect(Unit) { refreshGeneratedArtifacts() }
+    LaunchedEffect(Unit) {
+        refreshGeneratedArtifacts()
+        previewFile = File(context.filesDir, "sculta/previews").listFiles()
+            .orEmpty().filter { it.isFile && it.extension.equals("png", true) }
+            .maxByOrNull { it.lastModified() }
+    }
 
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("model/gltf-binary")
@@ -248,14 +256,29 @@ plate = box(80, 40, 8)
                             busy = true
                             pendingExport = null
                             status = "Проверяю геометрию и экспортирую GLB…"
-                            runCatching { ScultaBridgeClient.exportGlb(serverUrl, script) }
-                                .onSuccess { result ->
-                                    pendingExport = result.bytes
-                                    lastExportInfo = "Время: ${result.elapsedMs} мс · вершин: ${result.vertices} · граней: ${result.faces} · watertight: ${result.watertight}"
-                                    status = "Модель прошла строгую проверку. Готово к сохранению."
+                            try {
+                                val result = ScultaBridgeClient.exportGlb(serverUrl, script)
+                                pendingExport = result.bytes
+                                lastExportInfo = "Время: ${result.elapsedMs} мс · вершин: ${result.vertices} · граней: ${result.faces} · watertight: ${result.watertight}"
+                                val previewBytes = runCatching {
+                                    ScultaBridgeClient.exportPreviewPng(serverUrl, script)
+                                }.getOrNull()
+                                if (previewBytes != null) {
+                                    val previewDirectory = File(context.filesDir, "sculta/previews")
+                                    if (!previewDirectory.exists()) previewDirectory.mkdirs()
+                                    previewFile = File(previewDirectory, "atom-preview-${System.currentTimeMillis()}.png")
+                                        .also { it.writeBytes(previewBytes) }
                                 }
-                                .onFailure { status = it.message ?: "Экспорт не выполнен." }
-                            busy = false
+                                status = if (previewFile != null) {
+                                    "Модель прошла строгую проверку. GLB и предпросмотр готовы."
+                                } else {
+                                    "Модель прошла строгую проверку. GLB готов; PNG предпросмотр не получен."
+                                }
+                            } catch (error: Exception) {
+                                status = error.message ?: "Экспорт не выполнен."
+                            } finally {
+                                busy = false
+                            }
                         }
                     },
                     enabled = !busy && serverUrl.isNotBlank() && script.isNotBlank(),
@@ -263,6 +286,14 @@ plate = box(80, 40, 8)
                 ) {
                     if (busy) CircularProgressIndicator()
                     else Text("Сгенерировать и проверить GLB")
+                }
+                previewFile?.let { preview ->
+                    AsyncImage(
+                        model = preview,
+                        contentDescription = "Sculta 3D four-view geometry preview",
+                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                        contentScale = ContentScale.Fit
+                    )
                 }
                 if (pendingExport != null) {
                     Button(

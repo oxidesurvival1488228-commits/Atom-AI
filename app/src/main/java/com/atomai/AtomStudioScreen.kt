@@ -92,11 +92,11 @@ object AtomPluginRegistry {
     fun instructionsForTask(task: String): String {
         val normalized = task.lowercase()
         val relevant = when {
-            listOf("3d", "sculta", "модель", "mesh", "glb", "gltf", "stl", "shader", "шейдер").any(normalized::contains) ->
+            listOf("3d", "sculta", "модель", "mesh", "glb", "gltf", "stl", "shader", "шейдер").any { normalized.contains(it) } ->
                 integrations.filter { it.category.contains("3D") || it.id == "game-creator" }
-            listOf("игр", "game", "unity", "unreal", "godot").any(normalized::contains) ->
+            listOf("игр", "game", "unity", "unreal", "godot").any { normalized.contains(it) } ->
                 integrations.filter { it.id == "game-creator" || it.id == "sculta" }
-            listOf("дизайн", "интерфейс", "ui", "ux", "glass").any(normalized::contains) ->
+            listOf("дизайн", "интерфейс", "ui", "ux", "glass").any { normalized.contains(it) } ->
                 integrations.filter { it.category == "Дизайн" || it.category.contains("визуализация") }
             else -> emptyList()
         }

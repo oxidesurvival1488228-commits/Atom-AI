@@ -36,6 +36,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

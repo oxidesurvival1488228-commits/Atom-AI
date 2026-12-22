@@ -74,6 +74,7 @@ object SkillEngine {
         SkillSource("paper-design", "liquid-logo", setOf("design", "media", "three_d"), "Animated visual identity"),
         SkillSource("ruucm", "shadergradient", setOf("design", "media", "three_d"), "Shader and gradient design"),
         SkillSource("pmndrs", "react-three-fiber", setOf("design", "media", "games", "three_d"), "Interactive 3D graphics"),
+        SkillSource("wrong-nebula", "sculta", setOf("three_d", "games", "media"), "Sculta procedural 3D modeling skill and geometry reference"),
         SkillSource("fockus", "claude-skill-find-skill", setOf("discovery"), "Skill discovery"),
         SkillSource("fabioKoruja00", "claude-skill-find-skill", setOf("discovery"), "Skill discovery"),
         SkillSource("Emily27-alt", "find-skill", setOf("discovery"), "Skill discovery"),

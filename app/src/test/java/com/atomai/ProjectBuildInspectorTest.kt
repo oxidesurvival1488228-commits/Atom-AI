@@ -19,6 +19,12 @@ class ProjectBuildInspectorTest {
     }
 
     @Test
+    fun normalizesWindowsAndRelativePaths() {
+        val profiles = ProjectBuildInspector.inspect(listOf(".\\\\gamemode\\\\main.pwn", "./ProjectSettings/ProjectVersion.txt"))
+        assertEquals(listOf("pawn", "unity"), profiles.map { it.type })
+    }
+
+    @Test
     fun unknownFilesProduceNoBuildProfile() {
         assertTrue(ProjectBuildInspector.inspect(listOf("README.md", "notes.txt")).isEmpty())
     }

@@ -25,6 +25,14 @@ class AtomRepository(private val database: AtomDatabase) {
     suspend fun saveSettings(settings: AppSettingsEntity) = database.settingsDao().upsert(settings)
     fun observeMessages(chatId: String): Flow<List<MessageEntity>> = database.messageDao().observeMessages(chatId)
     suspend fun getMessages(chatId: String): List<MessageEntity> = database.messageDao().getMessages(chatId)
+    suspend fun getChat(chatId: String): ChatEntity? = database.chatDao().getChat(chatId)
+    suspend fun latestMemoryForChat(chatId: String): MemorySnapshotEntity? {
+        val chat = database.chatDao().getChat(chatId) ?: return null
+        return database.memoryDao().latest(
+            if (chat.projectId == null) "CHAT" else "PROJECT",
+            chat.projectId ?: chatId
+        )
+    }
     suspend fun getProject(projectId: String): ProjectEntity? = database.projectDao().getProject(projectId)
     fun observeProjectFiles(projectId: String): Flow<List<AttachmentEntity>> = database.attachmentDao().observeProjectFiles(projectId)
 

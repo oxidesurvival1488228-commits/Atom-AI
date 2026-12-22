@@ -227,55 +227,98 @@ object AtomProjectCloudTransfer {
                 it !in IGNORED_DIRS && !it.contains(':')
         }) { "Недопустимый путь синхронизации." }
         val root = projectRoot.canonicalFile
-        val source = java.io.File(root, relativePath).canonicalFile
+        val source = java.io.File(root, segments.joinToString(java.io.File.separator)).canonicalFile
         require(source.path.startsWith(root.path + java.io.File.separator) && source.isFile) {
             "Подтверждённый файл не находится внутри активного проекта."
         }
         require(source.length() <= MAX_FILE_BYTES) { "Файл превышает лимит синхронизации 10 МБ." }
+
         val resolver = context.contentResolver
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         var parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
         for (segment in segments.dropLast(1)) {
             parent = findOrCreateDirectory(context, treeUri, parent, segment)
         }
+
         val fileName = segments.last()
         val parentId = DocumentsContract.getDocumentId(parent)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
-        var existing: Uri? = null
+        var existingFile: Uri? = null
+        var conflictingDirectory = false
         resolver.query(
             children,
-            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE),
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            ),
             null, null, null
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
             while (cursor.moveToNext()) {
-                if (cursor.getString(nameColumn) == fileName &&
-                    cursor.getString(mimeColumn) != DocumentsContract.Document.MIME_TYPE_DIR) {
-                    existing = DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(idColumn))
-                    break
+                if (cursor.getString(nameColumn) == fileName) {
+                    val documentUri = DocumentsContract.buildDocumentUriUsingTree(
+                        treeUri, cursor.getString(idColumn)
+                    )
+                    if (cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        conflictingDirectory = true
+                    } else {
+                        existingFile = documentUri
+                    }
                 }
             }
+        } ?: error("Провайдер хранилища не смог просмотреть целевую папку.")
+        require(!conflictingDirectory) {
+            "В целевой папке уже существует каталог с именем $fileName."
         }
-        existing?.let {
-            require(DocumentsContract.deleteDocument(resolver, it)) {
-                "Не удалось заменить файл $relativePath в выбранной папке."
-            }
-        }
-        val target = DocumentsContract.createDocument(
-            resolver, parent, "application/octet-stream", fileName
-        ) ?: error("Не удалось создать $relativePath в выбранной папке.")
+
+        // Write the complete replacement to a temporary document first. The
+        // existing file is not touched unless the new contents are fully written.
+        val nonce = java.util.UUID.randomUUID().toString()
+        val tempName = ".atom-sync-$nonce.tmp"
+        val temporary = DocumentsContract.createDocument(
+            resolver, parent, "application/octet-stream", tempName
+        ) ?: error("Не удалось создать временный файл синхронизации.")
         try {
             source.inputStream().use { input ->
-                resolver.openOutputStream(target, "w")?.use { output -> input.copyTo(output) }
-                    ?: error("Не удалось записать $relativePath в выбранную папку.")
+                resolver.openOutputStream(temporary, "w")?.use { output ->
+                    input.copyTo(output)
+                    output.flush()
+                } ?: error("Не удалось записать временный файл синхронизации.")
             }
         } catch (error: Exception) {
-            runCatching { DocumentsContract.deleteDocument(resolver, target) }
+            runCatching { DocumentsContract.deleteDocument(resolver, temporary) }
             throw error
         }
-        "Файл $relativePath синхронизирован с выбранной папкой сборки."
+
+        var previousBackup: Uri? = null
+        try {
+            existingFile?.let { old ->
+                previousBackup = DocumentsContract.renameDocument(
+                    resolver, old, ".atom-sync-backup-$nonce"
+                ) ?: error("Хранилище не поддерживает безопасную замену существующего файла; оригинал сохранён.")
+            }
+            val promoted = DocumentsContract.renameDocument(resolver, temporary, fileName)
+                ?: error("Хранилище не поддерживает публикацию временного файла; исходная версия сохранена.")
+            previousBackup?.let { backup ->
+                if (!DocumentsContract.deleteDocument(resolver, backup)) {
+                    // The new file is already in place. Keep the old version rather
+                    // than risk deleting the successfully synchronized replacement.
+                    error("Файл синхронизирован, но временную резервную копию не удалось удалить.")
+                }
+            }
+            "Файл $relativePath синхронизирован с выбранной папкой."
+        } catch (error: Exception) {
+            // If the old document was moved aside but publishing the replacement
+            // failed, restore the old name before returning the failure.
+            previousBackup?.let { backup ->
+                runCatching { DocumentsContract.renameDocument(resolver, backup, fileName) }
+            }
+            runCatching { DocumentsContract.deleteDocument(resolver, temporary) }
+            throw error
+        }
     }
 
     private fun findOrCreateDirectory(

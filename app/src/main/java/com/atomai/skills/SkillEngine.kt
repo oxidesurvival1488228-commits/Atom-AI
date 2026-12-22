@@ -197,7 +197,47 @@ object SkillEngine {
         }
     }
 
+    private fun discoverFromSkillsDirectory(context: Context, queryText: String): List<Pair<String, String>> {
+        // skills.sh's unauthenticated /api/search endpoint is currently undocumented.
+        // Treat it as an optional discovery layer and always retain GitHub Search as fallback.
+        val query = URLEncoder.encode(queryText.take(80), "UTF-8")
+        val payload = request("https://skills.sh/api/search?q=$query&limit=8") ?: return emptyList()
+        val entries = JSONObject(payload).optJSONArray("skills") ?: return emptyList()
+        val results = mutableListOf<Pair<String, String>>()
+        for (i in 0 until minOf(entries.length(), 6)) {
+            val entry = entries.optJSONObject(i) ?: continue
+            val source = entry.optString("source")
+            if (!source.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) continue
+            val slug = entry.optString("skillId").ifBlank {
+                entry.optString("slug").ifBlank { entry.optString("name") }
+            }
+            val metadata = request("https://api.github.com/repos/$source") ?: continue
+            val branch = JSONObject(metadata).optString("default_branch").ifBlank { "main" }
+            val treeJson = request("https://api.github.com/repos/$source/git/trees/$branch?recursive=1") ?: continue
+            val tree = JSONObject(treeJson).optJSONArray("tree") ?: continue
+            val paths = (0 until tree.length()).mapNotNull { index ->
+                tree.optJSONObject(index)?.optString("path")?.takeIf {
+                    it.substringAfterLast('/').equals("SKILL.md", true)
+                }
+            }
+            val selected = paths.firstOrNull { it.contains(slug, ignoreCase = true) } ?: paths.firstOrNull()
+                ?: continue
+            val body = request("https://raw.githubusercontent.com/$source/$branch/$selected", MAX_SKILL_CHARS)
+                ?.take(MAX_SKILL_CHARS) ?: continue
+            val id = "$source/$selected"
+            val cache = File(context.filesDir, "skills/cache/skills_sh_${id.replace('/', '_')}.md")
+            cache.parentFile?.mkdirs()
+            cache.writeText(body)
+            results.add(id to body)
+            if (results.size >= 3) break
+        }
+        return results
+    }
+
     private fun discoverSkills(context: Context, task: String): List<Pair<String, String>> {
+        val fromSkillsDirectory = discoverFromSkillsDirectory(context, task)
+        if (fromSkillsDirectory.isNotEmpty()) return fromSkillsDirectory
+
         val query = URLEncoder.encode("AI agent skill ${task.take(80)}", "UTF-8")
         val search = request("https://api.github.com/search/repositories?q=$query&sort=stars&order=desc&per_page=8")
             ?: return emptyList()

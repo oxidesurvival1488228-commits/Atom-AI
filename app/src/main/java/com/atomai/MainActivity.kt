@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
@@ -339,7 +340,13 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
         )
     }
 
-    MaterialTheme(colorScheme = colors) {
+    val appShapes = Shapes(
+        extraSmall = AtomDesignTokens.controlShape,
+        small = AtomDesignTokens.controlShape,
+        medium = AtomDesignTokens.cardShape,
+        large = AtomDesignTokens.panelShape
+    )
+    MaterialTheme(colorScheme = colors, shapes = appShapes) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color.Transparent
@@ -462,10 +469,10 @@ private fun ChatScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                drawerContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.985f)
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
                     shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
@@ -479,7 +486,7 @@ private fun ChatScreen(
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "ВАШЕ РАБОЧЕЕ ПРОСТРАНСТВО",
+                            "ЛОКАЛЬНЫЙ ИНТЕЛЛЕКТ · ВАШЕ ПРОСТРАНСТВО",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             letterSpacing = 1.1.sp
@@ -554,7 +561,7 @@ private fun ChatScreen(
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.97f),
                         scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
@@ -577,7 +584,7 @@ private fun ChatScreen(
                                             selectedModel?.name ?: "Atom AI",
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                        Text("  ▾", color = MaterialTheme.colorScheme.primary)
+                                        Text("  ⌄", color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }

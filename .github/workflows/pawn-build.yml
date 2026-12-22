@@ -46,6 +46,7 @@ jobs:
           repository: ${{ inputs.source_repository || github.repository }}
           ref: ${{ inputs.source_ref || github.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Checkout pinned Pawn Community Compiler
         uses: actions/checkout@v4

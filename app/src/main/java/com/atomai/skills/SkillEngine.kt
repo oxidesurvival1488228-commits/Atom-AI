@@ -83,8 +83,8 @@ object SkillEngine {
         }.keys.toSet().ifEmpty { setOf("programming") }
 
         val matchingSources = sources.filter { source ->
-            source.categories.any { it in categories || (it == "discovery" && categories.isNotEmpty()) }
-        }.distinctBy { it.fullName }.take(8)
+            "discovery" !in source.categories && source.categories.any { it in categories }
+        }.distinctBy { it.fullName }.take(4)
 
         val loaded = LinkedHashMap<String, String>()
         matchingSources.forEach { source ->
@@ -99,10 +99,19 @@ object SkillEngine {
         var searched = false
         if (loaded.isEmpty()) {
             searched = true
-            runCatching { discoverSkills(context, task) }.getOrDefault(emptyList())
-                .forEach { (name, body) ->
-                    if (body.isNotBlank() && loaded.size < 4) loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
-                }
+            val finderSources = sources.filter { "discovery" in it.categories }.take(7)
+            finderSources.forEach { source ->
+                runCatching { loadBestSkills(context, source, normalized) }.getOrDefault(emptyList())
+                    .forEach { (name, body) ->
+                        if (body.isNotBlank() && loaded.size < 3) loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
+                    }
+            }
+            if (loaded.isEmpty()) {
+                runCatching { discoverSkills(context, task) }.getOrDefault(emptyList())
+                    .forEach { (name, body) ->
+                        if (body.isNotBlank() && loaded.size < 4) loaded.putIfAbsent(name, body.take(MAX_SKILL_CHARS))
+                    }
+            }
         }
 
         val combined = StringBuilder()
@@ -135,7 +144,9 @@ object SkillEngine {
 
     private fun loadBestSkills(context: Context, source: SkillSource, task: String): List<Pair<String, String>> {
         val cacheDir = File(context.filesDir, "skills/cache").apply { mkdirs() }
-        val treeJson = request("https://api.github.com/repos/${source.fullName}/git/trees/HEAD?recursive=1") ?: return emptyList()
+        val metadata = request("https://api.github.com/repos/${source.fullName}") ?: return emptyList()
+        val branch = JSONObject(metadata).optString("default_branch").ifBlank { "main" }
+        val treeJson = request("https://api.github.com/repos/${source.fullName}/git/trees/$branch?recursive=1") ?: return emptyList()
         val tree = JSONObject(treeJson).optJSONArray("tree") ?: return emptyList()
         val skillPaths = mutableListOf<String>()
         for (i in 0 until tree.length()) {
@@ -156,7 +167,7 @@ object SkillEngine {
             val content = if (cached.isFile && cached.length() > 0) {
                 cached.readText()
             } else {
-                val rawUrl = "https://raw.githubusercontent.com/${source.owner}/${source.repo}/HEAD/$path"
+                val rawUrl = "https://raw.githubusercontent.com/${source.owner}/${source.repo}/$branch/$path"
                 request(rawUrl)?.take(MAX_SKILL_CHARS)?.also { cached.writeText(it) }
             }
             content?.takeIf { it.isNotBlank() }?.let { "${source.fullName}/$path" to it }

@@ -26,6 +26,7 @@ on:
           - cmake
           - node
           - godot
+          - pawn
 
 permissions:
   contents: read
@@ -79,6 +80,23 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-35" "build-tools;36.0.0"
 
+      - name: Checkout pinned Pawn Community Compiler
+        if: ${{ inputs.build_profile == 'pawn' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
+        uses: actions/checkout@v4
+        with:
+          repository: pawn-lang/compiler
+          ref: 134ad7a836c581546665340aedb59efd4636e269
+          path: pawn-compiler
+
+      - name: Build Pawn compiler
+        if: ${{ inputs.build_profile == 'pawn' || (inputs.build_profile == 'auto' && (hashFiles('source/**/*.pwn') != '' || hashFiles('source/**/*.pawn') != '')) }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends cmake make gcc-multilib g++-multilib
+          cmake -S pawn-compiler/source/compiler -B "$RUNNER_TEMP/pawn-compiler-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 -DCMAKE_SHARED_LINKER_FLAGS=-m32
+          cmake --build "$RUNNER_TEMP/pawn-compiler-build" --target pawncc --parallel 2
+          test -x "$RUNNER_TEMP/pawn-compiler-build/pawncc"
+
       - name: Set up Node.js
         if: ${{ inputs.build_profile == 'node' || (inputs.build_profile == 'auto' && hashFiles('source/package.json') != '') }}
         uses: actions/setup-node@v4
@@ -117,6 +135,7 @@ jobs:
             if grep -RqsE 'com\.android\.(application|library)' --include='*.gradle' --include='*.gradle.kts' .; then PROFILE=android
             elif [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
             elif [ -f pom.xml ]; then PROFILE=maven
+            elif find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -print -quit | grep -q .; then PROFILE=pawn
             elif [ -f project.godot ]; then PROFILE=godot
             elif [ -f CMakeLists.txt ]; then PROFILE=cmake
             elif [ -f package.json ]; then PROFILE=node
@@ -142,6 +161,36 @@ jobs:
             cmake)
               cmake -S . -B "$GITHUB_WORKSPACE/build-output/cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release
               cmake --build "$GITHUB_WORKSPACE/build-output/cmake" --parallel 2
+              ;;
+            pawn)
+              COMPILER="$RUNNER_TEMP/pawn-compiler-build/pawncc"
+              export LD_LIBRARY_PATH="$RUNNER_TEMP/pawn-compiler-build:${LD_LIBRARY_PATH:-}"
+              mkdir -p "$GITHUB_WORKSPACE/build-output/amx"
+              mapfile -d '' SOURCES < <(find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -not -path './.git/*' -print0 | sort -z)
+              if [ "${#SOURCES[@]}" -eq 0 ]; then
+                echo "Pawn profile selected, but no .pwn/.pawn files were found." >&2
+                exit 2
+              fi
+              mapfile -d '' INCLUDE_DIRS < <(find . -type d -iname include -not -path './.git/*' -print0 | sort -z)
+              failures=0
+              for source in "${SOURCES[@]}"; do
+                relative="${source#./}"
+                source_dir="$(dirname "$relative")"
+                filename="$(basename "$relative")"
+                stem="${filename%.*}"
+                target_dir="$GITHUB_WORKSPACE/build-output/amx/$source_dir"
+                mkdir -p "$target_dir"
+                args=("-i$GITHUB_WORKSPACE/source/$source_dir" "-i$GITHUB_WORKSPACE/pawn-compiler/include")
+                for include_dir in "${INCLUDE_DIRS[@]}"; do args+=("-i$GITHUB_WORKSPACE/source/$include_dir"); done
+                if (cd "$GITHUB_WORKSPACE/source/$source_dir" && "$COMPILER" "$filename" "${args[@]}" "-o$target_dir/$stem.amx") >"$target_dir/$stem.log" 2>&1; then
+                  echo "Compiled $relative"
+                else
+                  failures=$((failures + 1))
+                  echo "Failed $relative; see $target_dir/$stem.log"
+                  cat "$target_dir/$stem.log"
+                fi
+              done
+              test "$failures" -eq 0
               ;;
             godot)
               if [ ! -f project.godot ]; then

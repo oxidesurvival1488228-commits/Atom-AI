@@ -415,14 +415,18 @@ private fun ChatScreen(
                                 message = message,
                                 repository = repository,
                                 onEdit = { draft ->
-                                    scope.launch { repository.deleteMessageAndFollowing(message.id) }
-                                    input = draft
+                                    scope.launch {
+                                        repository.deleteMessageAndFollowing(message.id)
+                                        input = draft
+                                    }
                                 },
                                 onRetry = {
                                     val previousUser = messages.takeWhile { it.id != message.id }.lastOrNull { it.fromUser }
                                     if (previousUser != null) {
-                                        scope.launch { repository.deleteMessageAndFollowing(previousUser.id) }
-                                        input = previousUser.text
+                                        scope.launch {
+                                            repository.deleteMessageAndFollowing(previousUser.id)
+                                            input = previousUser.text
+                                        }
                                     }
                                 }
                             )

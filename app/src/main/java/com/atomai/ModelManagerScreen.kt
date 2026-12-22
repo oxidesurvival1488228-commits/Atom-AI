@@ -60,14 +60,13 @@ private val modelArtifacts = listOf(
     ModelArtifact(
         id = "atom-mini",
         title = "Atom Mini",
-        baseModel = "Gemma 3 1B",
-        fileName = "gemma3-1b-it-int4.litertlm",
-        downloadUrl = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm",
-        expectedBytes = 584417280L,
-        sha256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be",
-        licenseName = "Gemma Terms of Use",
-        gated = true,
-        modelPage = "https://huggingface.co/litert-community/Gemma3-1B-IT"
+        baseModel = "Qwen2.5-1.5B-Instruct",
+        fileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
+        expectedBytes = 1597922856L,
+        sha256 = "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e",
+        licenseName = "Apache 2.0",
+        modelPage = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct"
     ),
     ModelArtifact(
         id = "atom-code",

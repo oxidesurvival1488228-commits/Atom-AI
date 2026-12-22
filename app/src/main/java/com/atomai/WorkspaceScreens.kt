@@ -297,6 +297,128 @@ private fun GitHubPawnBuildSection() {
     }
 }
 
+
+@Composable
+private fun GitHubProjectBuildSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sourceRepository by remember { mutableStateOf(AtomGitHubBuildClient.loadRepository(context)) }
+    var sourceRef by remember { mutableStateOf(AtomGitHubBuildClient.loadRef(context)) }
+    var profile by remember { mutableStateOf("auto") }
+    var token by remember { mutableStateOf("") }
+    var hasToken by remember { mutableStateOf(AtomGitHubBuildClient.hasToken(context)) }
+    var running by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Универсальная облачная сборка", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Ручной запуск сборки публичного проекта на GitHub Actions. Обычные изменения файлов не запускают APK-сборку.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = sourceRepository,
+            onValueChange = { sourceRepository = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Публичный репозиторий (owner/name)") }
+        )
+        OutlinedTextField(
+            value = sourceRef,
+            onValueChange = { sourceRef = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Ветка, тег или commit") }
+        )
+        OutlinedTextField(
+            value = profile,
+            onValueChange = { profile = it.lowercase() },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Профиль: auto / android / gradle / maven / cmake / node") }
+        )
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            label = { Text(if (hasToken) "Новый GitHub token (пусто — использовать сохранённый)" else "GitHub token") }
+        )
+        Text(
+            if (hasToken) "Token хранится зашифрованным через Android Keystore."
+            else "Нужен Fine-grained PAT с Actions: Read and write для репозитория Atom-AI. Исходный репозиторий должен быть публичным.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                try {
+                    if (token.isNotBlank()) {
+                        AtomGitHubBuildClient.saveToken(context, token)
+                        token = ""
+                        hasToken = true
+                    }
+                    AtomGitHubBuildClient.saveSettings(context, sourceRepository, sourceRef)
+                    status = "Настройки сохранены."
+                } catch (error: Exception) {
+                    status = error.message ?: "Не удалось сохранить настройки."
+                }
+            }) { Text("Сохранить") }
+            if (hasToken) {
+                TextButton(onClick = {
+                    AtomGitHubBuildClient.clearToken(context)
+                    hasToken = false
+                    token = ""
+                    status = "GitHub token удалён."
+                }) { Text("Удалить token") }
+            }
+        }
+        Button(
+            enabled = !running && hasToken && sourceRepository.isNotBlank(),
+            onClick = {
+                AtomGitHubBuildClient.saveSettings(context, sourceRepository, sourceRef)
+                if (token.isNotBlank()) {
+                    try {
+                        AtomGitHubBuildClient.saveToken(context, token)
+                        token = ""
+                        hasToken = true
+                    } catch (error: Exception) {
+                        status = error.message ?: "Не удалось сохранить token."
+                        return@Button
+                    }
+                }
+                running = true
+                status = "Отправляю запрос GitHub Actions…"
+                scope.launch {
+                    val result = AtomGitHubBuildClient.dispatchProjectBuild(
+                        context, sourceRepository, sourceRef, profile
+                    )
+                    status = result.fold({ it }, { it.message ?: "Не удалось запустить облачную сборку." })
+                    running = false
+                }
+            }
+        ) { Text(if (running) "Запуск…" else "Запустить облачную сборку") }
+        status?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = {
+            context.startActivity(
+                android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/workflows/project-cloud-build.yml")
+                )
+            )
+        }) { Text("Открыть сборки и скачать артефакты") }
+        Text(
+            "Сборка выполняет код выбранного проекта на временном облачном runner. Запускайте только доверенные репозитории. Поддерживаются публичные GitHub-репозитории; Unity пока не поддерживается.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 fun SettingsScreen(
     repository: AtomRepository,
@@ -333,6 +455,7 @@ fun SettingsScreen(
         DownloadsAccessSection()
         Spacer(Modifier.height(18.dp))
         GitHubPawnBuildSection()
+        GitHubProjectBuildSection()
         Spacer(Modifier.height(20.dp))
         Text("Визуализации в чате", style = MaterialTheme.typography.titleMedium)
         Text("Разрешить Atom добавлять в ответы изображения, графики, диаграммы и схемы, когда это действительно помогает.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -305,6 +305,7 @@ jobs:
                 if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew --no-daemon assembleDebug
                 else gradle --no-daemon assembleDebug
                 fi
+                mkdir -p "$OUTPUT/launcher-apk"
                 find . -type f -path '*/build/outputs/apk/*.apk' -exec cp --parents '{}' "$OUTPUT/launcher-apk/" \;
               else
                 echo "No launcher/, android-launcher/ or client/ Android Gradle project found; server bundle only."

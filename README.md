@@ -130,6 +130,17 @@ Atom Tool Engine also exposes `project.inspect_build`: it identifies Pawn, Gradl
 
 This is the first cloud compiler integration. Atom’s Android app does not yet upload arbitrary local projects or trigger this workflow itself; that requires a separately configured GitHub connection and explicit repository authorization. It also does not yet compile Java, C/C++, Unity or APK projects through this workflow.
 
+## Запуск Pawn-сборки из Android-приложения
+
+В настройках Atom есть раздел «Облачная компиляция Pawn»:
+
+- Укажите публичный GitHub-репозиторий с `.pwn`/`.pawn` и ветку или тег.
+- Сохраните Fine-grained Personal Access Token с разрешением **Actions: Read and write** только для репозитория Atom-AI. Токен шифруется ключом Android Keystore и не передаётся в build workflow.
+- Нажмите «Запустить Pawn-компиляцию». Приложение отправит `workflow_dispatch`; workflow скачает публичный репозиторий, соберёт закреплённую версию Pawn Community Compiler, скомпилирует Pawn-исходники и приложит `.amx` и логи к артефакту.
+- После запуска откройте GitHub Actions по ссылке из настроек и скачайте артефакт `pawn-build-*` после завершения.
+
+Ограничения: поддерживаются публичные репозитории; приватные исходники не передаются. Токен нужен только для запуска workflow в Atom-AI. Приложение пока не загружает локальную папку проекта в GitHub и не скачивает артефакты автоматически. Учитывайте лимиты GitHub Actions.
+
 ## Atom Tool Engine (first executable tools)
 
 The regular chat now uses a bounded tool-call loop over the same local-model conversation. The Executor can inspect files and stage changes for explicit user approval:

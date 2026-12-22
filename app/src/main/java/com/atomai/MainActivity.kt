@@ -656,9 +656,14 @@ private fun ChatScreen(
                                                 ?.let { repository.getProject(it)?.instructions }
                                                 .orEmpty()
                                             val memorySummary = repository.latestMemoryForChat(chatId)?.summary.orEmpty()
-                                            runtime.reportStatus("Подбираю подходящие навыки…")
+                                            val taskPlan = AgentOrchestrator.plan(
+                                                task = value,
+                                                projectId = chat?.projectId,
+                                                projectInstructions = projectInstructions
+                                            )
+                                            runtime.reportStatus("Определяю рабочий маршрут: ${taskPlan.primaryDomain.title}…")
                                             val skillSelection = runCatching {
-                                                SkillEngine.prepareForTask(context, value)
+                                                SkillEngine.prepareForTask(context, taskPlan.skillSearchQuery)
                                             }.getOrNull()
                                             runtime.reportStatus(
                                                 skillSelection?.notice ?: "Продолжаю без дополнительных навыков…"
@@ -666,6 +671,7 @@ private fun ChatScreen(
                                             val systemPrompt = listOf(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
+                                                taskPlan.systemInstructions,
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
                                                 skillSelection?.instructions.orEmpty(),
                                                 buildCharacterInstructions(context),

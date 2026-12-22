@@ -27,6 +27,16 @@ class AtomToolProtocolTest {
     }
 
     @Test
+    fun parsesStagedEditToolCall() {
+        val call = AtomToolProtocol.parse(
+            """<atom_tool_call>{"tool":"project.propose_edit","arguments":{"file_id":"f-1","summary":"Update screen","content":"Text"}}</atom_tool_call>"""
+        )
+        assertEquals("project.propose_edit", call?.name)
+        assertEquals("f-1", call?.arguments?.optString("file_id"))
+        assertEquals("Text", call?.arguments?.optString("content"))
+    }
+
+    @Test
     fun parsesMarkerInsideSurroundingText() {
         val call = AtomToolProtocol.parse(
             """Preparing inspection. <atom_tool_call>{"tool":"project.list_files","arguments":{}}</atom_tool_call>"""

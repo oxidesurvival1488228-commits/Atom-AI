@@ -254,28 +254,34 @@ jobs:
               done
               if [ -f "$GITHUB_WORKSPACE/source/config.json" ]; then
                 cp "$GITHUB_WORKSPACE/source/config.json" "$SERVER_ROOT/config.json"
-              elif [ ! -f "$SERVER_ROOT/config.json" ]; then
-                (cd "$SERVER_ROOT" && ./omp-server --default-config)
-              fi
-              if [ ! -f "$SERVER_ROOT/config.json" ]; then
-                echo "Could not generate open.mp config.json." >&2
-                exit 3
-              fi
-              if [ ! -f "$GITHUB_WORKSPACE/source/config.json" ]; then
-                python3 - "$SERVER_ROOT/config.json" "$OUTPUT/amx" <<'PY'
-          import json, pathlib, sys
+              elif [ -f "$GITHUB_WORKSPACE/source/server.cfg" ]; then
+                cp "$GITHUB_WORKSPACE/source/server.cfg" "$SERVER_ROOT/server.cfg"
+              else
+                python3 - "$SERVER_ROOT/config.json" "$SERVER_ROOT" <<'PY'
+          import json, pathlib, secrets, sys
           config_path = pathlib.Path(sys.argv[1])
-          amx_root = pathlib.Path(sys.argv[2])
-          config = json.loads(config_path.read_text())
-          gamemodes = sorted((p.relative_to(amx_root).as_posix()[:-4] for p in amx_root.rglob("*.amx") if p.relative_to(amx_root).parts[0].lower() in ("gamemodes", "gamemode")))
-          filterscripts = sorted((p.relative_to(amx_root).as_posix()[:-4] for p in amx_root.rglob("*.amx") if p.relative_to(amx_root).parts[0].lower() == "filterscripts"))
-          pawn = config.setdefault("pawn", {})
-          if gamemodes:
-              pawn["main_scripts"] = [gamemodes[0] + " 1"]
-          if filterscripts:
-              pawn["side_scripts"] = filterscripts
-          config_path.write_text(json.dumps(config, indent=2) + "\n")
+          server_root = pathlib.Path(sys.argv[2])
+          gamemode_dir = server_root / "gamemodes"
+          filterscript_dir = server_root / "filterscripts"
+          gamemodes = sorted(p.relative_to(gamemode_dir).as_posix()[:-4] for p in gamemode_dir.rglob("*.amx")) if gamemode_dir.exists() else []
+          filterscripts = sorted(p.relative_to(filterscript_dir).as_posix()[:-4] for p in filterscript_dir.rglob("*.amx")) if filterscript_dir.exists() else []
+          if not gamemodes:
+              raise SystemExit("No compiled gamemode found under gamemodes/. Put the main .pwn file in gamemodes/.")
+          config = {
+              "name": "Atom generated open.mp server",
+              "language": "English",
+              "announce": False,
+              "max_players": 50,
+              "network": {"port": 7777},
+              "pawn": {"main_scripts": [gamemodes[0] + " 1"], "side_scripts": filterscripts, "legacy_plugins": []},
+              "rcon": {"enable": False, "password": secrets.token_hex(24)}
+          }
+          config_path.write_text(json.dumps(config, indent=2) + "\\n")
           PY
+              fi
+              if [ ! -f "$SERVER_ROOT/config.json" ] && [ ! -f "$SERVER_ROOT/server.cfg" ]; then
+                echo "Could not create an open.mp server configuration." >&2
+                exit 3
               fi
               cat > "$SERVER_ROOT/ATOM-BUILD-INFO.txt" <<'EOF'
           Built by Atom AI using the open.mp Linux server distribution.

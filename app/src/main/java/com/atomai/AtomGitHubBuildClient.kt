@@ -5,6 +5,9 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.io.IOException
+import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
@@ -161,6 +164,40 @@ object AtomGitHubBuildClient {
                 }
             }
 
+            fun getLogs(path: String): String {
+                val connection = (URL("https://api.github.com$path").openConnection() as HttpURLConnection)
+                try {
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 45_000
+                    connection.setRequestProperty("Accept", "application/vnd.github+json")
+                    connection.setRequestProperty("Authorization", "Bearer $token")
+                    connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    connection.setRequestProperty("User-Agent", "Atom-AI-Android")
+                    val code = connection.responseCode
+                    if (code !in 200..299) {
+                        val message = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        throw IOException("GitHub logs HTTP $code: $message")
+                    }
+                    val bytes = connection.inputStream.use { it.readBytes() }
+                    if (bytes.size >= 2 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4b.toByte()) {
+                        val output = StringBuilder()
+                        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                            while (true) {
+                                val entry = zip.nextEntry ?: break
+                                if (!entry.isDirectory) {
+                                    val text = zip.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                    output.append("\\n--- ").append(entry.name).append(" ---\\n").append(text)
+                                }
+                            }
+                        }
+                        return output.toString()
+                    }
+                    return String(bytes, Charsets.UTF_8)
+                } finally {
+                    connection.disconnect()
+                }
+            }
+
             val runs = JSONObject(get(
                 "/repos/$TARGET_REPOSITORY/actions/workflows/project-cloud-build.yml/runs?per_page=20"
             )).optJSONArray("workflow_runs") ?: org.json.JSONArray()
@@ -186,7 +223,7 @@ object AtomGitHubBuildClient {
                     val jobId = job.optLong("id")
                     report.append("\\n\\nОшибка в задаче: ").append(job.optString("name"))
                     val logs = runCatching {
-                        get("/repos/$TARGET_REPOSITORY/actions/jobs/$jobId/logs")
+                        getLogs("/repos/$TARGET_REPOSITORY/actions/jobs/$jobId/logs")
                     }.getOrDefault("Не удалось получить журнал задачи.")
                     val compact = logs.takeLast(12_000)
                     report.append("\\nЖурнал (последние символы):\\n").append(compact)

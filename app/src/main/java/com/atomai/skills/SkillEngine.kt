@@ -199,7 +199,9 @@ object SkillEngine {
             val repo = items.optJSONObject(i) ?: continue
             val fullName = repo.optString("full_name")
             if (!fullName.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) continue
-            val treeJson = request("https://api.github.com/repos/$fullName/git/trees/HEAD?recursive=1") ?: continue
+            val metadata = request("https://api.github.com/repos/$fullName") ?: continue
+            val branch = JSONObject(metadata).optString("default_branch").ifBlank { "main" }
+            val treeJson = request("https://api.github.com/repos/$fullName/git/trees/$branch?recursive=1") ?: continue
             val tree = JSONObject(treeJson).optJSONArray("tree") ?: continue
             for (j in 0 until tree.length()) {
                 val path = tree.optJSONObject(j)?.optString("path") ?: continue

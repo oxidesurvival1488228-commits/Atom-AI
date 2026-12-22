@@ -141,6 +141,119 @@ private fun FileLibraryRow(file: AttachmentEntity) {
 }
 
 @Composable
+private fun GitHubPawnBuildSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sourceRepository by remember { mutableStateOf(AtomGitHubBuildClient.loadRepository(context)) }
+    var sourceRef by remember { mutableStateOf(AtomGitHubBuildClient.loadRef(context)) }
+    var token by remember { mutableStateOf("") }
+    var hasToken by remember { mutableStateOf(AtomGitHubBuildClient.hasToken(context)) }
+    var running by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Облачная компиляция Pawn", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Atom может запустить отдельный GitHub Actions workflow для публичного репозитория с .pwn/.pawn файлами. Скрипты сервера не запускаются — компилируются только Pawn-исходники.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = sourceRepository,
+            onValueChange = { sourceRepository = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Публичный GitHub-репозиторий (owner/name)") }
+        )
+        OutlinedTextField(
+            value = sourceRef,
+            onValueChange = { sourceRef = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Ветка / тег / commit") }
+        )
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            label = { Text(if (hasToken) "Новый GitHub token (оставьте пустым, чтобы использовать сохранённый)" else "GitHub token") }
+        )
+        Text(
+            if (hasToken) "Token сохранён в зашифрованном виде через Android Keystore."
+            else "Token ещё не сохранён. Нужен Fine-grained PAT с Actions: Read and write для репозитория Atom-AI.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                try {
+                    if (token.isNotBlank()) {
+                        AtomGitHubBuildClient.saveToken(context, token)
+                        token = ""
+                        hasToken = true
+                        status = "GitHub token сохранён в Android Keystore."
+                    }
+                    AtomGitHubBuildClient.saveSettings(context, sourceRepository, sourceRef)
+                } catch (error: Exception) {
+                    status = error.message ?: "Не удалось сохранить настройки."
+                }
+            }) { Text("Сохранить") }
+            if (hasToken) {
+                TextButton(onClick = {
+                    AtomGitHubBuildClient.clearToken(context)
+                    hasToken = false
+                    token = ""
+                    status = "Сохранённый token удалён."
+                }) { Text("Удалить token") }
+            }
+        }
+        Button(
+            onClick = {
+                AtomGitHubBuildClient.saveSettings(context, sourceRepository, sourceRef)
+                if (token.isNotBlank()) {
+                    try {
+                        AtomGitHubBuildClient.saveToken(context, token)
+                        token = ""
+                        hasToken = true
+                    } catch (error: Exception) {
+                        status = error.message ?: "Не удалось сохранить token."
+                        return@Button
+                    }
+                }
+                running = true
+                status = "Отправляю запрос в GitHub Actions…"
+                scope.launch {
+                    val result = AtomGitHubBuildClient.dispatchPawnBuild(context, sourceRepository, sourceRef)
+                    status = result.fold({ it }, { it.message ?: "Не удалось запустить сборку." })
+                    running = false
+                }
+            },
+            enabled = !running && sourceRepository.isNotBlank()
+        ) {
+            Text(if (running) "Запускаю…" else "Запустить Pawn-компиляцию")
+        }
+        TextButton(onClick = {
+            context.startActivity(
+                android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/workflows/pawn-build.yml")
+                )
+            )
+        }) { Text("Открыть GitHub Actions и скачать .amx") }
+        status?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            "Ограничение: исходный репозиторий должен быть публичным. Сборка выполняется на GitHub; после завершения скачайте артефакт pawn-build из Actions. Бесплатные лимиты GitHub Actions применяются.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 fun SettingsScreen(
     repository: AtomRepository,
     darkTheme: Boolean,
@@ -175,6 +288,8 @@ fun SettingsScreen(
         Spacer(Modifier.height(16.dp))
         DownloadsAccessSection()
         Spacer(Modifier.height(18.dp))
+        GitHubPawnBuildSection()
+        Spacer(Modifier.height(20.dp))
         Text("Визуализации в чате", style = MaterialTheme.typography.titleMedium)
         Text("Разрешить Atom добавлять в ответы изображения, графики, диаграммы и схемы, когда это действительно помогает.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

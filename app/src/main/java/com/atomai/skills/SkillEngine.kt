@@ -103,7 +103,7 @@ object SkillEngine {
         "documents" to listOf("pdf", "docx", "xlsx", "excel", "word", "документ", "таблиц", "презентац", "csv", "архив", "zip"),
         "security" to listOf("безопас", "уязвим", "шифр", "авторизац", "токен", "owasp", "защит"),
         "automation" to listOf("автомат", "workflow", "сценар", "расписан", "фонов", "повторяющ"),
-        "three_d" to listOf("3d", "three.js", "threejs", "sculta", "скульта", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
+        "three_d" to listOf("3d", "cad", "three.js", "threejs", "sculta", "скульта", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
         "media" to listOf("изображен", "картин", "видео", "аудио", "график", "моделирован", "текстур", "логотип"),
         "testing" to listOf("тест", "провер", "debug", "ошибк", "отлад", "quality", "lint"),
         "docs" to listOf("документац", "readme", "описан проекта", "техническ анализ", "архитектур")

@@ -66,7 +66,7 @@ class AtomRepositoryContinuityTest {
     @Test
     fun rolloverAbortsIfSourceChatChangesDuringSummarization() = runBlocking {
         val chat = repository.createChat("Исходный чат", "atom-mini")
-        repository.saveMessage(chat.id, "assistant", "Предыдущий ответ")
+        repository.saveMessage(chat.id, "assistant", "x".repeat(300))
         repository.saveMessage(chat.id, "user", "Продолжи")
 
         val result = repository.rolloverIfNeeded(

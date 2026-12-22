@@ -6,6 +6,27 @@ import org.junit.Test
 
 class AgentOrchestratorTest {
     @Test
+    fun standaloneGreetingsUseSimpleChatPath() {
+        listOf("привет", "Привет!", "Здравствуйте.", "hello", "Hi!", "как дела?").forEach {
+            assertTrue("$it should use the simple chat path",
+                SimpleChatIntentPolicy.isSimpleChat(it, hasProject = false, hasAttachments = false))
+        }
+    }
+
+    @Test
+    fun simpleChatPathIsDisabledForTasksProjectsAndAttachments() {
+        assertTrue(!SimpleChatIntentPolicy.isSimpleChat(
+            "привет, помоги собрать APK", hasProject = false, hasAttachments = false
+        ))
+        assertTrue(!SimpleChatIntentPolicy.isSimpleChat(
+            "привет", hasProject = true, hasAttachments = false
+        ))
+        assertTrue(!SimpleChatIntentPolicy.isSimpleChat(
+            "привет", hasProject = false, hasAttachments = true
+        ))
+    }
+
+    @Test
     fun routesCrmpTasksToPawnSpecialist() {
         val plan = AgentOrchestrator.plan(
             task = "Создай CRMP gamemode на Pawn с фракциями",

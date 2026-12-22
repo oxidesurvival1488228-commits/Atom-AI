@@ -41,8 +41,8 @@ jobs:
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
 
-      # Publish the APK before the optional emulator check so it remains
-      # downloadable even if the hosted emulator cannot boot.
+      # Publish the APK before the emulator check so it remains available
+      # even if the hosted runner cannot boot its virtual device.
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -52,6 +52,10 @@ jobs:
 
       - name: Run emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners may lack KVM. The emulator action
+          # disables hardware acceleration in that case; opt in to QEMU TCG.
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 35
           arch: x86_64

@@ -185,8 +185,10 @@ object AtomGitHubBuildClient {
                             while (true) {
                                 val entry = zip.nextEntry ?: break
                                 if (!entry.isDirectory) {
-                                    val text = zip.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                                    output.append("\\n--- ").append(entry.name).append(" ---\\n").append(text)
+                                    val entryBytes = ByteArrayOutputStream()
+                                    zip.copyTo(entryBytes)
+                                    output.append("\\n--- ").append(entry.name).append(" ---\\n")
+                                        .append(String(entryBytes.toByteArray(), Charsets.UTF_8))
                                 }
                             }
                         }

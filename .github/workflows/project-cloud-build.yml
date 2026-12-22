@@ -137,7 +137,7 @@ jobs:
             elif [ -f gradlew ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then PROFILE=gradle
             elif [ -f pom.xml ]; then PROFILE=maven
             elif find . -type f \( -iname '*.pwn' -o -iname '*.pawn' \) -print -quit | grep -q .; then
-              if [ -f server.cfg ] || [ -d gamemodes ] || [ -d filterscripts ]; then PROFILE=samp; else PROFILE=pawn; fi
+              if [ -f server.cfg ] || [ -d gamemodes ]; then PROFILE=samp; else PROFILE=pawn; fi
             elif [ -f project.godot ]; then PROFILE=godot
             elif [ -f CMakeLists.txt ]; then PROFILE=cmake
             elif [ -f package.json ]; then PROFILE=node

@@ -21,6 +21,22 @@ data class SkillSelection(
     val notice: String
 )
 
+data class SkillCatalogEntry(
+    val id: String,
+    val source: String,
+    val sourceLabel: String,
+    val category: String,
+    val path: String,
+    val title: String,
+    val branch: String,
+    val isAgentSkill: Boolean
+)
+
+data class SkillDocument(
+    val entry: SkillCatalogEntry,
+    val content: String
+)
+
 private data class SkillSource(
     val owner: String,
     val repo: String,
@@ -33,7 +49,7 @@ private data class SkillSource(
 object SkillEngine {
     private const val MAX_SKILL_CHARS = 9000
     private const val MAX_TOTAL_CHARS = 18000
-    private const val MAX_CANDIDATES_PER_SOURCE = 2
+    private const val MAX_CANDIDATES_PER_SOURCE = 4
 
     // Curated design skills are first so they win the bounded selection budget.
     private val sources = listOf(
@@ -98,13 +114,119 @@ object SkillEngine {
         }.keys.toSet().ifEmpty { setOf("programming") }
     }
 
+    /**
+     * Returns the complete discoverable catalog from every configured upstream repository.
+     * Skill files are indexed without executing upstream scripts; README entries represent
+     * visual/code reference libraries that do not publish Agent Skills.
+     */
+    suspend fun loadCatalog(context: Context, forceRefresh: Boolean = false): List<SkillCatalogEntry> =
+        withContext(Dispatchers.IO) {
+            val uniqueSources = sources.distinctBy { it.fullName }
+            val results = coroutineScope {
+                uniqueSources.map { source ->
+                    async(Dispatchers.IO) {
+                        runCatching { catalogForSource(context, source, forceRefresh) }
+                            .getOrDefault(emptyList())
+                    }
+                }.awaitAll()
+            }
+            results.flatten().distinctBy { it.id }.sortedWith(
+                compareBy<SkillCatalogEntry> { !it.isAgentSkill }
+                    .thenBy { it.category }
+                    .thenBy { it.source }
+                    .thenBy { it.title }
+            )
+        }
+
+    suspend fun loadSkillDocument(context: Context, entry: SkillCatalogEntry): SkillDocument? =
+        withContext(Dispatchers.IO) {
+            val cacheDir = File(context.filesDir, "skills/cache").apply { mkdirs() }
+            val cacheName = "catalog_" + entry.id.replace('/', '_').replace(':', '_') + ".md"
+            val cache = File(cacheDir, cacheName)
+            val body = if (cache.isFile && cache.length() > 0L) {
+                cache.readText()
+            } else {
+                request(
+                    "https://raw.githubusercontent.com/" + entry.source + "/" + entry.branch + "/" + entry.path,
+                    120_000
+                )?.also { cache.writeText(it) }
+            }
+            body?.takeIf { it.isNotBlank() }?.let { SkillDocument(entry, it) }
+        }
+
+    private fun catalogForSource(
+        context: Context,
+        source: SkillSource,
+        forceRefresh: Boolean
+    ): List<SkillCatalogEntry> {
+        val cacheDir = File(context.filesDir, "skills/cache").apply { mkdirs() }
+        val metadataFile = File(cacheDir, "meta_" + source.owner + "_" + source.repo + ".json")
+        val treeFile = File(cacheDir, "tree_" + source.owner + "_" + source.repo + ".json")
+
+        fun cachedOrFetch(file: File, address: String, maxAgeMs: Long): String? {
+            val fresh = file.isFile && System.currentTimeMillis() - file.lastModified() < maxAgeMs
+            if (!forceRefresh && fresh) return runCatching { file.readText() }.getOrNull()
+            val fetched = request(address)
+            if (fetched != null) {
+                runCatching { file.writeText(fetched) }
+                return fetched
+            }
+            return if (file.isFile) runCatching { file.readText() }.getOrNull() else null
+        }
+
+        val metadata = cachedOrFetch(
+            metadataFile,
+            "https://api.github.com/repos/" + source.fullName,
+            7L * 24 * 60 * 60 * 1000
+        ) ?: return emptyList()
+        val branch = runCatching {
+            JSONObject(metadata).optString("default_branch").ifBlank { "main" }
+        }.getOrDefault("main")
+        val treeJson = cachedOrFetch(
+            treeFile,
+            "https://api.github.com/repos/" + source.fullName + "/git/trees/" + branch + "?recursive=1",
+            7L * 24 * 60 * 60 * 1000
+        ) ?: return emptyList()
+        val tree = runCatching { JSONObject(treeJson).optJSONArray("tree") }.getOrNull()
+            ?: return emptyList()
+
+        val paths = mutableListOf<Pair<String, Boolean>>()
+        for (index in 0 until tree.length()) {
+            val path = tree.optJSONObject(index)?.optString("path").orEmpty()
+            if (path.isBlank()) continue
+            val name = path.substringAfterLast('/')
+            when {
+                name.equals("SKILL.md", ignoreCase = true) ||
+                    name.equals("AGENTS.md", ignoreCase = true) -> paths += path to true
+                path.equals("README.md", ignoreCase = true) ||
+                    path.equals("readme.md", ignoreCase = true) -> paths += path to false
+            }
+        }
+
+        return paths.map { (path, isSkill) ->
+            val leaf = if (isSkill) path.substringBeforeLast('/').substringAfterLast('/') else source.repo
+            val title = leaf.replace('-', ' ').replace('_', ' ')
+                .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+            SkillCatalogEntry(
+                id = source.fullName + ":" + path,
+                source = source.fullName,
+                sourceLabel = source.label,
+                category = source.categories.sorted().firstOrNull() ?: "other",
+                path = path,
+                title = title,
+                branch = branch,
+                isAgentSkill = isSkill
+            )
+        }
+    }
+
     suspend fun prepareForTask(context: Context, task: String): SkillSelection = withContext(Dispatchers.IO) {
         val normalized = task.lowercase(Locale.ROOT)
         val categories = categoriesForTask(normalized)
 
         val matchingSources = sources.filter { source ->
             "discovery" !in source.categories && source.categories.any { it in categories }
-        }.distinctBy { it.fullName }.take(12)
+        }.distinctBy { it.fullName }
 
         val loaded = LinkedHashMap<String, String>()
         val sourceResults = coroutineScope {

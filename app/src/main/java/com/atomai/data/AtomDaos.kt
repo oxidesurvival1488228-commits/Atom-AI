@@ -106,6 +106,9 @@ interface MemoryDao {
     @Query("SELECT * FROM memory_snapshots WHERE scopeType = :scopeType AND scopeId = :scopeId ORDER BY createdAt DESC LIMIT 1")
     suspend fun latest(scopeType: String, scopeId: String): MemorySnapshotEntity?
 
+    @Query("SELECT * FROM memory_snapshots WHERE scopeType = :scopeType AND scopeId = :scopeId ORDER BY createdAt DESC LIMIT 1")
+    fun observeLatest(scopeType: String, scopeId: String): Flow<MemorySnapshotEntity?>
+
     @Upsert
     suspend fun upsert(snapshot: MemorySnapshotEntity)
 

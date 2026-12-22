@@ -101,7 +101,7 @@ object AtomPluginRegistry {
             else -> emptyList()
         }
         if (relevant.isEmpty()) return ""
-        val status = relevant.joinToString("\\n") { plugin ->
+        val status = relevant.joinToString("\n") { plugin ->
             val availability = when (plugin.state) {
                 AtomIntegrationState.READY -> "CALLABLE"
                 AtomIntegrationState.ADAPTER_REQUIRED -> "NOT CALLABLE — adapter required"

@@ -161,6 +161,7 @@ private fun ChatScreen(
     val drawerState = androidx.compose.material3.rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val runtime = remember(context) { LocalModelRuntime(context) }
     val pendingFiles = remember { mutableStateListOf<PendingAttachment>() }
     val attachmentPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
@@ -173,7 +174,6 @@ private fun ChatScreen(
             }
         }
     }
-    val runtime = remember(context) { LocalModelRuntime(context) }
     val runtimeState by runtime.state.collectAsState()
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()

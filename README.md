@@ -1,48 +1,54 @@
 # Atom AI
 
-Atom AI is an Android-first, offline AI assistant. The intended inference runtime is LiteRT-LM. Model files are planned to be downloaded to the app's private storage and will not be bundled into the APK.
+Atom AI is an Android-first local assistant. Model inference is designed to run on the device with Google's LiteRT-LM Kotlin runtime. Model files are downloaded or imported into app-private storage and are never bundled into the APK.
 
-## Current implementation
+## Implemented
 
-- Jetpack Compose and Material 3 chat shell with light/dark themes.
-- Model catalog loaded from `app/src/main/assets/models.json`.
-- Room persistence layer for projects, chats, messages, attachments, memory snapshots, and app settings.
-- Project hub with project descriptions, editable project instructions, project-local file import, and linked chats.
-- Project files are copied into app-private storage; the database stores their local paths and metadata.
-- User messages in the basic chat shell are persisted locally.
-- Context rollover coordinator creates a linked continuation only after a non-empty summary is returned. The original transcript is retained. The coordinator is not yet connected to model inference.
+- Jetpack Compose / Material 3 chat interface with dark and light themes.
+- Model manager for Atom Mini, Atom Code, and Atom Max 4.0.
+- LiteRT-LM runtime with a dedicated single-thread executor, streaming output, GPU-first initialization, and CPU fallback.
+- Model downloads over HTTPS with expected byte-size and SHA-256 verification.
+- Manual model import with the same integrity checks.
+- Room persistence for projects, tasks, chats, messages, attachments, app settings, and memory snapshots.
+- Project workspaces with editable instructions, task lists, file storage, linked chats, and review/edit controls for project memory.
+- Chat history, message edit-and-continue, and retry controls.
+- Multi-file chat attachments stored in app-private storage, removable before sending, with image thumbnails.
+- Local text extraction for common source/code/text formats, PDF, DOCX, PPTX, XLSX, ODT, and text files inside ZIP archives. Extracted content is added to the local model prompt.
+- Context rollover: when the estimated context reaches the configured threshold, Atom AI summarizes earlier conversation, preserves the full original chat, and creates a linked continuation.
+- Project memory is shared across chats in the same project. Chat continuation memory follows the continuation chain and is independent of the selected model.
+- A global file library and local settings for temperature, context budget, CPU threads, system prompt, and rollover threshold.
 
-## Planned model catalog
+## Model catalog
 
-| App name | Base model | Role |
-| --- | --- | --- |
-| Atom Mini | Gemma 3 1B | Lightweight assistant |
-| Atom Code | Qwen2.5-Coder-3B-Instruct | Coding assistant |
-| Atom Max 4.0 | Gemma 4 E4B | General-purpose flagship |
+| App name | Base model | Artifact | License / access |
+| --- | --- | --- | --- |
+| Atom Mini | Gemma 3 1B IT | 584 MB INT4 LiteRT-LM | Gemma terms; accept Hugging Face conditions, download manually, then import |
+| Atom Code | Qwen2.5-Coder-3B-Instruct | 3.43 GB LiteRT-LM | Apache 2.0; direct verified download |
+| Atom Max 4.0 | Gemma 4 E4B IT | 3.49 GB LiteRT-LM | Apache 2.0; direct verified download |
 
-Exact LiteRT-LM artifacts, download locations, compatibility, and checksums must be verified before downloads are enabled. No model weights are stored in this repository.
+The downloads are checked against the configured expected byte count and SHA-256 before being activated. Model weights are not stored in this repository. The Gemma 3 model is gated by its license acceptance flow; the app does not embed a Hugging Face token.
 
-## Next implementation stages
+## Current limitations
 
-1. Complete project navigation, global file library, and persistent chat history.
-2. Add message editing, regeneration, and multi-file chat attachments.
-3. Connect the local LiteRT-LM runtime and real generation status.
-4. Connect automatic memory summarization and safe context rollover to inference.
-5. Add settings UI, model downloads, and device-aware context/thread defaults.
-6. Add build tooling and verify the project with an Android build.
+- Images are stored and previewed locally, but image understanding is not yet wired into the text-only chat request path.
+- DOC and legacy XLS are not parsed yet. Unsupported binary formats remain stored locally and are shown as attachments.
+- CPU thread count is stored in settings but is not yet passed into the LiteRT-LM backend. Context length currently controls rollover budgeting; the loaded model's own context support remains authoritative.
+- There is no voice mode.
+- The runtime and UI are integrated in source, but a successful Android build has not yet been confirmed in this environment. A GitHub Actions build workflow is included; no completed workflow run is currently available.
+- The Gradle wrapper is not yet committed.
 
 ## Requirements
 
-- Android Studio with Android SDK 35
 - Android 9 (API 28) or newer
+- Android SDK 35
 - JDK 17
-
-The Gradle wrapper and build verification have not yet been added.
+- Gradle 8.13
+- Android Studio with Kotlin 2.4 / AGP 8.13-compatible tooling
 
 ## Privacy
 
-The intended inference path is on-device. Project files and the Room database are stored in the app's private storage. The current scaffold does not make network requests or perform model inference.
+Inference runs locally. Projects, chat history, attachments, model files, and memory snapshots are stored in the app's private storage. Network access is used for user-initiated model downloads only. No cloud inference endpoint is configured.
 
 ## License
 
-No license has been added. All rights remain with their respective owners.
+No project license has been added. All third-party model and library terms remain applicable.

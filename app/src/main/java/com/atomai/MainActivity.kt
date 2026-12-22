@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
@@ -163,9 +164,10 @@ class MainActivity : ComponentActivity() {
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
         val preferences = getSharedPreferences("atom-ai-ui", MODE_PRIVATE)
-        val initialThemeMode = preferences.getString("themeMode", "black") ?: "black"
+        val initialThemeMode = preferences.getString("themeMode", "light") ?: "light"
         val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
-        setContent { AtomAiApp(models, repository, initialThemeMode, initialModelId) }
+        val initialSetupComplete = preferences.getBoolean("initialModelSetupComplete", false)
+        setContent { AtomAiApp(models, repository, initialThemeMode, initialModelId, initialSetupComplete) }
     }
 
     private fun loadModels(): List<AtomModel> = runCatching {
@@ -319,25 +321,25 @@ private suspend fun summarizeChatForContinuation(
 }
 
 @Composable
-private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialThemeMode: String, initialModelId: String) {
+private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialThemeMode: String, initialModelId: String, initialSetupComplete: Boolean) {
     val context = LocalContext.current
     var themeMode by remember { mutableStateOf(initialThemeMode) }
     var visualizationsEnabled by remember { mutableStateOf(context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).getBoolean("visualizationsEnabled", true)) }
     val darkTheme = themeMode != "light"
     val colors = when (themeMode) {
         "light" -> lightColorScheme(
-            primary = Color(0xFF176FE5),
-            secondary = Color(0xFF635BCE),
-            tertiary = Color(0xFF0B8992),
+            primary = Color(0xFFB84A32),
+            secondary = Color(0xFF665F52),
+            tertiary = Color(0xFF8D8A80),
             background = AtomDesignTokens.LightCanvas,
             surface = AtomDesignTokens.LightSurface,
             surfaceVariant = Color(0xFFE8EFF7),
             outlineVariant = AtomDesignTokens.OutlineLight
         )
         "original" -> darkColorScheme(
-            primary = AtomDesignTokens.Cyan,
-            secondary = AtomDesignTokens.Violet,
-            tertiary = AtomDesignTokens.Blue,
+            primary = AtomDesignTokens.Blue,
+            secondary = AtomDesignTokens.Cyan,
+            tertiary = AtomDesignTokens.Violet,
             background = Color(0xFF0B101A),
             surface = Color(0xFF151D2B),
             surfaceVariant = Color(0xFF202C3D),
@@ -345,8 +347,8 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
         )
         else -> darkColorScheme(
             primary = AtomDesignTokens.Blue,
-            secondary = AtomDesignTokens.Violet,
-            tertiary = AtomDesignTokens.Cyan,
+            secondary = AtomDesignTokens.Cyan,
+            tertiary = AtomDesignTokens.Violet,
             background = AtomDesignTokens.Night,
             surface = AtomDesignTokens.NightSurface,
             surfaceVariant = Color(0xFF182437),
@@ -371,6 +373,7 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
                 models = models,
                 repository = repository,
                 initialModelId = initialModelId,
+                initialSetupComplete = initialSetupComplete,
                 darkTheme = darkTheme,
                 themeMode = themeMode,
                 visualizationsEnabled = visualizationsEnabled,
@@ -395,6 +398,7 @@ private fun ChatScreen(
     models: List<AtomModel>,
     repository: AtomRepository,
     initialModelId: String,
+    initialSetupComplete: Boolean,
     darkTheme: Boolean,
     themeMode: String,
     visualizationsEnabled: Boolean,
@@ -444,7 +448,7 @@ private fun ChatScreen(
     var showHistory by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showModels by remember { mutableStateOf(false) }
+    var showModels by remember { mutableStateOf(!initialSetupComplete) }
     var showLauncherStudio by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeChatId) {
@@ -517,8 +521,33 @@ private fun ChatScreen(
                 NavigationDrawerItem(
                     label = { Text("Проекты", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
-                    selected = showProjects,
+                    selected = showProjects && selectedModel?.id != "atom-code",
                     onClick = { showProjects = true; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("Atom Code", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.Code, contentDescription = null) },
+                    selected = showProjects && selectedModel?.id == "atom-code",
+                    onClick = {
+                        val codeModel = models.firstOrNull { it.id == "atom-code" }
+                        val installedCode = File(context.filesDir, "models/atom-code.litertlm")
+                        if (codeModel != null && installedCode.isFile && installedCode.length() == 3433083824L) {
+                            selectedModel = codeModel
+                            showProjects = true
+                            showHistory = false
+                            showLibrary = false
+                            showSettings = false
+                            showModels = false
+                        } else {
+                            showModels = true
+                            showProjects = false
+                            showHistory = false
+                            showLibrary = false
+                            showSettings = false
+                        }
+                        scope.launch { drawerState.close() }
+                    },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -691,7 +720,7 @@ private fun ChatScreen(
         ) { innerPadding ->
             Crossfade(
                 targetState = when {
-                    showProjects -> "projects"
+                    showProjects -> if (selectedModel?.id == "atom-code") "atom-code" else "projects"
                     showHistory -> "history"
                     showLibrary -> "library"
                     showModels -> "models"
@@ -705,6 +734,8 @@ private fun ChatScreen(
                 showProjects -> ProjectsScreen(
                     repository = repository,
                     defaultModelId = selectedModel?.id ?: "atom-mini",
+                    screenTitle = if (selectedModel?.id == "atom-code") "Atom Code" else "Проекты",
+                    screenSubtitle = if (selectedModel?.id == "atom-code") "Среда разработки · проекты, исходники и сборки" else "Рабочие пространства с отдельной памятью и файлами",
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     onOpenChat = { chatId -> activeChatId = chatId; showProjects = false; showHistory = false; showLibrary = false; showSettings = false }
                 )
@@ -720,13 +751,16 @@ private fun ChatScreen(
                 showModels -> ModelManagerScreen(
                     onSelectModel = { modelId ->
                         selectedModel = models.firstOrNull { it.id == modelId }
+                        context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("initialModelSetupComplete", true).apply()
+                        if (modelId == "atom-code") showProjects = true
                         activeChatId?.let { chatId ->
                             scope.launch { repository.updateChatModel(chatId, modelId) }
                         }
                         modelReloadKey++
                         showModels = false
                     },
-                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    firstRun = !initialSetupComplete
                 )
                 showLauncherStudio -> LauncherStudioScreen(modifier = Modifier.fillMaxSize().padding(innerPadding))
                 showSettings -> SettingsScreen(

@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
 private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialThemeMode: String, initialModelId: String) {
     val context = LocalContext.current
     var themeMode by remember { mutableStateOf(initialThemeMode) }
+    var visualizationsEnabled by remember { mutableStateOf(context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).getBoolean("visualizationsEnabled", true)) }
     val darkTheme = themeMode != "light"
     val colors = when (themeMode) {
         "light" -> lightColorScheme(primary = Color(0xFF176FE5), secondary = Color(0xFF7770E8), background = Color(0xFFF2F8FF), surface = Color(0xFFF9FCFF), surfaceVariant = Color(0xFFE7F1FF))
@@ -154,6 +155,11 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
                 initialModelId = initialModelId,
                 darkTheme = darkTheme,
                 themeMode = themeMode,
+                visualizationsEnabled = visualizationsEnabled,
+                onVisualizationsChange = { enabled ->
+                    visualizationsEnabled = enabled
+                    context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("visualizationsEnabled", enabled).apply()
+                },
                 onThemeChange = { mode ->
                     themeMode = mode
                     context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE)
@@ -173,6 +179,8 @@ private fun ChatScreen(
     initialModelId: String,
     darkTheme: Boolean,
     themeMode: String,
+    visualizationsEnabled: Boolean,
+    onVisualizationsChange: (Boolean) -> Unit,
     onThemeChange: (String) -> Unit
 ) {
     var selectedModel by remember(models) { mutableStateOf(models.firstOrNull { it.id == initialModelId } ?: models.firstOrNull()) }
@@ -393,6 +401,8 @@ private fun ChatScreen(
                     repository = repository,
                     darkTheme = darkTheme,
                     themeMode = themeMode,
+                    visualizationsEnabled = visualizationsEnabled,
+                    onVisualizationsChange = onVisualizationsChange,
                     onThemeChange = onThemeChange,
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
@@ -459,7 +469,8 @@ private fun ChatScreen(
                                     repository = repository,
                                     darkTheme = darkTheme,
                                     onEdit = {},
-                                    onRetry = {}
+                                    onRetry = {},
+                                    visualizationsEnabled = visualizationsEnabled
                                 )
                             }
                         }
@@ -647,7 +658,8 @@ private fun ChatScreen(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
-                                                skillSelection?.instructions.orEmpty()
+                                                skillSelection?.instructions.orEmpty(),
+                                                if (visualizationsEnabled) VISUALIZATION_RESPONSE_INSTRUCTIONS else ""
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
                                             runtime.reportStatus("Готовлю диалог…")
@@ -703,13 +715,44 @@ private fun AtomAtmosphere(darkTheme: Boolean) {
     }
 }
 
+private const val VISUALIZATION_RESPONSE_INSTRUCTIONS = """
+When useful, enrich answers with visuals instead of describing everything in prose.
+You may include Markdown images using ![short alt text](https://...), Mermaid flowcharts using fenced blocks marked mermaid, and concise Markdown tables for data.
+Use Mermaid flowchart syntax (flowchart TD or flowchart LR) for processes, architecture, dependencies, and algorithms. For numeric comparisons, provide a compact Markdown table with labeled values; do not invent data.
+Use images only when a relevant, safe, directly accessible image URL is known. Never fabricate image URLs.
+Keep visuals purposeful and explain the key takeaway in text. Do not add visuals to simple conversational answers.
+""".trimIndent()
+
+@Composable
+private fun RichAnswerContent(answer: String) {
+    val imageRegex = Regex("!\\[([^]]*)]\\((https?://[^)\\s]+)\\)")
+    val matches = imageRegex.findAll(answer).toList()
+    val textWithoutImages = imageRegex.replace(answer, "").trim()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (textWithoutImages.isNotBlank()) {
+            Text(textWithoutImages, color = MaterialTheme.colorScheme.onSurface)
+        }
+        matches.forEach { match ->
+            val alt = match.groupValues[1]
+            val url = match.groupValues[2]
+            AsyncImage(
+                model = url,
+                contentDescription = alt.ifBlank { "Иллюстрация из ответа Atom" },
+                modifier = Modifier.fillMaxWidth().height(190.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+    }
+}
+
 @Composable
 private fun ChatBubble(
     message: ChatMessage,
     repository: AtomRepository,
     darkTheme: Boolean,
     onEdit: (String) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    visualizationsEnabled: Boolean
 ) {
     val attachments by repository.observeMessageAttachments(message.id).collectAsState(initial = emptyList())
     var showEditDialog by remember(message.id) { mutableStateOf(false) }

@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.io.File
 
 enum class AtomIntegrationState {
     READY,
@@ -152,19 +154,35 @@ plate = box(80, 40, 8)
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Sculta server не проверен.") }
     var pendingExport by remember { mutableStateOf<ByteArray?>(null) }
+    var selectedArtifact by remember { mutableStateOf<File?>(null) }
+    var generatedArtifacts by remember { mutableStateOf<List<File>>(emptyList()) }
     var lastExportInfo by remember { mutableStateOf<String?>(null) }
+
+    fun refreshGeneratedArtifacts() {
+        generatedArtifacts = File(context.filesDir, "sculta/generated")
+            .listFiles()
+            .orEmpty()
+            .filter { it.isFile && it.extension.equals("glb", ignoreCase = true) }
+            .sortedByDescending { it.lastModified() }
+    }
+    LaunchedEffect(Unit) { refreshGeneratedArtifacts() }
 
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("model/gltf-binary")
     ) { uri ->
         val bytes = pendingExport
-        if (uri != null && bytes != null) {
+        val artifact = selectedArtifact
+        if (uri != null && (bytes != null || artifact != null)) {
             runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    ?: error("Не удалось открыть файл для записи.")
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    if (artifact != null) artifact.inputStream().use { it.copyTo(output) }
+                    else output.write(bytes ?: error("Нет данных GLB."))
+                } ?: error("Не удалось открыть файл для записи.")
             }.onSuccess {
-                status = "GLB сохранён. Размер: ${bytes.size / 1024} КБ."
+                val savedSize = artifact?.length() ?: bytes?.size?.toLong() ?: 0L
+                status = "GLB сохранён. Размер: ${savedSize / 1024} КБ."
                 pendingExport = null
+                selectedArtifact = null
             }.onFailure {
                 status = it.message ?: "Не удалось сохранить GLB."
             }
@@ -249,7 +267,31 @@ plate = box(80, 40, 8)
                     Button(
                         onClick = { saveLauncher.launch("atom-model.glb") },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Сохранить GLB…") }
+                    ) { Text("Сохранить текущий GLB…") }
+                }
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Артефакты агента: ${generatedArtifacts.size}", style = MaterialTheme.typography.labelMedium)
+                    OutlinedButton(onClick = { refreshGeneratedArtifacts() }, enabled = !busy) {
+                        Text("Обновить")
+                    }
+                }
+                generatedArtifacts.take(8).forEach { artifact ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(artifact.name, style = MaterialTheme.typography.labelMedium)
+                            Text("${artifact.length() / 1024} КБ", style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                selectedArtifact = artifact
+                                pendingExport = null
+                                saveLauncher.launch(artifact.name)
+                            }
+                        ) { Text("Сохранить") }
+                    }
                 }
                 Text(status, style = MaterialTheme.typography.bodySmall)
                 lastExportInfo?.let {

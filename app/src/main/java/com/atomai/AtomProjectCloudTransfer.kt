@@ -219,7 +219,9 @@ object AtomProjectCloudTransfer {
         context: Context,
         treeUri: Uri,
         projectRoot: java.io.File,
-        relativePath: String
+        relativePath: String,
+        expectedPreviousText: String?,
+        expectDestinationMissing: Boolean
     ): Result<String> = runCatching {
         val segments = relativePath.replace('\\', '/').split('/')
         require(segments.isNotEmpty() && segments.all {
@@ -272,6 +274,21 @@ object AtomProjectCloudTransfer {
         } ?: error("Провайдер хранилища не смог просмотреть целевую папку.")
         require(!conflictingDirectory) {
             "В целевой папке уже существует каталог с именем $fileName."
+        }
+        if (expectDestinationMissing) {
+            require(existingFile == null) {
+                "В целевой папке уже есть $relativePath. Синхронизация остановлена, чтобы не перезаписать чужой файл."
+            }
+        } else {
+            val current = existingFile ?: error(
+                "В выбранной папке не найден исходный файл $relativePath. Выберите папку, из которой был импортирован проект."
+            )
+            val currentText = resolver.openInputStream(current)?.bufferedReader(Charsets.UTF_8)?.use {
+                it.readText()
+            } ?: error("Не удалось проверить исходную версию $relativePath.")
+            require(currentText == expectedPreviousText) {
+                "Содержимое $relativePath в выбранной папке отличается от исходной версии проекта. Перезапись отменена."
+            }
         }
 
         // Write the complete replacement to a temporary document first. The

@@ -27,6 +27,16 @@ class AgentOrchestratorTest {
     }
 
     @Test
+    fun malformedControlTokenLeaksAreRejectedButNormalTextIsPreserved() {
+        assertTrue(isMalformedModelOutput("end中"))
+        assertTrue(isMalformedModelOutput("END\n中"))
+        assertTrue(isMalformedModelOutput("  end  "))
+        assertTrue(!isMalformedModelOutput("Привет!"))
+        assertTrue(!isMalformedModelOutput("The end is near."))
+        assertTrue(!isMalformedModelOutput("你好！"))
+    }
+
+    @Test
     fun routesCrmpTasksToPawnSpecialist() {
         val plan = AgentOrchestrator.plan(
             task = "Создай CRMP gamemode на Pawn с фракциями",

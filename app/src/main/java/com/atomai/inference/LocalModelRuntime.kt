@@ -51,6 +51,8 @@ class LocalModelRuntime(context: Context) {
     private var loadedSupportsImages: Boolean = false
     private var loadedThreads: Int = 0
     private var loadedContextLength: Int = 0
+    private var loadedSystemPrompt: String? = null
+    private var loadedTemperature: Float? = null
 
     private val mutableState = MutableStateFlow(ModelRuntimeState())
     val state: StateFlow<ModelRuntimeState> = mutableState.asStateFlow()
@@ -64,7 +66,15 @@ class LocalModelRuntime(context: Context) {
         contextLength: Int
     ): Result<Unit> = withContext(dispatcher) {
         mutex.withLock {
-            if (loadedPath == modelPath && loadedSupportsImages == supportsImages && loadedThreads == threads && loadedContextLength == contextLength && engine != null && conversation != null) {
+            if (loadedPath == modelPath &&
+                loadedSupportsImages == supportsImages &&
+                loadedThreads == threads &&
+                loadedContextLength == contextLength &&
+                loadedSystemPrompt == systemPrompt &&
+                loadedTemperature == temperature &&
+                engine != null &&
+                conversation != null
+            ) {
                 return@withLock Result.success(Unit)
             }
             releaseCurrent()
@@ -141,6 +151,8 @@ class LocalModelRuntime(context: Context) {
                 loadedSupportsImages = supportsImages
                 loadedThreads = threads
                 loadedContextLength = contextLength
+                loadedSystemPrompt = systemPrompt
+                loadedTemperature = temperature
                 mutableState.value = ModelRuntimeState(
                     ready = true,
                     modelPath = file.absolutePath,
@@ -246,6 +258,8 @@ class LocalModelRuntime(context: Context) {
         loadedSupportsImages = false
         loadedThreads = 0
         loadedContextLength = 0
+        loadedSystemPrompt = null
+        loadedTemperature = null
         mutableState.value = ModelRuntimeState()
     }
 }

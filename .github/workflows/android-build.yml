@@ -26,8 +26,19 @@ jobs:
           gradle-version: '9.3.1'
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Run Android lint
+        run: gradle --no-daemon :app:lintDebug
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
+
+      - name: Run emulator smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle --no-daemon :app:connectedDebugAndroidTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

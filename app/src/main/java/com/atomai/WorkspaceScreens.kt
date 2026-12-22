@@ -309,6 +309,24 @@ private fun GitHubProjectBuildSection() {
     var hasToken by remember { mutableStateOf(AtomGitHubBuildClient.hasToken(context)) }
     var running by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var projectFolderUri by remember { mutableStateOf(AtomGitHubBuildClient.loadProjectTreeUri(context)) }
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                projectFolderUri = uri.toString()
+                AtomGitHubBuildClient.saveProjectTreeUri(context, projectFolderUri)
+                status = "Папка проекта выбрана."
+            } catch (error: Exception) {
+                status = error.message ?: "Не удалось сохранить доступ к папке."
+            }
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Универсальная облачная сборка", style = MaterialTheme.typography.titleMedium)
@@ -330,6 +348,23 @@ private fun GitHubProjectBuildSection() {
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("Ветка, тег или commit") }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { folderPicker.launch(null) }) { Text("Выбрать папку проекта") }
+            TextButton(
+                enabled = projectFolderUri != null,
+                onClick = {
+                    projectFolderUri = null
+                    AtomGitHubBuildClient.saveProjectTreeUri(context, null)
+                    status = "Папка проекта отвязана."
+                }
+            ) { Text("Сбросить") }
+        }
+        Text(
+            if (projectFolderUri == null) "Папка не выбрана. Для сборки из чата выберите корневую папку проекта."
+            else "Папка проекта подключена. При запуске в отдельную ветку будут загружены её файлы.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         OutlinedTextField(
             value = profile,
@@ -361,6 +396,7 @@ private fun GitHubProjectBuildSection() {
                         hasToken = true
                     }
                     AtomGitHubBuildClient.saveSettings(context, sourceRepository, sourceRef)
+                    AtomGitHubBuildClient.saveProjectTreeUri(context, projectFolderUri)
                     status = "Настройки сохранены."
                 } catch (error: Exception) {
                     status = error.message ?: "Не удалось сохранить настройки."
@@ -412,7 +448,7 @@ private fun GitHubProjectBuildSection() {
             )
         }) { Text("Открыть сборки и скачать артефакты") }
         Text(
-            "Сборка выполняет код выбранного проекта на временном облачном runner. Запускайте только доверенные репозитории. Поддерживаются публичные GitHub-репозитории; Unity пока не поддерживается.",
+            "Для запуска из чата Atom загрузит снимок выбранной папки в новую ветку публичного GitHub-репозитория. Игнорируются .git, build, .gradle, node_modules и временные каталоги. Запускайте только доверенные проекты. Unity пока не поддерживается.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

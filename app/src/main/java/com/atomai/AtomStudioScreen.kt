@@ -110,6 +110,7 @@ fun AtomStudioScreen(modifier: Modifier = Modifier) {
                 )
                 Text(
                     "Целевой конвейер: запрос → Sculta geometry → проверка сетки → GLB/OBJ/STL export → предпросмотр в 3D viewport.",
+                "Перед распространением потребуется отдельная проверка GPL-3.0-or-later и архитектуры изоляции Sculta.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

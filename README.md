@@ -1,6 +1,6 @@
-# Atom AI
+# SINGULARITY
 
-Atom AI is an Android-first local assistant. Model inference is designed to run on the device with Google's LiteRT-LM Kotlin runtime. Model files are downloaded or imported into app-private storage and are never bundled into the APK.
+SINGULARITY is an Android-first personal assistant. This branch is evolving the existing Atom AI Android foundation into the SINGULARITY product. The current model runtime is local LiteRT-LM; external model-provider routing is a separate integration task. Model inference is designed to run on the device with Google's LiteRT-LM Kotlin runtime. Model files are downloaded or imported into app-private storage and are never bundled into the APK.
 
 ## Implemented
 

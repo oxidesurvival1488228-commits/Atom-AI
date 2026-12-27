@@ -40,14 +40,14 @@ object AtomDesignTokens {
     val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
     val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
 
-    // New Atom identity: warm paper, ink, and a restrained vermilion signal.
-    val Night = Color(0xFF11110F)
-    val NightElevated = Color(0xFF24231F)
-    val NightRaised = Color(0xFF302E29)
-    val NightSurface = Color(0xFF1B1A17)
-    val Blue = Color(0xFFE05A3F)
-    val Cyan = Color(0xFFB7A58A)
-    val Violet = Color(0xFF8D8A80)
+    // SINGULARITY identity: event-horizon black, warm stellar white, restrained gold.
+    val Night = Color(0xFF050608)
+    val NightElevated = Color(0xFF14171B)
+    val NightRaised = Color(0xFF1C2025)
+    val NightSurface = Color(0xFF0D1014)
+    val Blue = Color(0xFFE4B86F)
+    val Cyan = Color(0xFFF3E8D6)
+    val Violet = Color(0xFF9A9184)
     val LightCanvas = Color(0xFFF4F1EA)
     val LightSurface = Color(0xFFFFFEFA)
     val LightRaised = Color(0xFFECE8DF)
@@ -55,9 +55,9 @@ object AtomDesignTokens {
     val OutlineDark = Color(0xFF39362F)
     val OutlineLight = Color(0xFFDDD7CB)
 
-    val panelShape = RoundedCornerShape(18.dp)
-    val cardShape = RoundedCornerShape(14.dp)
-    val controlShape = RoundedCornerShape(10.dp)
+    val panelShape = RoundedCornerShape(26.dp)
+    val cardShape = RoundedCornerShape(20.dp)
+    val controlShape = RoundedCornerShape(15.dp)
 }
 
 @Composable
@@ -74,7 +74,7 @@ fun AtomPageHeader(
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "ATOM  /  WORKSPACE",
+                "SINGULARITY  /  WORKSPACE",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -109,9 +109,9 @@ fun AtomPanel(
     Surface(
         modifier = modifier.animateContentSize(),
         shape = AtomDesignTokens.panelShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, outline.copy(alpha = 0.58f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
         tonalElevation = 2.dp,
         shadowElevation = 3.dp
     ) {

@@ -95,6 +95,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import com.atomai.data.AtomDatabaseProvider
@@ -441,14 +443,34 @@ private fun ChatScreen(
     }
     val runtime = remember(context) { LocalModelRuntimeProvider.get(context) }
     val pendingFiles = remember { mutableStateListOf<PendingAttachment>() }
+    val attachmentImportErrors = remember { mutableStateListOf<String>() }
+    var attachmentImportStatus by remember { mutableStateOf("") }
+    var attachmentImportJob by remember { mutableStateOf<Job?>(null) }
     val attachmentPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        uris.forEach { uri ->
-            scope.launch {
-                runCatching { copyChatAttachment(context, uri) }
-                    .onSuccess { pendingFiles.add(it) }
-                    .onFailure { runtimeError -> runtime.reportError(runtimeError.message ?: "Не удалось добавить файл.") }
+        if (uris.isNotEmpty()) {
+            attachmentImportJob?.cancel()
+            attachmentImportErrors.clear()
+            attachmentImportJob = scope.launch {
+                try {
+                    uris.forEachIndexed { index, uri ->
+                        attachmentImportStatus = "Импорт ${index + 1} из ${uris.size}…"
+                        try {
+                            pendingFiles.add(copyChatAttachment(context, uri))
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Throwable) {
+                            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Файл ${index + 1}"
+                            attachmentImportErrors.add("$name: ${error.message ?: "не удалось прочитать"}")
+                        }
+                    }
+                    attachmentImportStatus = "Добавлено ${uris.size - attachmentImportErrors.size} из ${uris.size}"
+                } catch (_: CancellationException) {
+                    attachmentImportStatus = "Импорт остановлен. Уже добавленные файлы сохранены."
+                } finally {
+                    attachmentImportJob = null
+                }
             }
         }
     }
@@ -995,6 +1017,31 @@ private fun ChatScreen(
                                 )
                                 TextButton(onClick = { pendingFiles.removeAt(index) }) { Text("×") }
                             }
+                        }
+                        if (attachmentImportStatus.isNotBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    attachmentImportStatus,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (attachmentImportJob?.isActive == true) {
+                                    TextButton(onClick = { attachmentImportJob?.cancel() }) {
+                                        Text("Остановить")
+                                    }
+                                }
+                            }
+                        }
+                        attachmentImportErrors.takeLast(3).forEach { error ->
+                            Text(
+                                error,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                         OutlinedTextField(
                             value = input,

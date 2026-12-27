@@ -1,26 +1,26 @@
 [
   {
     "id": "atom-mini",
-    "name": "Atom Mini",
-    "baseModel": "Qwen2.5-1.5B-Instruct",
-    "description": "Local Apache-2.0 assistant for everyday questions.",
+    "name": "SINGULARITY Core",
+    "baseModel": "SINGULARITY Core Engine",
+    "description": "Универсальное локальное ядро для повседневных задач.",
     "contextLength": 4096,
     "supportsImages": false,
     "status": "catalog"
   },
   {
     "id": "atom-code",
-    "name": "Atom Code",
-    "baseModel": "Qwen2.5-Coder-3B-Instruct",
-    "description": "Specialized coding assistant.",
+    "name": "SINGULARITY Code",
+    "baseModel": "SINGULARITY Code Engine",
+    "description": "Специализированное ядро для программирования и анализа проектов.",
     "contextLength": 4096,
     "status": "catalog"
   },
   {
     "id": "atom-max-4",
-    "name": "Atom Max 4.0",
-    "baseModel": "Gemma 4 E4B",
-    "description": "Flagship general-purpose assistant.",
+    "name": "SINGULARITY Vision",
+    "baseModel": "SINGULARITY Vision Engine",
+    "description": "Универсальное ядро с поддержкой изображений и расширенного контекста.",
     "contextLength": 32768,
     "supportsImages": true,
     "status": "catalog"

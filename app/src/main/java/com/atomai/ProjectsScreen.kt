@@ -194,10 +194,10 @@ private fun ProjectWorkspaceScreen(
                 importingFiles = true
                 var imported = 0
                 var failed = 0
-                importStatus = "Подготовка \${uris.size} файлов…"
+                importStatus = "Подготовка ${uris.size} файлов…"
                 try {
                     uris.forEachIndexed { index, uri ->
-                        importStatus = "Импорт \${index + 1} из \${uris.size}…"
+                        importStatus = "Импорт ${index + 1} из ${uris.size}…"
                         runCatching {
                             val saved = copyIntoProjectStorage(context, uri, project.id)
                             repository.addProjectFile(
@@ -212,7 +212,7 @@ private fun ProjectWorkspaceScreen(
                     importStatus = buildString {
                         append("Импорт завершён: добавлено $imported")
                         if (failed > 0) append(", ошибок $failed")
-                        append(" из \${uris.size}.")
+                        append(" из ${uris.size}.")
                     }
                 } finally {
                     importingFiles = false
@@ -242,7 +242,7 @@ private fun ProjectWorkspaceScreen(
         }) { Text("Сохранить инструкции") }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            AtomSectionTitle("Файлы проекта · \${files.size}")
+            AtomSectionTitle("Файлы проекта · ${files.size}")
             TextButton(enabled = !importingFiles, onClick = { filePicker.launch(arrayOf("*/*")) }) {
                 Text(if (importingFiles) "Импорт…" else "＋ Добавить файлы")
             }

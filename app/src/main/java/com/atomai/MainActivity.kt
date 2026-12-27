@@ -676,8 +676,10 @@ private fun ChatScreen(
                                         enabled = models.isNotEmpty() && setupComplete
                                     ) {
                                         Text(
-                                            if (showAtomCode) "SINGULARITY Code" else selectedModel?.name ?: "SINGULARITY",
-                                            fontWeight = FontWeight.SemiBold
+                                            if (showAtomCode) "SINGULARITY Code" else "SINGULARITY",
+                                            fontWeight = FontWeight.Medium,
+                                            letterSpacing = 1.15.sp,
+                                            fontSize = 14.sp
                                         )
                                         Text("  ⌄", color = MaterialTheme.colorScheme.primary)
                                     }

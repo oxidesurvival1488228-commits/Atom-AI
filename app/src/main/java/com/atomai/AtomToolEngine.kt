@@ -623,18 +623,30 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 val uri = Uri.parse(proposal.targetUri)
                 val tree = selectedPhoneTree() ?: error("Доступ к папке телефона отозван.")
                 if (!isInsideGrantedPhoneTree(uri, tree)) error("Целевой URI больше не находится в разрешённой папке.")
-                val current = readPhoneFile(JSONObject().put("uri", uri.toString()).put("limit_chars", 120000))
-                if (!current.success) error(current.content)
-                val currentJson = JSONObject(current.content); val currentText = StringBuilder(currentJson.optString("content")); var offset = currentJson.optInt("next_offset_chars", -1)
-                while (offset >= 0) { val part = readPhoneFile(JSONObject().put("uri", uri.toString()).put("offset_chars", offset).put("limit_chars", 120000)); if (!part.success) error(part.content); val chunk = JSONObject(part.content); currentText.append(chunk.optString("content")); offset = chunk.optInt("next_offset_chars", -1) }
-                if (sha256(currentText.toString()) != sha256(proposal.oldText)) error("Файл телефона изменился после подготовки Diff. Создайте новое предложение.")
+                val (_, currentText) = readPhoneFileSnapshot(uri, tree)
+                if (sha256(currentText) != sha256(proposal.oldText)) {
+                    error("Файл телефона изменился после подготовки Diff. Создайте новое предложение.")
+                }
                 val backupName = proposal.fileName + "." + System.currentTimeMillis() + ".atom-backup"
                 val rootId = DocumentsContract.getTreeDocumentId(tree)
                 val rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
                 val backupUri = DocumentsContract.createDocument(appContext.contentResolver, rootUri, "text/plain", backupName) ?: error("Не удалось создать резервную копию в выбранной папке телефона.")
                 try {
-                    appContext.contentResolver.openOutputStream(backupUri, "wt")?.use { it.write(proposal.oldText.toByteArray(Charsets.UTF_8)) } ?: error("Не удалось записать резервную копию.")
-                    try { appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(proposal.newText.toByteArray(Charsets.UTF_8)) } ?: error("Не удалось записать целевой файл.") }
+                    appContext.contentResolver.openOutputStream(backupUri, "wt")?.use {
+                        it.write(proposal.oldText.toByteArray(Charsets.UTF_8))
+                        it.flush()
+                    } ?: error("Не удалось записать резервную копию.")
+                    val backupBytes = appContext.contentResolver.openInputStream(backupUri)?.use { it.readBytes() }
+                        ?: error("Не удалось проверить резервную копию.")
+                    if (sha256(backupBytes.toString(Charsets.UTF_8)) != sha256(proposal.oldText)) {
+                        error("Проверка резервной копии не пройдена; исходный файл не изменён.")
+                    }
+                    try {
+                        appContext.contentResolver.openOutputStream(uri, "wt")?.use {
+                            it.write(proposal.newText.toByteArray(Charsets.UTF_8))
+                            it.flush()
+                        } ?: error("Не удалось записать целевой файл.")
+                    }
                     catch (writeError: Exception) { runCatching { appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(proposal.oldText.toByteArray(Charsets.UTF_8)) } }.onFailure { writeError.addSuppressed(it) }; throw writeError }
                 } catch (error: Exception) { runCatching { DocumentsContract.deleteDocument(appContext.contentResolver, backupUri) }; throw error }
                 synchronized(this@AtomToolEngine) { val removed = pendingEdits.remove(proposalId); try { persistPendingEdits() } catch (error: Exception) { if (removed != null) pendingEdits[proposalId] = removed; throw error } }

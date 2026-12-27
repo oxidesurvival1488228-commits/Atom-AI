@@ -98,7 +98,7 @@ No project license has been added. All third-party model and library terms remai
 - The router classifies tasks across CRMP/Pawn, game development, maps/assets, Android, launchers, servers, builds, testing, security, and general software work.
 - The selected route is included in the shared system prompt and enriches automatic SkillEngine selection.
 - The orchestrator carries the active project identifier and project instructions into the plan so future file/build tools can operate against one project context.
-- This is a routing and execution-contract foundation, not yet an autonomous tool executor. It does not add compilers, map editors, APK patching, cloud workers, or cross-chat synchronization by itself. Those integrations must be implemented and tested separately.
+- The routing layer is now paired with an initial autonomous write path for Code sessions. A durable remote agent coordinator, general-purpose isolated terminal, and complete Git workflow remain unfinished.
 - The prompt explicitly prevents Atom from claiming file edits, compilation, tests, uploads, or deployment unless an actual connected operation succeeds.
 
 
@@ -111,19 +111,19 @@ No project license has been added. All third-party model and library terms remai
 - Preferred Architect model: **Atom Max 4.0** when its local model file is installed; fallback: **Atom Mini**. **Atom Code** remains the Executor.
 - If no Architect model is installed or it fails to initialize, Atom Code falls back to a single-model workflow and reports the fallback. It never pretends that the second model ran.
 - Other chat models keep the normal single-model workflow. This feature does not add model downloads; each required model must already be installed.
-- Project inspection is read-only until a proposed change is approved. The Executor can stage file edits and creation, and can request explicit cloud builds, but cannot run arbitrary shell commands.
+- Project inspection is read-only. In SINGULARITY Code sessions, ordinary reversible file edits, file creation, and backup restoration are applied automatically after validation and backup creation. Other chat modes retain manual approval. The Executor still cannot run arbitrary shell commands.
 
 
-### Atom Code: reviewable project edits (initial write stage)
+### Code mode: autonomous reversible project edits (initial stage)
 
 - Atom Executor can call `project.propose_edit` with a complete replacement for an imported text file in the active project.
-- Proposals are staged in memory and shown in an in-app approval dialog with a bounded line-based diff preview. No project file is changed before the user explicitly approves; approval applies the complete new file content.
+- In SINGULARITY Code sessions, edit/create/restore proposals are automatically applied through the existing guarded write path. The path, project scope, size, and optimistic-concurrency checks still run; the current version is backed up before replacement. The tool reports status=applied only after a successful write.
 - Only active-project files are writable; chat-only attachments and binary assets remain read-only.
-- On approval, Atom verifies that the original file has not changed since the proposal was created, creates a timestamped backup under `.atom-backups`, then applies the replacement.
-- The Executor can also stage new text files with `project.propose_create`; relative paths are constrained to the active project, existing paths are rejected, and parent folders are created only after approval.
-- `project.list_backups` lists backups for the selected project file; `project.propose_restore` stages a restoration preview. Approval creates a fresh backup of the current version before restoring.
-- The planner role cannot stage edits, file creation or restoration. The executor cannot bypass the user approval dialog.
-- Current limits: text files up to 8 MiB, complete-file replacement rather than line-based patching, and one approval queue per chat. Pending proposals are persisted atomically in app-private storage and restored when the chat is reopened. Discard failures keep the proposal visible instead of silently losing it. File search scans up to 32 MiB per request.
+- Before replacement, Atom verifies that the original file has not changed since the proposal was created and creates a timestamped backup under `.atom-backups`.
+- The Executor can create new text files with `project.propose_create`; relative paths are constrained to the active project, existing paths are rejected, and parent folders are created only when the guarded write is applied.
+- `project.list_backups` lists backups for the selected project file; `project.propose_restore` restores a listed backup automatically in Code mode after creating a fresh backup of the current version.
+- The planner role cannot stage edits, file creation or restoration. Automatic writes are enabled only for Code sessions; ordinary chats retain the review/approval flow.
+- Current limits: text files up to 8 MiB, complete-file replacement rather than line-based patching, and no model-facing delete tool. Pending proposals remain persisted atomically for regular-chat review. File search scans up to 32 MiB per request.
 - No terminal or arbitrary shell is exposed to the model. The Executor can inspect build profiles, dispatch a cloud build, inspect status/logs, and download artifacts only when the current user message explicitly requests the corresponding build action. APK decompilation, patching, and release signing remain separate unfinished features.
 
 
@@ -164,16 +164,16 @@ Atom's Android settings now provide a complete Pawn transfer flow: choose a loca
 
 ## Atom Tool Engine (first executable tools)
 
-The regular chat now uses a bounded tool-call loop over the same local-model conversation. The Executor can inspect files and stage changes for explicit user approval:
+The regular chat and Code mode use a bounded tool-call loop over the same local-model conversation. The Executor can inspect files; Code mode automatically applies validated reversible changes, while regular chat stages changes for explicit approval:
 
 - `project.list_files` — lists files imported into the current chat and its active project.
 - `project.read_file` — reads supported text files by attachment ID (8 MB per file).
 - `project.search_files` — searches supported text files with bounded scan size and result count.
-- `project.propose_edit` — stages a complete replacement for an active-project text file; the app previews it and requires explicit approval before writing.
-- `project.propose_create` — stages a new supported text file at a relative path inside the active project; the app requires approval before creating it.
+- `project.propose_edit` — prepares a complete replacement for an active-project text file; Code mode applies it automatically after validation and backup, while regular chat requires approval.
+- `project.propose_create` — prepares a new supported text file at a relative path inside the active project; Code mode creates it automatically after path checks, while regular chat requires approval.
 - `project.list_backups` — lists backups belonging to the selected project file.
-- `project.propose_restore` — stages restoration from a listed backup; the user previews and approves it, and the current version is backed up first.
-- Tool access is restricted to the app-private directory assigned to the current chat/project; canonical-path checks prevent path traversal and access to unrelated files. Approved changes are mirrored to the configured SAF folder only after verifying the expected previous content, and cloud artifact downloads use a unique run-specific folder.
+- `project.propose_restore` — restores from a listed backup automatically in Code mode, with a backup of the current version; regular chat requires approval.
+- Tool access is restricted to the app-private directory assigned to the current chat/project; canonical-path checks prevent path traversal and access to unrelated files. Applied changes are mirrored to the configured SAF folder only after verifying the expected previous content, and cloud artifact downloads use a unique run-specific folder.
 - Tool calls use a structured `<atom_tool_call>...` marker and are executed by the application, not by shell or model-generated code.
 - A maximum of four tool calls is allowed per user request. File contents are treated as untrusted data.
 - The same chat pipeline is used regardless of whether the user thinks of the task as general assistance or coding work.

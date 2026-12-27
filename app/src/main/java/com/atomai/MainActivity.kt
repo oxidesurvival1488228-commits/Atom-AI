@@ -446,6 +446,7 @@ private fun ChatScreen(
     val attachmentImportErrors = remember { mutableStateListOf<String>() }
     var attachmentImportStatus by remember { mutableStateOf("") }
     var attachmentImportJob by remember { mutableStateOf<Job?>(null) }
+    var agentJob by remember { mutableStateOf<Job?>(null) }
     val attachmentPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
@@ -474,6 +475,30 @@ private fun ChatScreen(
         }
     }
     val runtimeState by runtime.state.collectAsState()
+    val agentActionLog = remember(activeChatId) {
+        mutableStateListOf<String>().apply {
+            val chatKey = activeChatId ?: "new"
+            context.getSharedPreferences("singularity-agent-journal", Context.MODE_PRIVATE)
+                .getString(chatKey, null)
+                ?.lineSequence()
+                ?.filter { it.isNotBlank() }
+                ?.takeLast(12)
+                ?.forEach(::add)
+        }
+    }
+    fun reportAgentStatus(message: String?) {
+        runtime.reportStatus(message)
+        if (!message.isNullOrBlank()) {
+            val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            val entry = "$stamp  $message"
+            agentActionLog.add(entry)
+            while (agentActionLog.size > 12) agentActionLog.removeAt(0)
+            val chatKey = activeChatId ?: "new"
+            context.getSharedPreferences("singularity-agent-journal", Context.MODE_PRIVATE)
+                .edit().putString(chatKey, agentActionLog.joinToString("\\n")).apply()
+        }
+    }
     val storedSettings by repository.observeSettings().collectAsState(initial = null)
     val appSettings = storedSettings ?: AppSettingsEntity()
     val effectiveContextLength = ContextWindowPolicy.effectiveContextLength(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
@@ -979,7 +1004,41 @@ private fun ChatScreen(
                     }
                 }
 
-                if (!runtimeState.generating) {
+                if (agentJob?.isActive == true || agentActionLog.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        )
+                    ) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (agentJob?.isActive == true) "ЖУРНАЛ АГЕНТА · В РАБОТЕ" else "ЖУРНАЛ АГЕНТА",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (agentJob?.isActive == true) {
+                                    TextButton(onClick = {
+                                        agentJob?.cancel(CancellationException("Остановлено пользователем"))
+                                        runtime.reportStatus("Задача остановлена пользователем.")
+                                    }) { Text("Остановить") }
+                                }
+                            }
+                            agentActionLog.takeLast(3).forEach { entry ->
+                                Text(
+                                    entry,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                } else if (!runtimeState.generating) {
                     runtimeState.status?.let { status ->
                         Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                     }
@@ -1072,19 +1131,20 @@ private fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             TextButton(
-                                enabled = input.isNotBlank() && runtimeState.ready && !runtimeState.generating,
+                                enabled = input.isNotBlank() && runtimeState.ready && !runtimeState.generating && agentJob?.isActive != true,
                                 onClick = {
                                     val value = input.trim()
                                     val filesToSend = pendingFiles.toList()
                                     val requestModel = selectedModel
                                     if (value.isNotEmpty()) {
-                                        scope.launch {
+                                        agentJob = scope.launch {
                                             var chatId = activeChatId ?: repository.createChat(
                                                 title = value.take(48),
                                                 modelId = requestModel?.id ?: "atom-mini"
                                             ).id.also { activeChatId = it }
+                                            reportAgentStatus("Задача принята. Подготавливаю рабочий контекст…")
                                             val originalUserMessage = repository.saveMessage(chatId, "user", value)
-                                            runtime.reportStatus("Подготавливаю контекст…")
+                                            reportAgentStatus("Подготавливаю контекст…")
                                             filesToSend.forEach { file ->
                                                 repository.saveMessageAttachment(
                                                     messageId = originalUserMessage.id,
@@ -1120,7 +1180,7 @@ private fun ChatScreen(
                                                 attachments = textReferenceAttachments,
                                                 maxCharacters = (effectiveContextLength * 2).coerceAtMost(64_000)
                                             )
-                                            runtime.reportStatus("Проверяю заполнение контекста…")
+                                            reportAgentStatus("Проверяю заполнение контекста…")
                                             val rolloverSettings = appSettings.copy(
                                                 contextLength = effectiveContextLength,
                                                 systemPrompt = listOf(
@@ -1191,11 +1251,11 @@ private fun ChatScreen(
                                                 projectId = chat?.projectId,
                                                 projectInstructions = projectInstructions
                                             )
-                                            runtime.reportStatus("Определяю рабочий маршрут: ${taskPlan.primaryDomain.title}…")
+                                            reportAgentStatus("Определяю рабочий маршрут: ${taskPlan.primaryDomain.title}…")
                                             val skillSelection = runCatching {
                                                 SkillEngine.prepareForTask(context, taskPlan.skillSearchQuery)
                                             }.getOrNull()
-                                            runtime.reportStatus(
+                                            reportAgentStatus(
                                                 skillSelection?.notice ?: "Продолжаю без дополнительных навыков…"
                                             )
                                             val systemPrompt = listOf(
@@ -1294,7 +1354,7 @@ private fun ChatScreen(
                                                     ).filter { it.isNotBlank() }.joinToString("\n\n")
 
                                                     advanceTaskCheckpoint(AgentTaskStage.ARCHITECTING)
-                                                    runtime.reportStatus("SINGULARITY Architect: анализирую проект и составляю ТЗ…")
+                                                    reportAgentStatus("SINGULARITY Architect: анализирую проект и составляю ТЗ…")
                                                     val plannerReady = runtime.loadModel(
                                                         File(context.filesDir, "models/${architectModel.id}.litertlm").absolutePath,
                                                         architectSystemPrompt,
@@ -1311,7 +1371,7 @@ private fun ChatScreen(
                                                             prompt = completePrompt,
                                                             toolEngine = plannerToolEngine,
                                                             imagePaths = if (architectModel.supportsImages) availableImagePaths else emptyList(),
-                                                            onToolStatus = { status -> runtime.reportStatus("SINGULARITY Architect: $status") }
+                                                            onToolStatus = { status -> reportAgentStatus("SINGULARITY Architect: $status") }
                                                         ).getOrNull()?.takeIf { it.isNotBlank() }
                                                     }
                                                 }
@@ -1319,7 +1379,7 @@ private fun ChatScreen(
                                             } else if (codeAgents != null && taskCheckpoint?.stage == AgentTaskStage.STARTED) {
                                                 advanceTaskCheckpoint(AgentTaskStage.PLANNED)
                                             } else if (!architectBrief.isNullOrBlank()) {
-                                                runtime.reportStatus("Возобновляю SINGULARITY Executor с сохранённым заданием Architect…")
+                                                reportAgentStatus("Возобновляю SINGULARITY Executor с сохранённым заданием Architect…")
                                             }
 
                                             val executorSystemPrompt = listOf(
@@ -1344,7 +1404,7 @@ private fun ChatScreen(
 
                                             advanceTaskCheckpoint(AgentTaskStage.EXECUTING, architectBrief)
                                             if (executorModel != null) {
-                                                runtime.reportStatus(
+                                                reportAgentStatus(
                                                     if (!architectBrief.isNullOrBlank()) "SINGULARITY Executor: выполняю техническое задание…"
                                                     else if (codeAgents != null) "SINGULARITY Code: работаю в одномодельном режиме…"
                                                     else "Готовлю диалог…"
@@ -1381,7 +1441,7 @@ private fun ChatScreen(
                                                 },
                                                 toolEngine = toolEngine,
                                                 imagePaths = imagePaths,
-                                                onToolStatus = { status -> runtime.reportStatus("SINGULARITY Executor: $status") }
+                                                onToolStatus = { status -> reportAgentStatus("SINGULARITY Executor: $status") }
                                             ).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                                 taskCheckpoint = taskCheckpoint?.advance(AgentTaskStage.COMPLETED, architectBrief)

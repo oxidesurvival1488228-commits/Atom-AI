@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Atom's native design language: editorial contrast, deliberate spacing, tactile surfaces
+ * SINGULARITY visual system: event-horizon darkness, stellar gold, tactile glass
  * and motion that communicates state rather than decorating it.
  */
 object AtomDesignTokens {
@@ -56,8 +56,8 @@ object AtomDesignTokens {
     val OutlineLight = Color(0xFFDDD7CB)
 
     val panelShape = RoundedCornerShape(26.dp)
-    val cardShape = RoundedCornerShape(20.dp)
-    val controlShape = RoundedCornerShape(15.dp)
+    val cardShape = RoundedCornerShape(22.dp)
+    val controlShape = RoundedCornerShape(16.dp)
 }
 
 @Composable
@@ -83,13 +83,15 @@ fun AtomPageHeader(
             Text(
                 title,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                letterSpacing = (-0.35).sp
             )
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 19.sp
             )
         }
         if (action != null) action()
@@ -101,19 +103,14 @@ fun AtomPanel(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val outline = if (MaterialTheme.colorScheme.background.red < 0.2f) {
-        AtomDesignTokens.OutlineDark
-    } else {
-        AtomDesignTokens.OutlineLight
-    }
     Surface(
         modifier = modifier.animateContentSize(),
         shape = AtomDesignTokens.panelShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.64f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-        tonalElevation = 2.dp,
-        shadowElevation = 3.dp
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 8.dp
     ) {
         content()
     }

@@ -24,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.atomai.data.AtomRepository
 import com.atomai.data.ProjectEntity
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -181,22 +183,40 @@ private fun ProjectWorkspaceScreen(
     var memoryDraft by remember(memory?.id) { mutableStateOf(memory?.summary.orEmpty()) }
     var instructions by remember(project.id) { mutableStateOf(project.instructions) }
     var showTaskDialog by remember { mutableStateOf(false) }
+    var importingFiles by remember { mutableStateOf(false) }
+    var importStatus by remember { mutableStateOf<String?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        uris.forEach { uri ->
+        if (uris.isNotEmpty()) {
             scope.launch {
-                runCatching { copyIntoProjectStorage(context, uri, project.id) }
-                    .onSuccess { saved ->
-                        repository.addProjectFile(
-                            projectId = project.id,
-                            displayName = saved.name,
-                            mimeType = saved.mimeType,
-                            sizeBytes = saved.size,
-                            localPath = saved.path
-                        )
+                importingFiles = true
+                var imported = 0
+                var failed = 0
+                importStatus = "Подготовка \${uris.size} файлов…"
+                try {
+                    uris.forEachIndexed { index, uri ->
+                        importStatus = "Импорт \${index + 1} из \${uris.size}…"
+                        runCatching {
+                            val saved = copyIntoProjectStorage(context, uri, project.id)
+                            repository.addProjectFile(
+                                projectId = project.id,
+                                displayName = saved.name,
+                                mimeType = saved.mimeType,
+                                sizeBytes = saved.size,
+                                localPath = saved.path
+                            )
+                        }.onSuccess { imported++ }.onFailure { failed++ }
                     }
+                    importStatus = buildString {
+                        append("Импорт завершён: добавлено $imported")
+                        if (failed > 0) append(", ошибок $failed")
+                        append(" из \${uris.size}.")
+                    }
+                } finally {
+                    importingFiles = false
+                }
             }
         }
     }
@@ -222,8 +242,14 @@ private fun ProjectWorkspaceScreen(
         }) { Text("Сохранить инструкции") }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            AtomSectionTitle("Файлы проекта")
-            TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("＋ Добавить") }
+            AtomSectionTitle("Файлы проекта · \${files.size}")
+            TextButton(enabled = !importingFiles, onClick = { filePicker.launch(arrayOf("*/*")) }) {
+                Text(if (importingFiles) "Импорт…" else "＋ Добавить файлы")
+            }
+        }
+        if (importingFiles) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        importStatus?.let { status ->
+            Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (files.isEmpty()) {
             Text("Файлы проекта появятся здесь.", style = MaterialTheme.typography.bodySmall)
@@ -380,10 +406,15 @@ private suspend fun copyIntoProjectStorage(
         } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
     val safeName = displayName.replace(Regex("[^A-Za-z0-9._ -]"), "_")
     val directory = File(context.filesDir, "projects/$projectId").apply { mkdirs() }
-    val destination = File(directory, "${System.currentTimeMillis()}_$safeName")
-    resolver.openInputStream(uri)?.use { input ->
-        destination.outputStream().use { output -> input.copyTo(output) }
-    } ?: error("Не удалось открыть выбранный файл")
+    val destination = File(directory, "${UUID.randomUUID()}_$safeName")
+    try {
+        resolver.openInputStream(uri)?.use { input ->
+            destination.outputStream().buffered().use { output -> input.copyTo(output) }
+        } ?: error("Не удалось открыть выбранный файл")
+    } catch (error: Throwable) {
+        destination.delete()
+        throw error
+    }
     SavedProjectFile(
         name = displayName,
         mimeType = resolver.getType(uri) ?: "application/octet-stream",

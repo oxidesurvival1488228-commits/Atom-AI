@@ -1394,7 +1394,7 @@ private fun ChatScreen(
                         style = MaterialTheme.typography.bodySmall)
                     Text(
                         when {
-                            nextPendingEdit.targetUri != null -> "Перед записью будет создана резервная копия рядом с исходным файлом в выбранной папке телефона."
+                            nextPendingEdit.targetUri != null -> "Перед записью резервная копия будет создана в корне выбранной папки телефона."
                             nextPendingEdit.isNewFile -> "Файл и необходимые папки будут созданы только после подтверждения."
                             else -> "Исходная версия будет сохранена в .atom-backups."
                         },

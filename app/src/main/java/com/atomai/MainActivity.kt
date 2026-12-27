@@ -1086,6 +1086,7 @@ private fun ChatScreen(
                                             }
 
                                             val chat = repository.getChat(chatId)
+                                            val autonomousCodeSession = showAtomCode || chat?.modelId == "atom-code"
                                             val projectInstructions = chat?.projectId
                                                 ?.let { repository.getProject(it)?.instructions }
                                                 .orEmpty()
@@ -1106,7 +1107,7 @@ private fun ChatScreen(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
                                                 taskPlan.systemInstructions,
-                                                AtomToolEngine.systemInstructions(),
+                                                AtomToolEngine.systemInstructions(autonomousWrites = autonomousCodeSession),
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
                                                 skillSelection?.instructions.orEmpty(),
                                                 buildCharacterInstructions(context),
@@ -1137,7 +1138,8 @@ private fun ChatScreen(
                                                 chatId = chatId,
                                                 allowWriteProposals = true,
                                                 allowBuildActions = BuildActionIntentPolicy.allowsBuildTools(value),
-                                                allowBuildDispatch = BuildActionIntentPolicy.allowsBuildDispatch(value)
+                                                allowBuildDispatch = BuildActionIntentPolicy.allowsBuildDispatch(value),
+                                                autoApplyReversibleWrites = autonomousCodeSession
                                             )
                                             val executorModel = requestModel
                                             val installedModelIds = models.filter { model ->

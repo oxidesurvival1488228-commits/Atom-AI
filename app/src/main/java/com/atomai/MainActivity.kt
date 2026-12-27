@@ -859,30 +859,53 @@ private fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (messages.isEmpty()) {
-                    Box(
+                    SingularityHomeScreen(
+                        modelReady = runtimeState.ready,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            SingularityBlackHole(
-                                modifier = Modifier.size(196.dp),
-                                active = runtimeState.generating
-                            )
-                            Spacer(Modifier.height(18.dp))
-                            Text(
-                                "За горизонтом — возможности",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "Идеи, проекты и решения — в одном интеллектуальном пространстве.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
+                        onOpenAssistant = {
+                            activeChatId = null
+                            showProjects = false
+                            showAtomCode = false
+                            showHistory = false
+                            showLibrary = false
+                            showSettings = false
+                            showModels = false
+                        },
+                        onOpenCode = {
+                            requestedModelId = "atom-code"
+                            val codeModel = models.firstOrNull { it.id == "atom-code" }
+                            val installedCode = File(context.filesDir, "models/atom-code.litertlm")
+                            if (codeModel != null && installedCode.isFile && installedCode.length() == 3433083824L) {
+                                selectedModel = codeModel
+                                showProjects = true
+                                showAtomCode = true
+                                showModels = false
+                            } else {
+                                showProjects = false
+                                showAtomCode = false
+                                showModels = true
+                            }
+                            showHistory = false
+                            showLibrary = false
+                            showSettings = false
+                        },
+                        onOpenProjects = {
+                            showProjects = true
+                            showAtomCode = false
+                            showHistory = false
+                            showLibrary = false
+                            showSettings = false
+                            showModels = false
+                        },
+                        onOpenHistory = {
+                            showHistory = true
+                            showProjects = false
+                            showAtomCode = false
+                            showLibrary = false
+                            showSettings = false
+                            showModels = false
                         }
-                    }
+                    )
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxWidth(),

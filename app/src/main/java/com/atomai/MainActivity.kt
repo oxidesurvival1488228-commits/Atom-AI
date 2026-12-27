@@ -337,12 +337,12 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
     val darkTheme = themeMode != "light"
     val colors = when (themeMode) {
         "light" -> lightColorScheme(
-            primary = Color(0xFFB84A32),
-            secondary = Color(0xFF665F52),
-            tertiary = Color(0xFF8D8A80),
+            primary = Color(0xFF9A6B32),
+            secondary = Color(0xFF6D6254),
+            tertiary = Color(0xFF8D8375),
             background = AtomDesignTokens.LightCanvas,
             surface = AtomDesignTokens.LightSurface,
-            surfaceVariant = Color(0xFFE8EFF7),
+            surfaceVariant = Color(0xFFECE5D9),
             outlineVariant = AtomDesignTokens.OutlineLight
         )
         "original" -> darkColorScheme(
@@ -360,7 +360,9 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
             tertiary = AtomDesignTokens.Violet,
             background = AtomDesignTokens.Night,
             surface = AtomDesignTokens.NightSurface,
-            surfaceVariant = Color(0xFF182437),
+            surfaceVariant = AtomDesignTokens.NightRaised,
+            primaryContainer = Color(0xFF2B2114),
+            onPrimaryContainer = Color(0xFFFFE3B5),
             outlineVariant = AtomDesignTokens.OutlineDark
         )
     }
@@ -508,12 +510,12 @@ private fun ChatScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.985f)
+                drawerContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.075f),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.64f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
                 ) {
                     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
@@ -934,9 +936,10 @@ private fun ChatScreen(
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).animateContentSize(),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (darkTheme) 0.96f else 0.98f),
-                    shadowElevation = 8.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (darkTheme) 0.78f else 0.96f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (darkTheme) 0.20f else 0.10f)),
+                    shadowElevation = 12.dp,
                     tonalElevation = 0.dp
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -1404,9 +1407,9 @@ private fun ChatScreen(
 private fun AtomAtmosphere(darkTheme: Boolean) {
     val transition = rememberInfiniteTransition(label = "atom-atmosphere")
     val drift by transition.animateFloat(initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(animation = tween(12000, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "atmosphere-drift")
-    val base = if (darkTheme) AtomDesignTokens.Night else AtomDesignTokens.LightCanvas
-    val blue = if (darkTheme) Color(0xFF6B392B) else Color(0xFFE9B7A3)
-    val violet = if (darkTheme) Color(0xFF51473A) else Color(0xFFD9D1C4)
+    val base = if (darkTheme) Color(0xFF050608) else AtomDesignTokens.LightCanvas
+    val blue = if (darkTheme) Color(0xFF9B642F) else Color(0xFFE6C9A3)
+    val violet = if (darkTheme) Color(0xFF5C4B37) else Color(0xFFD9D0C2)
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(base)
         val first = Offset(size.width * (0.12f + drift * 0.12f), size.height * 0.18f)

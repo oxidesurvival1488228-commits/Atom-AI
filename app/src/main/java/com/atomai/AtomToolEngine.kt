@@ -409,7 +409,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         if (!read.success) return read
         val first = JSONObject(read.content); val old = StringBuilder(first.optString("content")); var offset = first.optInt("next_offset_chars", -1)
         while (offset >= 0) { val next = readPhoneFile(JSONObject().put("uri", raw).put("offset_chars", offset).put("limit_chars", 120000)); if (!next.success) return next; val part = JSONObject(next.content); old.append(part.optString("content")); offset = part.optInt("next_offset_chars", -1) }
-        val content = args.optString("content)
+        val content = args.optString("content")
         if (content.isEmpty()) return failure("Пустая замена запрещена.")
         if (content.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Новое содержимое превышает 8 МБ.")
         val id = UUID.randomUUID().toString(); val name = first.optString("name", "phone-file")

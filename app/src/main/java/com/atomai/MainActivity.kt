@@ -1266,7 +1266,7 @@ private fun ChatScreen(
                                             } else if (codeAgents != null && taskCheckpoint?.stage == AgentTaskStage.STARTED) {
                                                 advanceTaskCheckpoint(AgentTaskStage.PLANNED)
                                             } else if (!architectBrief.isNullOrBlank()) {
-                                                runtime.reportStatus("Возобновляю Atom Executor с сохранённым заданием Architect…")
+                                                runtime.reportStatus("Возобновляю SINGULARITY Executor с сохранённым заданием Architect…")
                                             }
 
                                             val executorSystemPrompt = listOf(
@@ -1308,9 +1308,9 @@ private fun ChatScreen(
                                                     appSettings.temperature
                                                 ).isSuccess
                                                 if (!executorReady) {
-                                                    taskCheckpoint = taskCheckpoint?.fail("Не удалось подготовить Atom Executor.")
+                                                    taskCheckpoint = taskCheckpoint?.fail("Не удалось подготовить SINGULARITY Executor.")
                                                     persistTaskCheckpoint()
-                                                    runtime.reportError("Не удалось подготовить Atom Executor.")
+                                                    runtime.reportError("Не удалось подготовить SINGULARITY Executor.")
                                                     return@launch
                                                 }
                                             } else {
@@ -1322,7 +1322,7 @@ private fun ChatScreen(
                                                 prompt = buildString {
                                                     append(completePrompt)
                                                     if (!architectBrief.isNullOrBlank()) {
-                                                        append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ ATOM ARCHITECT:\n")
+                                                        append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ SINGULARITY ARCHITECT:\n")
                                                         append(architectBrief)
                                                     }
                                                 },
@@ -1747,7 +1747,7 @@ private fun buildCharacterInstructions(context: Context): String {
             else -> high
         }
     return """
-        Настройки характера Atom (соблюдай их в каждом ответе):
+        Настройки характера SINGULARITY (соблюдай их в каждом ответе):
         Стиль: $style.
         Дружелюбие: ${scale(level("friendliness", 55), "сдержанное и нейтральное", "доброжелательное", "очень тёплое и общительное")}.
         Энтузиазм: ${scale(level("enthusiasm", 65), "спокойный", "умеренно энергичный", "выраженно энергичный")}.

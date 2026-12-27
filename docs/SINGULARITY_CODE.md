@@ -125,6 +125,18 @@ A safety gate should explain the exact action and impact, offer a safer alternat
 - Never silently force-push or overwrite a conflicting remote update.
 - Keep user-visible diffs and task-to-commit traceability.
 
+## Initial branch implementation
+
+The first SINGULARITY branch changes now include:
+
+- A dedicated autonomous execution policy for the Code session.
+- Automatic application of ordinary reversible edit/create/restore proposals only in Code sessions; the existing review flow remains active in regular chat.
+- Reuse of the existing guarded file-write path, including project scoping, canonical path checks, conflict detection, timestamped backups, and atomic replacement.
+- SINGULARITY branding in the Android app label and Code navigation.
+- Android CI configured to run on both `main` and `singularity`.
+
+The Android build and test workflow is being used to validate these changes. The feature remains an initial foundation: no general-purpose terminal, remote durable agent runtime, or fully featured Git UI is claimed as complete.
+
 ## First implementation milestones
 
 1. **Foundation:** document the contract, map the current Atom Code implementation, and separate existing capabilities from missing ones.

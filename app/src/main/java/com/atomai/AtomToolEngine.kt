@@ -1,6 +1,8 @@
 package com.atomai
 
 import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.AtomicFile
 import com.atomai.data.AtomRepository
 import com.atomai.data.AttachmentEntity
@@ -96,7 +98,8 @@ data class AtomPendingEdit(
     val summary: String,
     val oldText: String,
     val newText: String,
-    val isNewFile: Boolean = false
+    val isNewFile: Boolean = false,
+    val targetUri: String? = null
 )
 
 /**
@@ -147,7 +150,8 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                     summary = item.optString("summary"),
                     oldText = item.optString("old_text"),
                     newText = item.optString("new_text"),
-                    isNewFile = item.optBoolean("is_new_file")
+                    isNewFile = item.optBoolean("is_new_file"),
+                    targetUri = item.optString("target_uri").takeIf { it.isNotBlank() }
                 )
             }
             val total = pendingEdits.values.sumOf {
@@ -182,7 +186,8 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 .put("summary", proposal.summary)
                 .put("old_text", proposal.oldText)
                 .put("new_text", proposal.newText)
-                .put("is_new_file", proposal.isNewFile))
+                .put("is_new_file", proposal.isNewFile)
+                .put("target_uri", proposal.targetUri ?: ""))
         }
         val bytes = JSONObject().put("version", 1).put("items", items)
             .toString().toByteArray(Charsets.UTF_8)
@@ -215,6 +220,9 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         try {
             when (call.name) {
                 "project.list_files" -> listFiles()
+                "phone.list_files" -> listPhoneFiles()
+                "phone.read_file" -> readPhoneFile(call.arguments)
+                "phone.propose_edit" -> applyProposalIfAutonomous(proposePhoneEdit(call.arguments))
                 "project.read_file" -> readFile(call.arguments)
                 "project.search_files" -> searchFiles(call.arguments.optString("query"))
                 "project.inspect_build" -> inspectBuild()
@@ -330,6 +338,84 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         )
     }
 
+    private fun selectedPhoneTree(): Uri? = runCatching {
+        appContext.getSharedPreferences("atom-download-access", Context.MODE_PRIVATE).getString("treeUri", null)?.let(Uri::parse)
+    }.getOrNull()
+
+    private fun isInsideGrantedPhoneTree(uri: Uri, tree: Uri): Boolean = runCatching {
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
+        DocumentsContract.isChildDocument(appContext.contentResolver, root, uri) || DocumentsContract.getDocumentId(uri) == rootId
+    }.getOrDefault(false)
+
+    private fun listPhoneFiles(): AtomToolResult {
+        val tree = selectedPhoneTree() ?: return failure("Папка телефона не подключена. Выберите Download/Загрузки в SINGULARITY Code.")
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val queue = ArrayDeque<Pair<String, Int>>()
+        queue.add(rootId to 0)
+        val rows = JSONArray()
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_PHONE_DOCUMENTS) {
+            val (parentId, depth) = queue.removeFirst()
+            if (depth > MAX_PHONE_DEPTH) continue
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            val projection = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE)
+            appContext.contentResolver.query(children, projection, null, null, null)?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                while (cursor.moveToNext() && visited < MAX_PHONE_DOCUMENTS) {
+                    val id = cursor.getString(idCol) ?: continue
+                    val name = cursor.getString(nameCol) ?: "Без имени"
+                    val mime = cursor.getString(mimeCol) ?: "application/octet-stream"
+                    val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                    visited++
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) queue.add(id to depth + 1)
+                    else if (isTextFile(name, mime)) rows.put(JSONObject().put("name", name).put("mime_type", mime).put("size_bytes", size).put("uri", uri.toString()))
+                }
+            }
+        }
+        return success(JSONObject().put("root_uri", tree.toString()).put("file_count", rows.length()).put("truncated", queue.isNotEmpty()).put("files", rows).toString())
+    }
+
+    private fun readPhoneFile(args: JSONObject): AtomToolResult {
+        val raw = args.optString("uri").trim()
+        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return failure("Некорректный URI файла.")
+        val tree = selectedPhoneTree() ?: return failure("Доступ к папке телефона отозван или не настроен.")
+        if (!isInsideGrantedPhoneTree(uri, tree)) return failure("Отказано: файл находится за пределами выбранной папки.")
+        val name = appContext.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else "" }.orEmpty()
+        val mime = appContext.contentResolver.getType(uri).orEmpty()
+        if (!isTextFile(name, mime)) return failure("Разрешено читать только поддерживаемые текстовые файлы.")
+        val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
+            val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
+            while (true) { val n = input.read(buffer); if (n < 0) break; require(out.size() + n <= maxReadBytes) { "Файл превышает лимит безопасного чтения 8 МБ." }; out.write(buffer, 0, n) }
+            out.toByteArray()
+        } ?: return failure("Не удалось открыть файл.")
+        val text = bytes.toString(Charsets.UTF_8)
+        val offset = args.optInt("offset_chars", 0).coerceIn(0, text.length)
+        val end = minOf(text.length, offset + args.optInt("limit_chars", 120000).coerceIn(1, 120000))
+        return success(JSONObject().put("name", name).put("uri", uri.toString()).put("total_characters", text.length).put("content", text.substring(offset, end)).put("has_more", end < text.length).put("next_offset_chars", if (end < text.length) end else JSONObject.NULL).toString())
+    }
+
+    private suspend fun proposePhoneEdit(args: JSONObject): AtomToolResult {
+        if (!allowWriteProposals) return failure("Запись в файлы телефона доступна только исполнителю.")
+        val raw = args.optString("uri").trim()
+        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return failure("Некорректный URI.")
+        val tree = selectedPhoneTree() ?: return failure("Доступ к папке телефона отозван или не настроен.")
+        if (!isInsideGrantedPhoneTree(uri, tree)) return failure("Отказано: целевой файл находится за пределами выбранной папки.")
+        val read = readPhoneFile(JSONObject().put("uri", raw).put("limit_chars", 120000))
+        if (!read.success) return read
+        val first = JSONObject(read.content); val old = StringBuilder(first.optString("content")); var offset = first.optInt("next_offset_chars", -1)
+        while (offset >= 0) { val next = readPhoneFile(JSONObject().put("uri", raw).put("offset_chars", offset).put("limit_chars", 120000)); if (!next.success) return next; val part = JSONObject(next.content); old.append(part.optString("content")); offset = part.optInt("next_offset_chars", -1) }
+        val content = args.optString("content)
+        if (content.isEmpty()) return failure("Пустая замена запрещена.")
+        if (content.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Новое содержимое превышает 8 МБ.")
+        val id = UUID.randomUUID().toString(); val name = first.optString("name", "phone-file")
+        stagePendingEdit(AtomPendingEdit(id, "phone:$raw", name, args.optString("summary").take(300).ifBlank { "Изменить файл $name" }, old.toString(), content, targetUri = raw))
+        return success(JSONObject().put("status", "awaiting_user_approval").put("proposal_id", id).put("file", name).put("target_uri", raw).put("summary", pendingEdits.getValue(id).summary).toString())
+    }
     private suspend fun readFile(arguments: JSONObject): AtomToolResult {
         val fileId = arguments.optString("file_id").trim()
         if (fileId.isBlank()) return failure("Укажите file_id из результата project.list_files.")
@@ -481,6 +567,28 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
     suspend fun applyPendingEdit(proposalId: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val proposal = pendingEdits[proposalId] ?: error("Предложение уже обработано или не найдено.")
+            if (proposal.targetUri != null) {
+                val uri = Uri.parse(proposal.targetUri)
+                val tree = selectedPhoneTree() ?: error("Доступ к папке телефона отозван.")
+                if (!isInsideGrantedPhoneTree(uri, tree)) error("Целевой URI больше не находится в разрешённой папке.")
+                val current = readPhoneFile(JSONObject().put("uri", uri.toString()).put("limit_chars", 120000))
+                if (!current.success) error(current.content)
+                val currentJson = JSONObject(current.content); val currentText = StringBuilder(currentJson.optString("content")); var offset = currentJson.optInt("next_offset_chars", -1)
+                while (offset >= 0) { val part = readPhoneFile(JSONObject().put("uri", uri.toString()).put("offset_chars", offset).put("limit_chars", 120000)); if (!part.success) error(part.content); val chunk = JSONObject(part.content); currentText.append(chunk.optString("content")); offset = chunk.optInt("next_offset_chars", -1) }
+                if (sha256(currentText.toString()) != sha256(proposal.oldText)) error("Файл телефона изменился после подготовки Diff. Создайте новое предложение.")
+                val backupName = proposal.fileName + "." + System.currentTimeMillis() + ".atom-backup"
+                val documentId = DocumentsContract.getDocumentId(uri)
+                val parentId = documentId.substringBeforeLast("/", DocumentsContract.getTreeDocumentId(tree))
+                val parentUri = DocumentsContract.buildDocumentUriUsingTree(tree, parentId)
+                val backupUri = DocumentsContract.createDocument(appContext.contentResolver, parentUri, "text/plain", backupName) ?: error("Не удалось создать резервную копию рядом с исходным файлом.")
+                try {
+                    appContext.contentResolver.openOutputStream(backupUri, "wt")?.use { it.write(proposal.oldText.toByteArray(Charsets.UTF_8)) } ?: error("Не удалось записать резервную копию.")
+                    try { appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(proposal.newText.toByteArray(Charsets.UTF_8)) } ?: error("Не удалось записать целевой файл.") }
+                    catch (writeError: Exception) { runCatching { appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(proposal.oldText.toByteArray(Charsets.UTF_8)) } }.onFailure { writeError.addSuppressed(it) }; throw writeError }
+                } catch (error: Exception) { runCatching { DocumentsContract.deleteDocument(appContext.contentResolver, backupUri) }; throw error }
+                synchronized(this@AtomToolEngine) { val removed = pendingEdits.remove(proposalId); try { persistPendingEdits() } catch (error: Exception) { if (removed != null) pendingEdits[proposalId] = removed; throw error } }
+                return@withContext "Файл телефона " + proposal.fileName + " изменён после подтверждения. Резервная копия: " + backupName
+            }
             if (projectId.isNullOrBlank()) error("Активный проект изменился; предложение отклонено.")
             val root = File(appContext.filesDir, "projects/" + projectId).canonicalFile
             val target = if (proposal.isNewFile) {
@@ -651,6 +759,8 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
 
     companion object {
         private const val MAX_PENDING_EDITS = 20
+        private const val MAX_PHONE_DOCUMENTS = 5000
+        private const val MAX_PHONE_DEPTH = 12
         private const val MAX_PENDING_BYTES = 24L * 1024L * 1024L
 
         fun systemInstructions(autonomousWrites: Boolean = false): String {
@@ -672,6 +782,9 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 ATOM TOOL ENGINE
                 You may inspect imported files and the active project. Tools are scoped to the current chat/project:
                 - project.list_files: arguments {}. Lists files attached to this chat and active project, with file_id values.
+                - phone.list_files: arguments {}. Recursively lists supported text files inside the exact folder tree granted by the user, including Download/Downloads. Returns URIs; maximum 5,000 documents per call.
+                - phone.read_file: arguments {"uri":"content://...","offset_chars":0,"limit_chars":120000}. Reads supported text from a URI returned by phone.list_files in chunks; every operation is checked against the granted tree.
+                - phone.propose_edit: arguments {"uri":"content://...","summary":"...","content":"complete replacement text"}. Prepares a full replacement for a file inside the granted tree. The app revalidates the target, detects conflicts, creates a sibling backup, and applies only after review/approval or configured autonomous reversible-write policy.
                 - project.read_file: arguments {"file_id":"...","offset_chars":0,"limit_chars":120000}; reads a supported text file (maximum 8 MB) in chunks up to 120,000 characters. offset_chars and limit_chars are optional; when has_more is true, continue with next_offset_chars. The result includes total_characters and an explicit truncation flag.
                 - project.search_files: arguments {"query":"..."}; searches supported text files.
                  For large files, never assume one read_file result contains the entire file. Follow next_offset_chars until has_more is false when full content is required; avoid reading irrelevant chunks.

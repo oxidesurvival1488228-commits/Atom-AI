@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [main]
+    branches: [main, singularity]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -14,7 +14,7 @@ on:
         type: boolean
 
 concurrency:
-  group: android-build-main
+  group: android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

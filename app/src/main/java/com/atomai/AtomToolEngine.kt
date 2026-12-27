@@ -1,6 +1,7 @@
 package com.atomai
 
 import android.content.Context
+import android.os.Build
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.AtomicFile
@@ -345,7 +346,9 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
     private fun isInsideGrantedPhoneTree(uri: Uri, tree: Uri): Boolean = runCatching {
         val rootId = DocumentsContract.getTreeDocumentId(tree)
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
-        DocumentsContract.isChildDocument(appContext.contentResolver, root, uri) || DocumentsContract.getDocumentId(uri) == rootId
+        DocumentsContract.getDocumentId(uri) == rootId ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                DocumentsContract.isChildDocument(appContext.contentResolver, root, uri))
     }.getOrDefault(false)
 
     private fun listPhoneFiles(): AtomToolResult {

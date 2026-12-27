@@ -7,6 +7,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class PendingAttachment(
     val displayName: String,
@@ -30,9 +32,23 @@ suspend fun copyChatAttachment(context: Context, uri: Uri): PendingAttachment =
         val safeName = displayName.replace(Regex("[^A-Za-z0-9._ -]"), "_")
         val directory = File(context.filesDir, "chat-attachments").apply { mkdirs() }
         val destination = File(directory, "${UUID.randomUUID()}_$safeName")
-        resolver.openInputStream(uri)?.use { input ->
-            destination.outputStream().use { output -> input.copyTo(output) }
-        } ?: error("Не удалось открыть выбранный файл")
+        try {
+            resolver.openInputStream(uri)?.use { input ->
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                    output.flush()
+                }
+            } ?: error("Не удалось открыть выбранный файл")
+        } catch (error: Throwable) {
+            destination.delete()
+            throw error
+        }
         PendingAttachment(
             displayName = displayName,
             mimeType = resolver.getType(uri) ?: "application/octet-stream",

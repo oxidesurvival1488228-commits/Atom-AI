@@ -1380,6 +1380,11 @@ private fun ChatScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(nextPendingEdit.fileName, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (nextPendingEdit.targetUri != null) "Место: выбранная папка телефона (SAF)" else "Место: рабочее пространство проекта",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     Text(nextPendingEdit.summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Предпросмотр изменений:", fontWeight = FontWeight.Medium)
                     Text(createLineDiff(nextPendingEdit.oldText, nextPendingEdit.newText),
@@ -1387,8 +1392,14 @@ private fun ChatScreen(
                     Text("При подтверждении будет применено полное содержимое файла, а не только показанные строки.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
-                    Text(if (nextPendingEdit.isNewFile) "Файл и необходимые папки будут созданы только после подтверждения." else "Исходная версия будет сохранена в .atom-backups.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when {
+                            nextPendingEdit.targetUri != null -> "Перед записью будет создана резервная копия рядом с исходным файлом в выбранной папке телефона."
+                            nextPendingEdit.isNewFile -> "Файл и необходимые папки будут созданы только после подтверждения."
+                            else -> "Исходная версия будет сохранена в .atom-backups."
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {

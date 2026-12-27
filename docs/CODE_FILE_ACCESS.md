@@ -17,7 +17,7 @@ SINGULARITY Code must let the user attach many files and images to a coding task
 1. Attach files — multi-select documents and images from the system picker; support repeated attachment batches; show type, size, thumbnail, and import state.
 2. Attach a folder — allow the user to select a project folder or Downloads tree; show exactly which root has been granted.
 3. Persistent scoped access — call takePersistableUriPermission for the granted flags; restore URI permissions on restart; handle revoked/missing providers without crashing.
-4. Agent file tools — provide list/read/search/create/patch/move/delete operations over explicitly granted roots only. Resolve tree/document IDs with DocumentsContract; never treat a display path as an authorization boundary.
+4. Agent file tools — current SAF agent tools provide recursive text-file listing, chunked reads, and full-file replacement proposals inside the explicitly granted tree. Listing is bounded to 5,000 document entries and depth 12 per call, and reports truncation. File deletion, move, rename, and arbitrary binary mutation are intentionally not exposed to the model.
 5. Review before write — show target file, unified diff, and backup policy. Reversible edits may be applied under the user's configured autonomy mode; destructive operations (delete, overwrite large sets, move/rename trees) require explicit confirmation.
 6. Audit and cancellation — append operation journal entries with timestamps, target URI, action, result, and error; expose stop/cancel; never report success before the provider confirms the write.
 7. Large payload handling — stream file I/O on Dispatchers.IO; do not read large files fully into RAM; chunk text extraction; generate image thumbnails at display resolution; preserve original content for supported vision routes.
@@ -33,7 +33,7 @@ SINGULARITY Code must let the user attach many files and images to a coding task
 
 ## Current implementation boundary
 
-The user-operated Downloads browser/editor exists, but autonomous agent operations against arbitrary SAF tree URIs are not fully wired yet. Until that integration is complete and tested, the product must not claim that the Code agent can independently modify files in Downloads.
+The Code agent now has SAF-scoped phone tools for listing supported text files, reading them in chunks, and proposing full-file replacements. Every target URI is checked against the exact persisted tree grant. Applying a replacement re-reads the source and checks its SHA-256 to detect conflicts, creates a timestamped backup in the selected tree root, then writes the target; a failed write attempts rollback. Autonomous mode may apply this reversible operation under its configured policy; review mode keeps the proposal pending. The implementation is committed but still requires a successful CI build and device-level validation with the Android document provider. The listing limit is 5,000 entries per call and depth 12; this is a safety bound, not an unlimited filesystem crawl.
 
 ## Acceptance checks
 
@@ -41,7 +41,7 @@ The user-operated Downloads browser/editor exists, but autonomous agent operatio
 - Import repeated batches without filename collisions or silent overwrites.
 - Grant Downloads access, restart the app, and verify the grant is still usable.
 - Revoke access in Settings/Android and verify graceful recovery.
-- Read a selected source file through the agent, propose a patch, review the diff, apply it, and verify exact saved bytes.
+- Read a selected source file through the agent, propose a replacement, review the diff, apply it, verify exact saved bytes, and confirm a timestamped backup appears in the selected tree root.
 - Attempt to address a sibling folder outside the granted tree; operation must be rejected.
 - Cancel a long import or agent task and verify no false success is recorded.
 - Exercise a file larger than available memory budget; processing must stream or return a clear size/provider error rather than crash.

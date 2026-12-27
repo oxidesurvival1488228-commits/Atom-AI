@@ -556,7 +556,7 @@ fun SettingsScreen(
     ) {
         AtomPageHeader(
             title = "Настройки",
-            subtitle = "Настройте Atom под свой рабочий процесс"
+            subtitle = "Персональная конфигурация SINGULARITY"
         )
         AtomPanel(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -618,15 +618,15 @@ fun SettingsScreen(
                         AtomPanel(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AtomSectionTitle("О приложении")
-                                Text("Atom AI", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                                Text("Локальный AI-помощник с проектами, файлами, памятью, инструментами и облачными сборками.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("SINGULARITY", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
+                                Text("Персональная интеллектуальная система с проектами, памятью, инструментами и средой разработки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                     "Поведение" -> {
                         AtomPanel(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AtomSectionTitle("Характер Atom")
+                                AtomSectionTitle("Характер ассистента")
                                 Text("Изменения сохраняются автоматически и применяются к следующим ответам.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text("Стиль и тон", style = MaterialTheme.typography.titleSmall)

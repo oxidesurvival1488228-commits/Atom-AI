@@ -92,11 +92,11 @@ fun ProjectsScreen(
                         modifier = Modifier.fillMaxWidth().animateContentSize(),
                         shape = AtomDesignTokens.cardShape,
                         colors = androidx.compose.material3.CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.66f)
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                         )
                     ) {
                         Column(Modifier.padding(18.dp)) {
@@ -208,7 +208,7 @@ private fun ProjectWorkspaceScreen(
             subtitle = project.description.ifBlank { "Рабочее пространство проекта" }
         )
         Spacer(Modifier.height(14.dp))
-        Text("Инструкции проекта", style = MaterialTheme.typography.titleMedium)
+        AtomSectionTitle("Инструкции проекта")
         OutlinedTextField(
             value = instructions,
             onValueChange = { instructions = it },
@@ -222,7 +222,7 @@ private fun ProjectWorkspaceScreen(
         }) { Text("Сохранить инструкции") }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Файлы проекта", style = MaterialTheme.typography.titleMedium)
+            AtomSectionTitle("Файлы проекта")
             TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("＋ Добавить") }
         }
         if (files.isEmpty()) {
@@ -254,7 +254,7 @@ private fun ProjectWorkspaceScreen(
 
         if (memory != null) {
             Spacer(Modifier.height(12.dp))
-            Text("Память проекта", style = MaterialTheme.typography.titleMedium)
+            AtomSectionTitle("Память проекта")
             OutlinedTextField(
                 value = memoryDraft,
                 onValueChange = { memoryDraft = it },

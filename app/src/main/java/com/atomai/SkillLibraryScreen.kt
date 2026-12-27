@@ -76,7 +76,7 @@ fun SkillLibraryScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         AtomPageHeader(
-            title = "Навыки Atom Code",
+            title = "Навыки SINGULARITY Code",
             subtitle = "Полный каталог подключённых источников и Agent Skills.",
             action = {
                 TextButton(onClick = { refreshKey++ }, enabled = !loading) {

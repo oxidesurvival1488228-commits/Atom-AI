@@ -48,16 +48,19 @@ The animation is procedural Compose Canvas artwork, not a downloaded video. Keep
 ## Current implementation scope
 
 Implemented in this branch:
-- SINGULARITY black/gold design tokens and rounded surface language.
-- Dark theme as the first-launch default, while retaining the existing light theme option.
+- SINGULARITY black/gold design tokens, rounded glass surfaces, and updated shared page headers.
+- Dark event-horizon theme as the first-launch default, while retaining the existing light theme option.
 - Procedural animated black-hole launch sequence, approximately 2.6 seconds, tap-to-skip, then a short fade.
-- Shared black-hole visual for the empty chat state and assistant avatar.
-- More translucent app bar, drawer, and message composer surfaces.
+- Shared black-hole visual for the home dashboard, empty chat state, assistant avatar, and first-run initialization.
+- New home dashboard with direct entry points to Assistant, Code, Projects, and History.
+- Updated visual treatment for project cards, project workspaces, chat history, file library, settings, model management, and skill catalog.
+- SINGULARITY-branded model identities and in-app copy, without exposing provider/model names in the primary navigation.
+- Replaced the previous purple/cyan launcher artwork with a black-and-gold event-horizon icon.
 
 Still required for the complete redesign:
-- Dedicated visual layouts for chat, projects, Code workspace, settings, model setup, history, and file library.
-- A consistent component library for glass panels, icon buttons, status chips, dialogs, and navigation.
+- A deeper bespoke Code workspace layout with mobile file navigation, diff review, terminal/runner state, and agent activity.
+- A consistent component library for icon buttons, status chips, dialogs, navigation, and rich empty/loading/error states.
 - Accessibility/reduced-motion verification and device-level visual tuning on Android.
-- Final wordmark/logo asset and high-quality shader/3D treatment if device performance allows.
+- Final wordmark/logo asset and optional shader/3D treatment if device performance allows.
 
 The existing app functionality must remain intact while each screen is migrated. Do not claim the full redesign is complete until all primary screens have been migrated and verified on a real device.

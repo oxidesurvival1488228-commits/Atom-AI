@@ -7,7 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -93,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import com.atomai.data.AtomDatabaseProvider
 import com.atomai.data.AtomRepository
@@ -164,8 +167,8 @@ class MainActivity : ComponentActivity() {
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
         val preferences = getSharedPreferences("atom-ai-ui", MODE_PRIVATE)
-        val savedThemeMode = preferences.getString("themeMode", "light") ?: "light"
-        val initialThemeMode = if (savedThemeMode == "black") "light" else savedThemeMode
+        val savedThemeMode = preferences.getString("themeMode", "singularity") ?: "singularity"
+        val initialThemeMode = if (savedThemeMode == "black") "singularity" else savedThemeMode
         val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
         val initialSetupComplete = preferences.getBoolean("initialModelSetupComplete", false)
         setContent { AtomAiApp(models, repository, initialThemeMode, initialModelId, initialSetupComplete) }
@@ -325,6 +328,11 @@ private suspend fun summarizeChatForContinuation(
 private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initialThemeMode: String, initialModelId: String, initialSetupComplete: Boolean) {
     val context = LocalContext.current
     var themeMode by remember { mutableStateOf(initialThemeMode) }
+    var showIntro by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(2650)
+        showIntro = false
+    }
     var visualizationsEnabled by remember { mutableStateOf(context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).getBoolean("visualizationsEnabled", true)) }
     val darkTheme = themeMode != "light"
     val colors = when (themeMode) {
@@ -388,6 +396,12 @@ private fun AtomAiApp(models: List<AtomModel>, repository: AtomRepository, initi
                         .edit().putString("themeMode", mode).apply()
                 }
             )
+                AnimatedVisibility(
+                    visible = showIntro,
+                    exit = fadeOut(animationSpec = tween(420))
+                ) {
+                    SingularityIntro(onFinished = { showIntro = false })
+                }
             }
         }
     }
@@ -640,8 +654,8 @@ private fun ChatScreen(
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.97f),
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.70f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.primary
@@ -848,19 +862,19 @@ private fun ChatScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            LiquidAtom(
-                                modifier = Modifier.size(168.dp),
-                                darkTheme = darkTheme
+                            SingularityBlackHole(
+                                modifier = Modifier.size(196.dp),
+                                active = runtimeState.generating
                             )
                             Spacer(Modifier.height(18.dp))
                             Text(
-                                "Что создаём сегодня?",
+                                "За горизонтом — возможности",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                selectedModel?.description ?: "Выберите модель, чтобы начать.",
+                                "Идеи, проекты и решения — в одном интеллектуальном пространстве.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -1517,7 +1531,7 @@ private fun ChatBubble(
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        if (message.fromUser) "ВЫ" else "ATOM",
+                        if (message.fromUser) "ВЫ" else "SINGULARITY",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (message.fromUser) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.tertiary,

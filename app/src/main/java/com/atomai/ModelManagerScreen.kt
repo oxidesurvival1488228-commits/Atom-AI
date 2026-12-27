@@ -70,7 +70,7 @@ data class ModelArtifact(
 private val modelArtifacts = listOf(
     ModelArtifact(
         id = "atom-mini",
-        title = "Atom Mini",
+        title = "SINGULARITY Core",
         baseModel = "Qwen2.5-1.5B-Instruct",
         fileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
         downloadUrl = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
@@ -92,7 +92,7 @@ private val modelArtifacts = listOf(
     ),
     ModelArtifact(
         id = "atom-max-4",
-        title = "Atom Max 4.0",
+        title = "SINGULARITY Vision",
         baseModel = "Gemma 4 E4B",
         fileName = "gemma-4-E4B-it.litertlm",
         downloadUrl = "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm",
@@ -151,10 +151,11 @@ fun ModelManagerScreen(
         if (firstRun) {
             AtomPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("НАСТРОЙКА SINGULARITY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
-                    Text("Сначала выберем интеллект.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    SingularityBlackHole(Modifier.size(116.dp), active = true)
+                    Text("SINGULARITY  /  INITIALIZATION", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
+                    Text("Выберите интеллект системы.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Выберите локальную модель. SINGULARITY загрузит её на устройство, проверит целостность и только после этого откроет рабочее пространство.",
+                        "Выберите вычислительное ядро. SINGULARITY загрузит его на устройство, проверит целостность и только после этого откроет рабочее пространство.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -189,7 +190,13 @@ fun ModelManagerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(artifact.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text(artifact.baseModel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (artifact.supportsImages) "Локальное ядро · обработка изображений"
+                                else if (artifact.id == "atom-code") "Локальное ядро · программирование"
+                                else "Локальное универсальное ядро",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         if (installed) {
                             Text("УСТАНОВЛЕНА", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)

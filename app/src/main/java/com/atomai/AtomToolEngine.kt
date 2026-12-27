@@ -587,7 +587,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                     catch (writeError: Exception) { runCatching { appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(proposal.oldText.toByteArray(Charsets.UTF_8)) } }.onFailure { writeError.addSuppressed(it) }; throw writeError }
                 } catch (error: Exception) { runCatching { DocumentsContract.deleteDocument(appContext.contentResolver, backupUri) }; throw error }
                 synchronized(this@AtomToolEngine) { val removed = pendingEdits.remove(proposalId); try { persistPendingEdits() } catch (error: Exception) { if (removed != null) pendingEdits[proposalId] = removed; throw error } }
-                return@withContext "Файл телефона " + proposal.fileName + " изменён после подтверждения. Резервная копия: " + backupName
+                return@runCatching "Файл телефона " + proposal.fileName + " изменён после подтверждения. Резервная копия: " + backupName
             }
             if (projectId.isNullOrBlank()) error("Активный проект изменился; предложение отклонено.")
             val root = File(appContext.filesDir, "projects/" + projectId).canonicalFile

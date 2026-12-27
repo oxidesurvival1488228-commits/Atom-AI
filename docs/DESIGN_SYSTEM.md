@@ -56,6 +56,7 @@ Implemented in this branch:
 - Updated visual treatment for project cards, project workspaces, chat history, file library, settings, model management, and skill catalog.
 - SINGULARITY-branded model identities and in-app copy, without exposing provider/model names in the primary navigation.
 - Replaced the previous purple/cyan launcher artwork with a black-and-gold event-horizon icon.
+- Added the animated event-horizon mark to the navigation drawer and aligned the model catalog with the SINGULARITY product identity.
 
 Still required for the complete redesign:
 - A deeper bespoke Code workspace layout with mobile file navigation, diff review, terminal/runner state, and agent activity.

@@ -388,23 +388,52 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         return success(JSONObject().put("root_uri", tree.toString()).put("file_count", rows.length()).put("truncated", truncated || queue.isNotEmpty()).put("files", rows).toString())
     }
 
+    private fun readPhoneFileSnapshot(uri: Uri, tree: Uri): Pair<String, String> {
+        require(isInsideGrantedPhoneTree(uri, tree)) { "Отказано: файл находится за пределами выбранной папки." }
+        val name = appContext.contentResolver.query(
+            uri,
+            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { if (it.moveToFirst()) it.getString(0) else "" }.orEmpty()
+        val mime = appContext.contentResolver.getType(uri).orEmpty()
+        require(isTextFile(name, mime)) { "Разрешено читать только поддерживаемые текстовые файлы." }
+        val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(out.size() + count <= maxReadBytes) {
+                    "Файл превышает лимит безопасного чтения 8 МБ."
+                }
+                out.write(buffer, 0, count)
+            }
+            out.toByteArray()
+        } ?: error("Не удалось открыть файл.")
+        return name to bytes.toString(Charsets.UTF_8)
+    }
+
     private fun readPhoneFile(args: JSONObject): AtomToolResult {
         val raw = args.optString("uri").trim()
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return failure("Некорректный URI файла.")
         val tree = selectedPhoneTree() ?: return failure("Доступ к папке телефона отозван или не настроен.")
-        if (!isInsideGrantedPhoneTree(uri, tree)) return failure("Отказано: файл находится за пределами выбранной папки.")
-        val name = appContext.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else "" }.orEmpty()
-        val mime = appContext.contentResolver.getType(uri).orEmpty()
-        if (!isTextFile(name, mime)) return failure("Разрешено читать только поддерживаемые текстовые файлы.")
-        val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
-            val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)
-            while (true) { val n = input.read(buffer); if (n < 0) break; require(out.size() + n <= maxReadBytes) { "Файл превышает лимит безопасного чтения 8 МБ." }; out.write(buffer, 0, n) }
-            out.toByteArray()
-        } ?: return failure("Не удалось открыть файл.")
-        val text = bytes.toString(Charsets.UTF_8)
+        val (name, text) = runCatching { readPhoneFileSnapshot(uri, tree) }
+            .getOrElse { return failure(it.message ?: "Не удалось прочитать файл.") }
         val offset = args.optInt("offset_chars", 0).coerceIn(0, text.length)
         val end = minOf(text.length, offset + args.optInt("limit_chars", 120000).coerceIn(1, 120000))
-        return success(JSONObject().put("name", name).put("uri", uri.toString()).put("total_characters", text.length).put("content", text.substring(offset, end)).put("has_more", end < text.length).put("next_offset_chars", if (end < text.length) end else JSONObject.NULL).toString())
+        return success(
+            JSONObject()
+                .put("name", name)
+                .put("uri", uri.toString())
+                .put("total_characters", text.length)
+                .put("offset_chars", offset)
+                .put("content", text.substring(offset, end))
+                .put("has_more", end < text.length)
+                .put("next_offset_chars", if (end < text.length) end else JSONObject.NULL)
+                .toString()
+        )
     }
 
     private suspend fun proposePhoneEdit(args: JSONObject): AtomToolResult {
@@ -412,17 +441,32 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         val raw = args.optString("uri").trim()
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return failure("Некорректный URI.")
         val tree = selectedPhoneTree() ?: return failure("Доступ к папке телефона отозван или не настроен.")
-        if (!isInsideGrantedPhoneTree(uri, tree)) return failure("Отказано: целевой файл находится за пределами выбранной папки.")
-        val read = readPhoneFile(JSONObject().put("uri", raw).put("limit_chars", 120000))
-        if (!read.success) return read
-        val first = JSONObject(read.content); val old = StringBuilder(first.optString("content")); var offset = first.optInt("next_offset_chars", -1)
-        while (offset >= 0) { val next = readPhoneFile(JSONObject().put("uri", raw).put("offset_chars", offset).put("limit_chars", 120000)); if (!next.success) return next; val part = JSONObject(next.content); old.append(part.optString("content")); offset = part.optInt("next_offset_chars", -1) }
+        val (name, oldText) = runCatching { readPhoneFileSnapshot(uri, tree) }
+            .getOrElse { return failure(it.message ?: "Не удалось прочитать исходный файл.") }
         val content = args.optString("content")
         if (content.isEmpty()) return failure("Пустая замена запрещена.")
         if (content.toByteArray(Charsets.UTF_8).size > maxReadBytes) return failure("Новое содержимое превышает 8 МБ.")
-        val id = UUID.randomUUID().toString(); val name = first.optString("name", "phone-file")
-        stagePendingEdit(AtomPendingEdit(id, "phone:$raw", name, args.optString("summary").take(300).ifBlank { "Изменить файл $name" }, old.toString(), content, targetUri = raw))
-        return success(JSONObject().put("status", "awaiting_user_approval").put("proposal_id", id).put("file", name).put("target_uri", raw).put("summary", pendingEdits.getValue(id).summary).toString())
+        val id = UUID.randomUUID().toString()
+        stagePendingEdit(
+            AtomPendingEdit(
+                id,
+                "phone:$raw",
+                name.ifBlank { "phone-file" },
+                args.optString("summary").take(300).ifBlank { "Изменить файл $name" },
+                oldText,
+                content,
+                targetUri = raw
+            )
+        )
+        return success(
+            JSONObject()
+                .put("status", "awaiting_user_approval")
+                .put("proposal_id", id)
+                .put("file", name)
+                .put("target_uri", raw)
+                .put("summary", pendingEdits.getValue(id).summary)
+                .toString()
+        )
     }
     private suspend fun readFile(arguments: JSONObject): AtomToolResult {
         val fileId = arguments.optString("file_id").trim()

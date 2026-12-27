@@ -1025,6 +1025,24 @@ private fun ChatScreen(
                                 if (agentJob?.isActive == true) {
                                     TextButton(onClick = {
                                         reportAgentStatus("Останавливаю задачу…")
+                                        activeChatId?.let { chatId ->
+                                            val checkpoints = context.getSharedPreferences(
+                                                "atom-agent-task-checkpoints", Context.MODE_PRIVATE
+                                            )
+                                            val checkpoint = checkpoints.getString(chatId, null)
+                                                ?.let(AgentTaskCheckpoint::fromJson)
+                                            if (checkpoint != null &&
+                                                checkpoint.stage != AgentTaskStage.COMPLETED &&
+                                                checkpoint.stage != AgentTaskStage.FAILED
+                                            ) {
+                                                runCatching {
+                                                    checkpoints.edit().putString(
+                                                        chatId,
+                                                        checkpoint.fail("Остановлено пользователем").toJson()
+                                                    ).apply()
+                                                }
+                                            }
+                                        }
                                         agentJob?.cancel(CancellationException("Остановлено пользователем"))
                                     }) { Text("Остановить") }
                                 }
@@ -1445,11 +1463,13 @@ private fun ChatScreen(
                                                 onToolStatus = { status -> reportAgentStatus("SINGULARITY Executor: $status") }
                                             ).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
+                                                reportAgentStatus("Задача выполнена.")
                                                 taskCheckpoint = taskCheckpoint?.advance(AgentTaskStage.COMPLETED, architectBrief)
                                                 persistTaskCheckpoint()
                                             }.onFailure { error ->
                                                 taskCheckpoint = taskCheckpoint?.fail(error.message ?: "Ошибка генерации.")
                                                 persistTaskCheckpoint()
+                                                reportAgentStatus("Задача завершилась ошибкой.")
                                                 runtime.reportError(error.message ?: "Ошибка генерации.")
                                             }
                                             val stagedEdits = toolEngine.getPendingEdits()

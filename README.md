@@ -183,3 +183,11 @@ Not implemented yet: file deletion through the model, line-based patching, shell
 ## Building a requested APK
 
 Pushes with `[build-apk]` in the commit message run the debug APK assembly, publish `atom-ai-debug-apk`, and then attempt an Android emulator smoke test. Ordinary pushes continue to run unit tests and lint without assembling an APK.
+
+## SINGULARITY Code direction
+
+The product direction for this branch is **SINGULARITY Code**: an Android-first, autonomous software engineering workspace. Its approved autonomy mode is full task autonomy (mode 3): the agent plans and performs ordinary reversible work without asking for approval at every edit, while reporting progress and remaining interruptible. Irreversible or externally consequential actions remain protected by narrowly scoped safety gates.
+
+Architecture, execution lifecycle, mobile UX, runner isolation, Git workflow, and the distinction between existing capabilities and unfinished work are documented in [docs/SINGULARITY_CODE.md](docs/SINGULARITY_CODE.md).
+
+This document describes the target architecture; it does not claim that the autonomous runner or terminal is already implemented.

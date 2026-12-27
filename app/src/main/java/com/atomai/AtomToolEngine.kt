@@ -355,9 +355,13 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
         queue.add(rootId to 0)
         val rows = JSONArray()
         var visited = 0
+        var truncated = false
         while (queue.isNotEmpty() && visited < MAX_PHONE_DOCUMENTS) {
             val (parentId, depth) = queue.removeFirst()
-            if (depth > MAX_PHONE_DEPTH) continue
+            if (depth > MAX_PHONE_DEPTH) {
+                truncated = true
+                continue
+            }
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
             val projection = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE)
             appContext.contentResolver.query(children, projection, null, null, null)?.use { cursor ->
@@ -365,7 +369,11 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
                 val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-                while (cursor.moveToNext() && visited < MAX_PHONE_DOCUMENTS) {
+                while (cursor.moveToNext()) {
+                    if (visited >= MAX_PHONE_DOCUMENTS) {
+                        truncated = true
+                        break
+                    }
                     val id = cursor.getString(idCol) ?: continue
                     val name = cursor.getString(nameCol) ?: "Без имени"
                     val mime = cursor.getString(mimeCol) ?: "application/octet-stream"
@@ -377,7 +385,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 }
             }
         }
-        return success(JSONObject().put("root_uri", tree.toString()).put("file_count", rows.length()).put("truncated", queue.isNotEmpty()).put("files", rows).toString())
+        return success(JSONObject().put("root_uri", tree.toString()).put("file_count", rows.length()).put("truncated", truncated || queue.isNotEmpty()).put("files", rows).toString())
     }
 
     private fun readPhoneFile(args: JSONObject): AtomToolResult {
@@ -577,10 +585,9 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 while (offset >= 0) { val part = readPhoneFile(JSONObject().put("uri", uri.toString()).put("offset_chars", offset).put("limit_chars", 120000)); if (!part.success) error(part.content); val chunk = JSONObject(part.content); currentText.append(chunk.optString("content")); offset = chunk.optInt("next_offset_chars", -1) }
                 if (sha256(currentText.toString()) != sha256(proposal.oldText)) error("Файл телефона изменился после подготовки Diff. Создайте новое предложение.")
                 val backupName = proposal.fileName + "." + System.currentTimeMillis() + ".atom-backup"
-                val documentId = DocumentsContract.getDocumentId(uri)
-                val parentId = documentId.substringBeforeLast("/", DocumentsContract.getTreeDocumentId(tree))
-                val parentUri = DocumentsContract.buildDocumentUriUsingTree(tree, parentId)
-                val backupUri = DocumentsContract.createDocument(appContext.contentResolver, parentUri, "text/plain", backupName) ?: error("Не удалось создать резервную копию рядом с исходным файлом.")
+                val rootId = DocumentsContract.getTreeDocumentId(tree)
+                val rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
+                val backupUri = DocumentsContract.createDocument(appContext.contentResolver, rootUri, "text/plain", backupName) ?: error("Не удалось создать резервную копию в выбранной папке телефона.")
                 try {
                     appContext.contentResolver.openOutputStream(backupUri, "wt")?.use { it.write(proposal.oldText.toByteArray(Charsets.UTF_8)) } ?: error("Не удалось записать резервную копию.")
                     try { appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(proposal.newText.toByteArray(Charsets.UTF_8)) } ?: error("Не удалось записать целевой файл.") }
@@ -767,7 +774,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
             val writePolicy = if (autonomousWrites) {
                 """
                 AUTONOMOUS CODE MODE:
-                Apply ordinary reversible edits in the active project or inside the exact phone folder explicitly granted by the user. For phone files, use phone.propose_edit only; the application revalidates the SAF tree boundary, detects conflicts, creates a sibling backup, and reports status=applied only after a successful provider write. Never access any other phone folder. Never claim a change was applied unless the tool result confirms status=applied. Do not attempt file deletion; no model-facing delete tool exists.
+                Apply ordinary reversible edits in the active project or inside the exact phone folder explicitly granted by the user. For phone files, use phone.propose_edit only; the application revalidates the SAF tree boundary, detects conflicts, creates a backup in the selected folder root, and reports status=applied only after a successful provider write. Never access any other phone folder. Never claim a change was applied unless the tool result confirms status=applied. Do not attempt file deletion; no model-facing delete tool exists.
                 Stop at protected external actions such as production deployment, protected-branch pushes, force pushes, release publishing, secret access, paid provisioning, or commands outside the isolated workspace.
                 Keep changes small, inspect results, and verify the resulting files. The user can interrupt the task.
                 """.trimIndent()
@@ -783,7 +790,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
                 - project.list_files: arguments {}. Lists files attached to this chat and active project, with file_id values.
                 - phone.list_files: arguments {}. Recursively lists supported text files inside the exact folder tree granted by the user, including Download/Downloads. Returns URIs; maximum 5,000 documents per call.
                 - phone.read_file: arguments {"uri":"content://...","offset_chars":0,"limit_chars":120000}. Reads supported text from a URI returned by phone.list_files in chunks; every operation is checked against the granted tree.
-                - phone.propose_edit: arguments {"uri":"content://...","summary":"...","content":"complete replacement text"}. Prepares a full replacement for a file inside the granted tree. The app revalidates the target, detects conflicts, creates a sibling backup, and applies only after review/approval or configured autonomous reversible-write policy.
+                - phone.propose_edit: arguments {"uri":"content://...","summary":"...","content":"complete replacement text"}. Prepares a full replacement for a file inside the granted tree. The app revalidates the target, detects conflicts, creates a backup in the selected folder root, and applies only after review/approval or configured autonomous reversible-write policy.
                 - project.read_file: arguments {"file_id":"...","offset_chars":0,"limit_chars":120000}; reads a supported text file (maximum 8 MB) in chunks up to 120,000 characters. offset_chars and limit_chars are optional; when has_more is true, continue with next_offset_chars. The result includes total_characters and an explicit truncation flag.
                 - project.search_files: arguments {"query":"..."}; searches supported text files.
                  For large files, never assume one read_file result contains the entire file. Follow next_offset_chars until has_more is false when full content is required; avoid reading irrelevant chunks.

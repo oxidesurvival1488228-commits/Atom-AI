@@ -450,7 +450,6 @@ private fun ChatScreen(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
-            attachmentImportJob?.cancel()
             attachmentImportErrors.clear()
             attachmentImportJob = scope.launch {
                 try {
@@ -460,7 +459,7 @@ private fun ChatScreen(
                             pendingFiles.add(copyChatAttachment(context, uri))
                         } catch (error: CancellationException) {
                             throw error
-                        } catch (error: Throwable) {
+                        } catch (error: Exception) {
                             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Файл ${index + 1}"
                             attachmentImportErrors.add("$name: ${error.message ?: "не удалось прочитать"}")
                         }
@@ -1056,10 +1055,10 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = { attachmentPicker.launch(arrayOf("*/*")) }) {
+                            TextButton(enabled = attachmentImportJob?.isActive != true, onClick = { attachmentPicker.launch(arrayOf("*/*")) }) {
                                 Icon(Icons.Filled.AttachFile, contentDescription = "Прикрепить файл")
                             }
-                            TextButton(onClick = { attachmentPicker.launch(arrayOf("image/*")) }) {
+                            TextButton(enabled = attachmentImportJob?.isActive != true, onClick = { attachmentPicker.launch(arrayOf("image/*")) }) {
                                 Icon(Icons.Filled.Image, contentDescription = "Прикрепить изображение")
                             }
                             Text(

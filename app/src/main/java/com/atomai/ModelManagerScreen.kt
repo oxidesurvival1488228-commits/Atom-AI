@@ -81,7 +81,7 @@ private val modelArtifacts = listOf(
     ),
     ModelArtifact(
         id = "atom-code",
-        title = "Atom Code",
+        title = "SINGULARITY Code",
         baseModel = "Qwen2.5-Coder-3B-Instruct",
         fileName = "Qwen2.5_Coder_3B_It.litertlm",
         downloadUrl = "https://huggingface.co/litert-community/Qwen2.5-Coder-3B-Instruct/resolve/main/Qwen2.5_Coder_3B_It.litertlm",
@@ -151,10 +151,10 @@ fun ModelManagerScreen(
         if (firstRun) {
             AtomPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("НАСТРОЙКА ATOM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
+                    Text("НАСТРОЙКА SINGULARITY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
                     Text("Сначала выберем интеллект.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Выберите локальную модель. Atom скачает её на устройство, проверит целостность и только после этого откроет рабочее пространство.",
+                        "Выберите локальную модель. SINGULARITY загрузит её на устройство, проверит целостность и только после этого откроет рабочее пространство.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -173,7 +173,7 @@ fun ModelManagerScreen(
         } else {
             AtomPageHeader(title = "Модели", subtitle = "Локальные модели · загрузка, проверка и управление")
             Text(
-                "Модели хранятся на устройстве. Перед активацией Atom проверяет размер и SHA-256.",
+                "Модели хранятся на устройстве. Перед активацией SINGULARITY проверяет размер и SHA-256.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

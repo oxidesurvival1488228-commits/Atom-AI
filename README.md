@@ -22,6 +22,14 @@ SINGULARITY is an Android-first personal assistant. This branch is evolving the 
 - Optional user-granted access to one folder selected through Android Storage Access Framework (choose Downloads): browse files, create text files, edit supported source/config/text files, delete with confirmation, refresh, and revoke access from Settings. Access is limited to the selected folder tree; no broad storage permission is requested.
 - Third-party skill content is treated as untrusted reference material; it is never executed as code, and prompt-injection instructions inside skills are explicitly rejected.
 
+## SINGULARITY Code workflow
+
+- **Architect → Executor:** for Code sessions, an installed planning model can inspect the task and prepare a structured implementation brief; the selected Code model then executes against the actual project tools. If no separate Architect model is installed, Code uses a single-model plan-and-execute path.
+- **Autonomous execution:** ordinary reversible project edits can be applied automatically after path validation, conflict detection, and backup creation. Phone-folder edits use the same guarded flow and remain confined to the exact folder selected through Android's Storage Access Framework.
+- **Action journal:** recent agent status events are retained per chat and shown in the conversation. The user can stop an active run; the current checkpoint is marked interrupted so a later retry can resume from the saved Architect brief.
+- **Review and recovery:** staged edits remain visible in the existing proposal/review flow. Backups and restore proposals are available for supported project files. Irreversible actions are not silently performed.
+- **Attachment import:** multiple files are copied sequentially with progress, per-file error reporting, cancellation, and cleanup of a partially copied file. Successful imports remain attached if another file fails. Real capacity depends on free device storage, document-provider limits, and model context/vision support.
+
 ## Design skill catalog
 
 Atom's automatic SkillEngine routing now prioritizes three curated design-engineering sources for UI work:
@@ -48,7 +56,8 @@ The downloads are checked against the configured expected byte count and SHA-256
 - DOC and legacy XLS are not parsed yet. Unsupported binary formats remain stored locally and are shown as attachments.
 - CPU thread count is applied when LiteRT-LM runs on the CPU backend. The selected context length is passed to LiteRT-LM and also controls rollover budgeting, capped by each model's declared context window.
 - Visual answer rendering currently supports remote Markdown images and a simplified vertical preview for Mermaid flowchart nodes; full interactive charts, arbitrary Mermaid layouts, and interactive graph controls are not implemented yet.
-- The Downloads permission screen currently provides a user-operated file browser/editor. Automatic AI-initiated file operations (model tool-calling, safe patch review, and applying edits from chat) are not wired yet; Atom must not claim it changed a phone file until that execution layer is implemented.
+- SINGULARITY Code includes a sequential Architect → Executor workflow when the Code model and an additional installed planning model are available; otherwise it falls back to one-model execution. Task checkpoints are persisted per chat, and the in-chat agent journal records recent progress. The user can stop a running task; interrupted Code checkpoints are marked failed so the same task can resume from its saved plan.
+- The Downloads permission screen provides a user-operated file browser/editor and an optional AI file-access toolset scoped to the exact SAF folder tree the user grants. The agent can list and read supported text files and propose full-file replacements. Before phone-file writes, the app revalidates the folder boundary, checks for conflicts, creates and verifies a backup, then writes the target. No model-facing delete, move, or rename operation is exposed. Device/provider behavior and the 8 MB text-file limit still apply.
 - Pawn references are loaded as technical documentation/skill material. A pinned Pawn Community Compiler runs in an isolated GitHub Actions worker, and Android can transfer Pawn sources to a build branch and retrieve AMX/log artifacts.
 - There is no voice mode.
 - A GitHub Actions debug build completed successfully for source commit `0f17a933fd45a50d0cd93e20c1cb70dc2fb54c5f`; the `atom-ai-debug-apk` artifact (45.6 MB) is attached to [workflow run 50980635084](https://github.com/oxidesurvival1488228-commits/Atom-AI/actions/runs/50980635084).

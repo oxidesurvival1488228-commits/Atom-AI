@@ -142,9 +142,10 @@ The existing Android codebase already contains useful foundations:
 - Project file inspection and staged edit/create/restore proposals.
 - GitHub Actions-based cloud build dispatch and artifact retrieval.
 
-The current implementation is **not yet a fully autonomous coding agent**:
+The current implementation is **an initial autonomous Code foundation, not yet a fully autonomous coding agent**:
 
-- File changes currently require manual approval.
+- In Code sessions, ordinary reversible text-file edits, file creation, and backup restoration are automatically applied through the existing guarded write path. Regular chat still requires manual approval.
+- Applied changes retain path validation, active-project scoping, optimistic conflict checks, timestamped backups, and atomic replacement. The selected SAF mirror is synchronized only after checking the expected prior contents.
 - The model does not have a general-purpose terminal.
 - There is no durable remote agent coordinator or isolated general-purpose runner.
 - Git operations are incomplete.

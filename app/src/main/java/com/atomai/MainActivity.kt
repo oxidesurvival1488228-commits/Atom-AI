@@ -1233,7 +1233,7 @@ private fun ChatScreen(
                                                             prompt = completePrompt,
                                                             toolEngine = plannerToolEngine,
                                                             imagePaths = if (architectModel.supportsImages) availableImagePaths else emptyList(),
-                                                            onToolStatus = { status -> runtime.reportStatus("Atom Architect: $status") }
+                                                            onToolStatus = { status -> runtime.reportStatus("SINGULARITY Architect: $status") }
                                                         ).getOrNull()?.takeIf { it.isNotBlank() }
                                                     }
                                                 }
@@ -1303,7 +1303,7 @@ private fun ChatScreen(
                                                 },
                                                 toolEngine = toolEngine,
                                                 imagePaths = imagePaths,
-                                                onToolStatus = { status -> runtime.reportStatus("Atom Executor: $status") }
+                                                onToolStatus = { status -> runtime.reportStatus("SINGULARITY Executor: $status") }
                                             ).onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                                 taskCheckpoint = taskCheckpoint?.advance(AgentTaskStage.COMPLETED, architectBrief)
@@ -1442,7 +1442,7 @@ private fun RichAnswerContent(answer: String) {
         images.forEach { match ->
             AsyncImage(
                 model = match.groupValues[2],
-                contentDescription = match.groupValues[1].ifBlank { "Иллюстрация из ответа Atom" },
+                contentDescription = match.groupValues[1].ifBlank { "Иллюстрация из ответа SINGULARITY" },
                 modifier = Modifier.fillMaxWidth().height(190.dp),
                 contentScale = ContentScale.Fit
             )
@@ -1510,10 +1510,9 @@ private fun ChatBubble(
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    LiquidAtom(
+                    SingularityBlackHole(
                         modifier = Modifier.size(30.dp),
-                        darkTheme = darkTheme,
-                        isGenerating = message.id == "atom-streaming"
+                        active = message.id == "atom-streaming"
                     )
                 }
             }

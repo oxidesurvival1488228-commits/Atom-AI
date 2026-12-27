@@ -72,6 +72,7 @@ fun ProjectsScreen(
             defaultModelId = defaultModelId,
             onBack = { selectedProject = null },
             onOpenChat = onOpenChat,
+            showPhoneFolderAccess = screenTitle == "SINGULARITY Code",
             modifier = modifier
         )
         return
@@ -173,6 +174,7 @@ private fun ProjectWorkspaceScreen(
     defaultModelId: String,
     onBack: () -> Unit,
     onOpenChat: (String) -> Unit,
+    showPhoneFolderAccess: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -256,6 +258,19 @@ private fun ProjectWorkspaceScreen(
         if (importingFiles) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         importStatus?.let { status ->
             Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (showPhoneFolderAccess) {
+            AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AtomSectionTitle("Файлы телефона · Downloads")
+                    Text(
+                        "Подключите папку через системный выбор Android. Доступ останется ограниченным только выбранной папкой.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    DownloadsAccessSection()
+                }
+            }
         }
         if (files.isEmpty()) {
             Text("Файлы проекта появятся здесь.", style = MaterialTheme.typography.bodySmall)

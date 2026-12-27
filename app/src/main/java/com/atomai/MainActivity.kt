@@ -475,6 +475,27 @@ private fun ChatScreen(
         }
     }
     val runtimeState by runtime.state.collectAsState()
+    val storedSettings by repository.observeSettings().collectAsState(initial = null)
+    val appSettings = storedSettings ?: AppSettingsEntity()
+    val effectiveContextLength = ContextWindowPolicy.effectiveContextLength(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
+    LaunchedEffect(setupComplete, selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads, effectiveContextLength) {
+        if (setupComplete) {
+            selectedModel?.let { model ->
+                val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
+                runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages, appSettings.threads, effectiveContextLength)
+            }
+        }
+    }
+    var input by remember { mutableStateOf("") }
+    var showProjects by remember { mutableStateOf(false) }
+    var showAtomCode by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showModels by remember { mutableStateOf(!setupComplete) }
+    var showLauncherStudio by remember { mutableStateOf(false) }
+    var showSkillLibrary by remember { mutableStateOf(false) }
+    var activeChatId by remember { mutableStateOf<String?>(null) }
     val agentActionLog = remember { mutableStateListOf<String>() }
     LaunchedEffect(activeChatId) {
         agentActionLog.clear()
@@ -500,27 +521,6 @@ private fun ChatScreen(
                 .edit().putString(chatKey, agentActionLog.joinToString("\\n")).apply()
         }
     }
-    val storedSettings by repository.observeSettings().collectAsState(initial = null)
-    val appSettings = storedSettings ?: AppSettingsEntity()
-    val effectiveContextLength = ContextWindowPolicy.effectiveContextLength(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
-    LaunchedEffect(setupComplete, selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads, effectiveContextLength) {
-        if (setupComplete) {
-            selectedModel?.let { model ->
-                val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
-                runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages, appSettings.threads, effectiveContextLength)
-            }
-        }
-    }
-    var input by remember { mutableStateOf("") }
-    var showProjects by remember { mutableStateOf(false) }
-    var showAtomCode by remember { mutableStateOf(false) }
-    var showHistory by remember { mutableStateOf(false) }
-    var showLibrary by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showModels by remember { mutableStateOf(!setupComplete) }
-    var showLauncherStudio by remember { mutableStateOf(false) }
-    var showSkillLibrary by remember { mutableStateOf(false) }
-    var activeChatId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeChatId) {
         activeChatId?.let { chatId ->
             repository.getChat(chatId)?.let { chat ->

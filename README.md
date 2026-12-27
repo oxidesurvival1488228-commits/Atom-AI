@@ -12,7 +12,7 @@ SINGULARITY is an Android-first personal assistant. This branch is evolving the 
 - Room persistence for projects, tasks, chats, messages, attachments, app settings, and memory snapshots.
 - Project workspaces with editable instructions, task lists, file storage, linked chats, and review/edit controls for project memory.
 - Chat history, message edit-and-continue, and restore-previous-prompt controls (the user confirms by pressing Send).
-- Multi-file chat attachments stored in app-private storage, removable before sending, with image thumbnails.
+- Multi-file chat and project attachments stored in app-private storage, removable before sending, with image thumbnails. Project imports run sequentially with visible progress and per-file failure accounting; there is no arbitrary product-level attachment-count cap (actual capacity is bounded by device storage and Android/provider constraints).
 - Image input is sent to Gemma 4 E4B through the LiteRT-LM vision backend. Atom Mini and Atom Code remain text-only and retain attached images as local files.
 - Local text extraction for common source/code/text formats, PDF, DOCX, PPTX, XLSX, ODT, and text files inside ZIP archives. Extracted content is added to the local model prompt.
 - Context rollover: when the estimated context reaches the configured threshold, Atom AI summarizes earlier conversation, preserves the full original chat, and creates a linked continuation.

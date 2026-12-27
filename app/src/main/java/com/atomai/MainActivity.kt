@@ -475,16 +475,17 @@ private fun ChatScreen(
         }
     }
     val runtimeState by runtime.state.collectAsState()
-    val agentActionLog = remember(activeChatId) {
-        mutableStateListOf<String>().apply {
-            val chatKey = activeChatId ?: "new"
-            context.getSharedPreferences("singularity-agent-journal", Context.MODE_PRIVATE)
-                .getString(chatKey, null)
-                ?.lineSequence()
-                ?.filter { it.isNotBlank() }
-                ?.takeLast(12)
-                ?.forEach(::add)
-        }
+    val agentActionLog = remember { mutableStateListOf<String>() }
+    LaunchedEffect(activeChatId) {
+        agentActionLog.clear()
+        val chatKey = activeChatId ?: "new"
+        context.getSharedPreferences("singularity-agent-journal", Context.MODE_PRIVATE)
+            .getString(chatKey, null)
+            ?.lineSequence()
+            ?.filter { it.isNotBlank() }
+            ?.toList()
+            ?.takeLast(12)
+            ?.forEach { agentActionLog.add(it) }
     }
     fun reportAgentStatus(message: String?) {
         runtime.reportStatus(message)
@@ -1023,8 +1024,8 @@ private fun ChatScreen(
                                 )
                                 if (agentJob?.isActive == true) {
                                     TextButton(onClick = {
+                                        reportAgentStatus("Останавливаю задачу…")
                                         agentJob?.cancel(CancellationException("Остановлено пользователем"))
-                                        runtime.reportStatus("Задача остановлена пользователем.")
                                     }) { Text("Остановить") }
                                 }
                             }

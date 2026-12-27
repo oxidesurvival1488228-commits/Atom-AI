@@ -767,8 +767,7 @@ private val pendingEdits = linkedMapOf<String, AtomPendingEdit>()
             val writePolicy = if (autonomousWrites) {
                 """
                 AUTONOMOUS CODE MODE:
-                Apply ordinary reversible project-scoped edits, file creation, and backup restoration without asking for approval on each operation. The application validates every proposal, checks conflicts, creates backups, and returns status=applied only after a successful write.
-                Never claim a change was applied unless the tool result confirms status=applied. Work only inside the active project. Do not attempt file deletion; no model-facing delete tool exists.
+                Apply ordinary reversible edits in the active project or inside the exact phone folder explicitly granted by the user. For phone files, use phone.propose_edit only; the application revalidates the SAF tree boundary, detects conflicts, creates a sibling backup, and reports status=applied only after a successful provider write. Never access any other phone folder. Never claim a change was applied unless the tool result confirms status=applied. Do not attempt file deletion; no model-facing delete tool exists.
                 Stop at protected external actions such as production deployment, protected-branch pushes, force pushes, release publishing, secret access, paid provisioning, or commands outside the isolated workspace.
                 Keep changes small, inspect results, and verify the resulting files. The user can interrupt the task.
                 """.trimIndent()

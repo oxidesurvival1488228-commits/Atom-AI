@@ -184,6 +184,10 @@ Not implemented yet: file deletion through the model, line-based patching, shell
 
 Pushes with `[build-apk]` in the commit message run the debug APK assembly, publish `atom-ai-debug-apk`, and then attempt an Android emulator smoke test. Ordinary pushes continue to run unit tests and lint without assembling an APK.
 
+## SINGULARITY visual identity
+
+The Android client is being redesigned around event-horizon black, restrained stellar gold, warm white typography, translucent graphite surfaces, and a procedural black-hole entrance sequence. See [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) for the visual language, motion rules, and remaining screen-migration work.
+
 ## SINGULARITY Code direction
 
 The product direction for this branch is **SINGULARITY Code**: an Android-first, autonomous software engineering workspace. Its approved autonomy mode is full task autonomy (mode 3): the agent plans and performs ordinary reversible work without asking for approval at every edit, while reporting progress and remaining interruptible. Irreversible or externally consequential actions remain protected by narrowly scoped safety gates.

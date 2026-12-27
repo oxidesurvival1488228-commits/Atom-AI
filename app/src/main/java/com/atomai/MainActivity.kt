@@ -504,14 +504,14 @@ private fun ChatScreen(
                 ) {
                     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                         Text(
-                            "ATOM AI",
+                            "SINGULARITY",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "PRIVATE BY DESIGN  /  LOCAL FIRST",
+                            "AUTONOMOUS INTELLIGENCE",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             letterSpacing = 1.1.sp
@@ -533,7 +533,7 @@ private fun ChatScreen(
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("Atom Code", style = MaterialTheme.typography.labelLarge) },
+                    label = { Text("SINGULARITY Code", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Code, contentDescription = null) },
                     selected = showAtomCode && !showSkillLibrary,
                     onClick = {
@@ -563,7 +563,7 @@ private fun ChatScreen(
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
-                    label = { Text("Навыки Atom Code", style = MaterialTheme.typography.labelLarge) },
+                    label = { Text("Навыки SINGULARITY Code", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Code, contentDescription = null) },
                     selected = showSkillLibrary,
                     onClick = {
@@ -660,7 +660,7 @@ private fun ChatScreen(
                                         enabled = models.isNotEmpty() && setupComplete
                                     ) {
                                         Text(
-                                            selectedModel?.name ?: "Atom AI",
+                                            if (showAtomCode) "SINGULARITY Code" else selectedModel?.name ?: "SINGULARITY",
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text("  ⌄", color = MaterialTheme.colorScheme.primary)
@@ -796,8 +796,8 @@ private fun ChatScreen(
                 showProjects -> ProjectsScreen(
                     repository = repository,
                     defaultModelId = if (showAtomCode) "atom-code" else "atom-mini",
-                    screenTitle = if (showAtomCode) "Atom Code" else "Проекты",
-                    screenSubtitle = if (showAtomCode) "Среда разработки · проекты, исходники и сборки" else "Рабочие пространства с отдельной памятью и файлами",
+                    screenTitle = if (showAtomCode) "SINGULARITY Code" else "Проекты",
+                    screenSubtitle = if (showAtomCode) "Автономная разработка · агент, исходники и сборки" else "Рабочие пространства с отдельной памятью и файлами",
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     onOpenChat = { chatId -> activeChatId = chatId; showProjects = false; showHistory = false; showLibrary = false; showSettings = false }
                 )
@@ -1199,7 +1199,7 @@ private fun ChatScreen(
                                                     ).filter { it.isNotBlank() }.joinToString("\n\n")
 
                                                     advanceTaskCheckpoint(AgentTaskStage.ARCHITECTING)
-                                                    runtime.reportStatus("Atom Architect: анализирую проект и составляю ТЗ…")
+                                                    runtime.reportStatus("SINGULARITY Architect: анализирую проект и составляю ТЗ…")
                                                     val plannerReady = runtime.loadModel(
                                                         File(context.filesDir, "models/${architectModel.id}.litertlm").absolutePath,
                                                         architectSystemPrompt,
@@ -1250,8 +1250,8 @@ private fun ChatScreen(
                                             advanceTaskCheckpoint(AgentTaskStage.EXECUTING, architectBrief)
                                             if (executorModel != null) {
                                                 runtime.reportStatus(
-                                                    if (!architectBrief.isNullOrBlank()) "Atom Executor: выполняю техническое задание…"
-                                                    else if (codeAgents != null) "Atom Code: работаю в одномодельном режиме…"
+                                                    if (!architectBrief.isNullOrBlank()) "SINGULARITY Executor: выполняю техническое задание…"
+                                                    else if (codeAgents != null) "SINGULARITY Code: работаю в одномодельном режиме…"
                                                     else "Готовлю диалог…"
                                                 )
                                                 val executorReady = runtime.loadModel(

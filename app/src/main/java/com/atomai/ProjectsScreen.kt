@@ -44,6 +44,7 @@ import com.atomai.data.ProjectEntity
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.withContext
@@ -198,7 +199,7 @@ private fun ProjectWorkspaceScreen(
                 try {
                     uris.forEachIndexed { index, uri ->
                         importStatus = "Импорт ${index + 1} из ${uris.size}…"
-                        runCatching {
+                        try {
                             val saved = copyIntoProjectStorage(context, uri, project.id)
                             repository.addProjectFile(
                                 projectId = project.id,
@@ -207,7 +208,12 @@ private fun ProjectWorkspaceScreen(
                                 sizeBytes = saved.size,
                                 localPath = saved.path
                             )
-                        }.onSuccess { imported++ }.onFailure { failed++ }
+                            imported++
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            failed++
+                        }
                     }
                     importStatus = buildString {
                         append("Импорт завершён: добавлено $imported")

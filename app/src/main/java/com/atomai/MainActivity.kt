@@ -518,20 +518,27 @@ private fun ChatScreen(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.64f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
                 ) {
-                    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                        Text(
-                            "SINGULARITY",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            "AUTONOMOUS INTELLIGENCE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 1.1.sp
-                        )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SingularityBlackHole(Modifier.size(54.dp), active = false)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "SINGULARITY",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                letterSpacing = 1.1.sp
+                            )
+                            Text(
+                                "BEYOND THE EVENT HORIZON",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                letterSpacing = 1.0.sp
+                            )
+                        }
                     }
                 }
                 NavigationDrawerItem(
@@ -639,7 +646,7 @@ private fun ChatScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     Text("Оформление", style = MaterialTheme.typography.titleSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("light" to "Светлая", "black" to "Графитовая", "original" to "Тёплая тёмная").forEach { (mode, label) ->
+                        listOf("light" to "Светлая", "black" to "Сингулярность", "original" to "Тёплая тёмная").forEach { (mode, label) ->
                             TextButton(onClick = { onThemeChange(mode) }) {
                                 Text(if (themeMode == mode) "● $label" else label,
                                     color = if (themeMode == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

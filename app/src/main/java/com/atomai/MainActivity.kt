@@ -518,7 +518,7 @@ private fun ChatScreen(
             while (agentActionLog.size > 12) agentActionLog.removeAt(0)
             val chatKey = activeChatId ?: "new"
             context.getSharedPreferences("singularity-agent-journal", Context.MODE_PRIVATE)
-                .edit().putString(chatKey, agentActionLog.joinToString("\\n")).apply()
+                .edit().putString(chatKey, agentActionLog.joinToString("\n")).apply()
         }
     }
     LaunchedEffect(activeChatId) {

@@ -195,3 +195,13 @@ The product direction for this branch is **SINGULARITY Code**: an Android-first,
 Architecture, execution lifecycle, mobile UX, runner isolation, Git workflow, and the distinction between existing capabilities and unfinished work are documented in [docs/SINGULARITY_CODE.md](docs/SINGULARITY_CODE.md).
 
 This document describes the target architecture; it does not claim that the autonomous runner or terminal is already implemented.
+
+
+## SINGULARITY Code: file access and agent safety
+
+- Project workspaces support multi-select import through Android's Storage Access Framework. Files are copied into app-private project storage; images receive thumbnails and supported text/document formats can be added to the model context.
+- Imports are processed sequentially with visible progress and per-file success/failure counts. Filenames are collision-safe. There is no arbitrary product-level cap on the number of attachments; practical limits are available device storage, Android document-provider behavior, model context windows, and backend request limits.
+- Settings include an optional user-selected folder tree (including Downloads when selected in Android's picker). The app requests scoped, persistable URI permissions rather than broad storage access.
+- Important current boundary: the Downloads browser/editor is user-operated. Autonomous Code-agent read/write operations against arbitrary SAF tree URIs are not yet fully connected. The agent must not claim it changed a phone file until a reviewed operation has actually succeeded.
+- Planned integration contract: expose selected tree roots as explicit project resources; resolve child document URIs via DocumentsContract; allow-list read/write operations; show a diff and target URI before applying edits; preserve originals or create backups for destructive changes; journal every operation; provide stop/cancel and revoke-access controls.
+- Large files should be streamed/copied rather than loaded wholly into memory. Image previews should be decoded at display size; original bytes remain available to the model/backend only when the selected provider supports vision and its request limits allow the payload.

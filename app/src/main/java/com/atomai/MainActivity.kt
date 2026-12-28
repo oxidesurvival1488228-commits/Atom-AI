@@ -497,6 +497,7 @@ private fun ChatScreen(
     var showSkillLibrary by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     val agentActionLog = remember { mutableStateListOf<String>() }
+    var agentLogExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(activeChatId) {
         agentActionLog.clear()
         val chatKey = activeChatId ?: "new"
@@ -1022,6 +1023,11 @@ private fun ChatScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
+                                if (agentActionLog.size > 3) {
+                                    TextButton(onClick = { agentLogExpanded = !agentLogExpanded }) {
+                                        Text(if (agentLogExpanded) "Свернуть" else "Все действия")
+                                    }
+                                }
                                 if (agentJob?.isActive == true) {
                                     TextButton(onClick = {
                                         reportAgentStatus("Останавливаю задачу…")
@@ -1047,7 +1053,7 @@ private fun ChatScreen(
                                     }) { Text("Остановить") }
                                 }
                             }
-                            agentActionLog.takeLast(3).forEach { entry ->
+                            agentActionLog.takeLast(if (agentLogExpanded) 12 else 3).forEach { entry ->
                                 Text(
                                     entry,
                                     style = MaterialTheme.typography.labelSmall,

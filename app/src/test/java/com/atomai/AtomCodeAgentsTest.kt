@@ -33,7 +33,7 @@ class AtomCodeAgentsTest {
 }
 
 
-class AgentTaskCheckpointTest {
+class AgentTaskCheckpointAgentPipelineTest {
     @Test fun architectBriefSurvivesCheckpointSerialization() {
         val planned = AgentTaskCheckpoint.start("chat-1", "Измени экран")
             .advance(AgentTaskStage.ARCHITECTING)

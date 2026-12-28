@@ -17,7 +17,7 @@ Primary experience:
 ## Product principles
 
 1. **One identity, many engines.** Provider and model names are technical metadata, not the product's personality.
-2. **Local-first, cloud-capable.** Existing LiteRT-LM remains the offline/private route. A remote route is opt-in and must never silently receive local files.
+2. **Local-first, cloud-capable.** Existing LiteRT-LM remains the offline/private route. An opt-in OpenAI-compatible cloud route is already implemented for ordinary chats; it must never silently receive local files.
 3. **No fake autonomy.** The agent can only claim a tool action after the tool confirms it. Plans, tool calls, results, and errors are separately visible.
 4. **Safe by construction.** File tools are scoped to a project or user-granted SAF tree. Deletion, publishing, signing, external purchases, and other irreversible actions require explicit confirmation.
 5. **Mobile-native.** The Android app is the control plane and review surface. Heavy builds, shell execution, and long-running jobs belong in isolated remote workers.
@@ -31,9 +31,9 @@ Compose Android app
   ├─ Local persistence (Room + app-private files)
   ├─ Permission broker (SAF, GitHub, remote-provider consent)
   ├─ Agent orchestrator + durable checkpoints + action journal
-  └─ InferenceGateway
-       ├─ LocalLiteRtProvider (current route)
-       └─ OpenAiCompatibleProvider (planned remote route)
+  └─ Inference routing
+       ├─ Local LiteRT-LM (implemented)
+       └─ OpenAI-compatible cloud chat (implemented)
               └─ FreeLLMAPI /v1/chat/completions
                     └─ configured upstream model providers
 
@@ -50,11 +50,11 @@ The inference gateway must not own application state or privileged tools. The ag
 
 ## Inference and FreeLLMAPI
 
-FreeLLMAPI exposes an OpenAI-compatible API. The documented client base URL for a local instance is `http://localhost:3001/v1`; chat generation uses `POST /v1/chat/completions`, model discovery uses `GET /v1/models`, and the client sends the unified key as a Bearer token. Streaming, tool calling, and image input are documented capabilities. See:
+FreeLLMAPI exposes an OpenAI-compatible API. SINGULARITY already has an opt-in cloud client for ordinary chat: it uses `GET /v1/models` for connection testing and `POST /v1/chat/completions` for SSE streaming. The client encrypts the API key with Android Keystore AES/GCM, requires HTTPS, and bounds image payloads. SINGULARITY Code still runs on the local model; cloud tool calling is not wired. See:
 - [FreeLLMAPI API reference](https://github.com/apollodb/FreeLLMAPI/blob/main/docs/en/api/01-rest-api.md)
 - [FreeLLMAPI clients](https://github.com/apollodb/FreeLLMAPI/blob/main/docs/clients.md)
 
-**Android networking constraint:** `localhost` on the phone means the phone itself, not the user's PC. A desktop FreeLLMAPI instance is not reachable from Android through that address. The user must configure a reachable HTTPS endpoint, a trusted LAN address, or a properly secured tunnel. Do not ship an invented public endpoint and do not assume the desktop router is running.
+**Android networking constraint:** `localhost` on the phone means the phone itself, not the user's PC. A desktop FreeLLMAPI instance is not reachable from Android through that address. Configure an HTTPS endpoint reachable from the phone. The current Android client deliberately rejects cleartext HTTP, including private LAN HTTP. Do not ship an invented public endpoint and do not assume the desktop router is running.
 
 Remote-provider implementation contract:
 - User explicitly enables remote inference and enters the base URL, API key, and model/routing id (for example `auto`).
@@ -135,7 +135,7 @@ Implemented in the `singularity` branch:
 - SAF-scoped Downloads/file tools with guarded read and replacement proposals.
 - Architect → Executor workflow, persisted task checkpoints, stop control, and recent action journal.
 - Initial SINGULARITY visual identity, intro, dashboard, and dark/glass design tokens.
-- GitHub Actions run `52235283757`: unit tests, Android Lint, debug APK assembly, and artifact upload succeeded. Emulator smoke test was still running when this document was prepared.
+- GitHub Actions run `52235283757`: unit tests, Android Lint, debug APK assembly, and artifact upload succeeded. The emulator smoke-test step ended as cancelled; emulator startup/test is not verified.
 
 Not yet verified or not yet implemented:
 - Remote OpenAI-compatible chat client with HTTPS-only endpoint validation, Android Keystore AES/GCM API-key storage, model-list connection test, SSE streaming, bounded image payloads, and role-preserving chat history is implemented for ordinary chats.

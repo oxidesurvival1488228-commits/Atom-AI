@@ -107,6 +107,7 @@ private val modelArtifacts = listOf(
 @Composable
 fun ModelManagerScreen(
     onSelectModel: (String) -> Unit,
+    onOpenCloudSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     firstRun: Boolean = false,
     initialSelectedModelId: String = "atom-mini"
@@ -168,6 +169,9 @@ fun ModelManagerScreen(
                         Text("—")
                         Text("03", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         Text("Проверка")
+                    }
+                    OutlinedButton(onClick = onOpenCloudSettings, modifier = Modifier.fillMaxWidth()) {
+                        Text("Подключить облачный интеллект вместо загрузки модели")
                     }
                 }
             }

@@ -73,7 +73,7 @@ object CloudInferenceClient {
     }
 
     fun clearApiKey(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(API_KEY).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(API_KEY).putBoolean(ENABLED, false).apply()
         runCatching {
             val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             if (store.containsAlias(KEY_ALIAS)) store.deleteEntry(KEY_ALIAS)
@@ -193,7 +193,7 @@ object CloudInferenceClient {
             val content = JSONArray().put(JSONObject().put("type", "text").put("text", prompt))
             imagePaths.forEach { path ->
                 val file = File(path)
-                require(file.isFile && file.length() in 1..MAX_IMAGE_BYTES) {
+                require(file.isFile && file.length() in 1L..MAX_IMAGE_BYTES) {
                     "Изображение отсутствует или превышает 6 МБ: \${file.name}"
                 }
                 totalBytes += file.length()
@@ -263,9 +263,9 @@ object CloudInferenceClient {
         return String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
     }
 
-    private fun getOrCreateKey(): java.security.SecretKey {
+    private fun getOrCreateKey(): javax.crypto.SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val existing = store.getKey(KEY_ALIAS, null) as? java.security.SecretKey
+        val existing = store.getKey(KEY_ALIAS, null) as? javax.crypto.SecretKey
         if (existing != null) return existing
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(KeyGenParameterSpec.Builder(

@@ -804,7 +804,7 @@ private fun ChatScreen(
                     actions = {
                         if (activeChatId != null) {
                             TextButton(
-                                enabled = runtimeState.ready && !runtimeState.generating,
+                                enabled = (runtimeState.ready || CloudInferenceClient.isEnabled(context)) && !runtimeState.generating,
                                 onClick = {
                                     val sourceChatId = activeChatId
                                     val model = selectedModel
@@ -887,6 +887,7 @@ private fun ChatScreen(
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
                 showModels -> ModelManagerScreen(
+                    onOpenCloudSettings = { showModels = false; showSettings = true },
                     onSelectModel = { modelId ->
                         selectedModel = models.firstOrNull { it.id == modelId }
                         requestedModelId = modelId
@@ -912,6 +913,13 @@ private fun ChatScreen(
                     visualizationsEnabled = visualizationsEnabled,
                     onVisualizationsChange = onVisualizationsChange,
                     onThemeChange = onThemeChange,
+                    onCloudReady = {
+                        setupComplete = true
+                        context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE)
+                            .edit().putBoolean("initialModelSetupComplete", true).apply()
+                        showSettings = false
+                        showModels = false
+                    },
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
                 else -> Column(
@@ -920,7 +928,7 @@ private fun ChatScreen(
             ) {
                 if (messages.isEmpty()) {
                     SingularityHomeScreen(
-                        modelReady = runtimeState.ready,
+                        modelReady = runtimeState.ready || CloudInferenceClient.isEnabled(context),
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         onOpenAssistant = {
                             activeChatId = null
@@ -1152,6 +1160,7 @@ private fun ChatScreen(
                                 when {
                                     runtimeState.loading -> "Загрузка модели…"
                                     runtimeState.ready -> "Локальная модель готова · ${runtimeState.backend} · ${effectiveContextLength} токенов"
+                                    CloudInferenceClient.isEnabled(context) -> "Облачное ядро подключено · ${CloudInferenceClient.loadSettings(context).model}"
                                     else -> "Откройте «Модели», чтобы установить модель"
                                 },
                                 modifier = Modifier.weight(1f),
@@ -1159,7 +1168,7 @@ private fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             TextButton(
-                                enabled = input.isNotBlank() && runtimeState.ready && !runtimeState.generating && agentJob?.isActive != true,
+                                enabled = input.isNotBlank() && (runtimeState.ready || CloudInferenceClient.isEnabled(context)) && !runtimeState.generating && agentJob?.isActive != true,
                                 onClick = {
                                     val value = input.trim()
                                     val filesToSend = pendingFiles.toList()
@@ -1419,7 +1428,7 @@ private fun ChatScreen(
 
                                             val executorSystemPrompt = listOf(
                                                 systemPrompt,
-                                                if (availableImagePaths.isNotEmpty() && executorModel?.supportsImages != true) {
+                                                if (availableImagePaths.isNotEmpty() && executorModel?.supportsImages != true && !remoteChatEnabled) {
                                                     "Пользователь приложил изображения, но выбранная модель-исполнитель не умеет анализировать изображения. Используй только явно описанные в ТЗ Architect визуальные наблюдения. Если Architect не предоставил таких наблюдений, честно сообщи, что изображения не удалось проанализировать; не делай вид, будто видел их."
                                                 } else "",
                                                 when {
@@ -1438,7 +1447,9 @@ private fun ChatScreen(
                                             ).filter { it.isNotBlank() }.joinToString("\n\n")
 
                                             advanceTaskCheckpoint(AgentTaskStage.EXECUTING, architectBrief)
-                                            if (executorModel != null) {
+                                            if (remoteChatEnabled) {
+                                                reportAgentStatus("Использую настроенное облачное ядро для обычного чата…")
+                                            } else if (executorModel != null) {
                                                 reportAgentStatus(
                                                     if (!architectBrief.isNullOrBlank()) "SINGULARITY Executor: выполняю техническое задание…"
                                                     else if (codeAgents != null) "SINGULARITY Code: работаю в одномодельном режиме…"

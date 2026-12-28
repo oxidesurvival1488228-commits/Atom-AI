@@ -528,6 +528,7 @@ fun SettingsScreen(
     visualizationsEnabled: Boolean,
     onVisualizationsChange: (Boolean) -> Unit,
     onThemeChange: (String) -> Unit,
+    onCloudReady: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val stored by repository.observeSettings().collectAsState(initial = null)
@@ -543,6 +544,7 @@ fun SettingsScreen(
     var cloudBaseUrl by remember { mutableStateOf(cloudStored.baseUrl) }
     var cloudModel by remember { mutableStateOf(cloudStored.model) }
     var cloudApiKey by remember { mutableStateOf("") }
+    var cloudHasKey by remember { mutableStateOf(cloudStored.hasApiKey) }
     var cloudEnabled by remember { mutableStateOf(cloudStored.enabled) }
     var cloudStatus by remember { mutableStateOf<String?>(null) }
     var cloudModels by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -784,10 +786,10 @@ fun SettingsScreen(
                                     singleLine = true,
                                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                                     label = { Text("API key") },
-                                    placeholder = { Text(if (cloudStored.hasApiKey) "Ключ сохранён · введите новый для замены" else "Вставьте unified API key") }
+                                    placeholder = { Text(if (cloudHasKey) "Ключ сохранён · введите новый для замены" else "Вставьте unified API key") }
                                 )
                                 Text(
-                                    if (cloudStored.hasApiKey) "Ключ хранится зашифрованным через Android Keystore." else "Ключ будет зашифрован Android Keystore и не попадёт в Git.",
+                                    if (cloudHasKey) "Ключ хранится зашифрованным через Android Keystore." else "Ключ будет зашифрован Android Keystore и не попадёт в Git.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -799,7 +801,9 @@ fun SettingsScreen(
                                                 CloudInferenceClient.saveSettings(context, cloudBaseUrl, cloudModel, cloudApiKey, cloudEnabled)
                                                 cloudApiKey = ""
                                             }.onSuccess {
+                                                cloudHasKey = CloudInferenceClient.loadSettings(context).hasApiKey
                                                 cloudStatus = if (cloudEnabled) "Настройки сохранены. Облачный чат активен." else "Настройки сохранены. Используется локальный режим."
+                                                if (CloudInferenceClient.isEnabled(context)) onCloudReady()
                                             }.onFailure { cloudStatus = it.message ?: "Не удалось сохранить подключение." }
                                         },
                                         modifier = Modifier.weight(1f)
@@ -809,10 +813,9 @@ fun SettingsScreen(
                                             scope.launch {
                                                 cloudStatus = "Проверяю подключение и каталог моделей…"
                                                 runCatching {
-                                                    if (cloudApiKey.isNotBlank() || !cloudStored.hasApiKey) {
-                                                        CloudInferenceClient.saveSettings(context, cloudBaseUrl, cloudModel, cloudApiKey, false)
-                                                        cloudApiKey = ""
-                                                    }
+                                                    CloudInferenceClient.saveSettings(context, cloudBaseUrl, cloudModel, cloudApiKey, cloudEnabled)
+                                                    cloudApiKey = ""
+                                                    cloudHasKey = CloudInferenceClient.loadSettings(context).hasApiKey
                                                     CloudInferenceClient.fetchModels(context).getOrThrow()
                                                 }.onSuccess { ids ->
                                                     cloudModels = ids
@@ -831,6 +834,7 @@ fun SettingsScreen(
                                 TextButton(onClick = {
                                     CloudInferenceClient.clearApiKey(context)
                                     cloudApiKey = ""
+                                    cloudHasKey = false
                                     cloudEnabled = false
                                     cloudStatus = "API key удалён. Облачный режим отключён."
                                 }) { Text("Удалить сохранённый API key") }

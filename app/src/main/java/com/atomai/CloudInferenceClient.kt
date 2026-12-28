@@ -40,6 +40,7 @@ object CloudInferenceClient {
     private const val ENABLED = "enabled"
     private const val MAX_IMAGE_BYTES = 6L * 1024L * 1024L
     private const val MAX_TOTAL_IMAGE_BYTES = 12L * 1024L * 1024L
+    internal const val MAX_RESPONSE_CHARS = 2_000_000
 
     fun loadSettings(context: Context): CloudProviderSettings {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -164,7 +165,7 @@ object CloudInferenceClient {
                                 ?.optJSONObject("delta")?.optString("content").orEmpty()
                         }.getOrDefault("")
                         if (delta.isNotEmpty()) {
-                            output.append(delta)
+                            appendResponseDelta(output, delta)
                             onChunk(delta)
                         }
                     }
@@ -181,6 +182,13 @@ object CloudInferenceClient {
         } catch (error: Exception) {
             Result.failure(error)
         }
+    }
+
+    internal fun appendResponseDelta(output: StringBuilder, delta: String) {
+        require(delta.length <= MAX_RESPONSE_CHARS - output.length) {
+            "Ответ облачной модели превысил безопасный лимит в 2 млн символов."
+        }
+        output.append(delta)
     }
 
     private fun buildRequestBody(

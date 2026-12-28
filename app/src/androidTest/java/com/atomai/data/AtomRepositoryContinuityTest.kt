@@ -111,7 +111,8 @@ class AtomRepositoryContinuityTest {
         val parent = repository.createChat("Исходный чат", "atom-mini", project.id)
         val child = repository.createContinuationChat(parent.id, "Память проекта")!!
 
-        assertNotNull(database.memoryDao().latest("CHAT", parent.id))
+        // Continuation memory belongs to the child chat; the parent has no snapshot.
+        assertNull(database.memoryDao().latest("CHAT", parent.id))
         assertNotNull(database.memoryDao().latest("CHAT", child.id))
 
         repository.deleteProject(project.id)

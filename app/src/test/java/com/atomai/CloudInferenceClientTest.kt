@@ -37,6 +37,19 @@ class CloudInferenceClientTest {
     }
 
     @Test
+    fun acceptsCloudResponseWithinConfiguredLimit() {
+        val output = StringBuilder()
+        CloudInferenceClient.appendResponseDelta(output, "hello")
+        assertEquals("hello", output.toString())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsCloudResponseThatExceedsConfiguredLimit() {
+        val output = StringBuilder("x".repeat(CloudInferenceClient.MAX_RESPONSE_CHARS))
+        CloudInferenceClient.appendResponseDelta(output, "overflow")
+    }
+
+    @Test
     fun parsesUniqueModelIdsFromOpenAiCatalog() {
         val ids = CloudInferenceClient.parseModelIds(
             """{"data":[{"id":"auto"},{"id":"model-a"},{"id":"model-a"},{"object":"model"}]}"""

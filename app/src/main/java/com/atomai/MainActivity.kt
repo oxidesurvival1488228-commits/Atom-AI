@@ -480,7 +480,7 @@ private fun ChatScreen(
     val appSettings = storedSettings ?: AppSettingsEntity()
     val effectiveContextLength = ContextWindowPolicy.effectiveContextLength(appSettings.contextLength, selectedModel?.contextLength ?: 4096)
     LaunchedEffect(setupComplete, selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads, effectiveContextLength) {
-        if (setupComplete) {
+        if (setupComplete && !CloudInferenceClient.isEnabled(context)) {
             selectedModel?.let { model ->
                 val path = File(context.filesDir, "models/${model.id}.litertlm")
                 if (path.isFile) {

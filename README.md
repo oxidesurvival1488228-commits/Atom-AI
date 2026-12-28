@@ -195,7 +195,7 @@ Pushes with `[build-apk]` in the commit message run the debug APK assembly, publ
 
 ## SINGULARITY visual identity
 
-The Android client is being redesigned around event-horizon black, restrained stellar gold, warm white typography, translucent graphite surfaces, and a procedural black-hole entrance sequence. See [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) for the visual language, motion rules, and remaining screen-migration work.
+The Android client is being redesigned around event-horizon black, restrained stellar gold, warm white typography, translucent graphite surfaces, and a procedural black-hole entrance sequence. See [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) for the visual language, motion rules, and remaining screen-migration work. The overall product, AI-provider, memory, agent, cloud-worker, and five-gate delivery specification is in [docs/SINGULARITY_PRODUCT_PLAN.md](docs/SINGULARITY_PRODUCT_PLAN.md).
 
 ## SINGULARITY Code direction
 
@@ -211,6 +211,6 @@ This document describes the target architecture; it does not claim that the auto
 - Project workspaces support multi-select import through Android's Storage Access Framework. Files are copied into app-private project storage; images receive thumbnails and supported text/document formats can be added to the model context.
 - Imports are processed sequentially with visible progress and per-file success/failure counts. Filenames are collision-safe. There is no arbitrary product-level cap on the number of attachments; practical limits are available device storage, Android document-provider behavior, model context windows, and backend request limits.
 - Settings include an optional user-selected folder tree (including Downloads when selected in Android's picker). The app requests scoped, persistable URI permissions rather than broad storage access.
-- Important current boundary: the Downloads browser/editor is user-operated. Autonomous Code-agent read/write operations against arbitrary SAF tree URIs are not yet fully connected. The agent must not claim it changed a phone file until a reviewed operation has actually succeeded.
-- Planned integration contract: expose selected tree roots as explicit project resources; resolve child document URIs via DocumentsContract; allow-list read/write operations; show a diff and target URI before applying edits; preserve originals or create backups for destructive changes; journal every operation; provide stop/cancel and revoke-access controls.
+- Current agent integration: the user-selected SAF tree is exposed through scoped `phone.list_files`, `phone.read_file`, and `phone.propose_edit` tools. Every target is checked against the exact persisted tree grant. Applying a replacement re-reads the source, checks its SHA-256 for conflicts, creates and verifies a backup in the selected tree root, then writes the target and attempts rollback on failure. The app does not expose model-driven delete, move, or rename operations.
+- Current safety bounds: text files up to 8 MB, listing up to 5,000 document entries per call and depth 12, with truncation reported. Binary images are attached through the normal picker rather than edited by the agent. Android document-provider behavior and user-granted URI validity still require device testing.
 - Large files should be streamed/copied rather than loaded wholly into memory. Image previews should be decoded at display size; original bytes remain available to the model/backend only when the selected provider supports vision and its request limits allow the payload.

@@ -529,6 +529,8 @@ fun SettingsScreen(
     onVisualizationsChange: (Boolean) -> Unit,
     onThemeChange: (String) -> Unit,
     onCloudReady: () -> Unit = {},
+    cloudSetupOnly: Boolean = false,
+    onCancelCloudSetup: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val stored by repository.observeSettings().collectAsState(initial = null)
@@ -557,7 +559,7 @@ fun SettingsScreen(
     var detail by remember { mutableStateOf(characterPrefs.getInt("detail", 55).toFloat()) }
     var humor by remember { mutableStateOf(characterPrefs.getInt("humor", 30).toFloat()) }
     var styleMenuExpanded by remember { mutableStateOf(false) }
-    var activeSection by remember { mutableStateOf("Общие") }
+    var activeSection by remember { mutableStateOf(if (cloudSetupOnly) "Подключения" else "Общие") }
     fun saveCharacter(key: String, value: Int) { characterPrefs.edit().putInt(key, value).apply() }
 
     Column(
@@ -568,6 +570,11 @@ fun SettingsScreen(
             title = "Настройки",
             subtitle = "Персональная конфигурация SINGULARITY"
         )
+        if (cloudSetupOnly) {
+            OutlinedButton(onClick = onCancelCloudSetup, modifier = Modifier.fillMaxWidth()) {
+                Text("Вернуться к выбору локальной модели")
+            }
+        }
         AtomPanel(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(6.dp),
@@ -808,7 +815,7 @@ fun SettingsScreen(
                                             }.onSuccess {
                                                 cloudHasKey = CloudInferenceClient.loadSettings(context).hasApiKey
                                                 cloudStatus = if (cloudEnabled) "Настройки сохранены. Облачный чат активен." else "Настройки сохранены. Используется локальный режим."
-                                                if (CloudInferenceClient.isEnabled(context)) onCloudReady()
+                                                if (cloudSetupOnly && CloudInferenceClient.isEnabled(context)) onCloudReady()
                                             }.onFailure { cloudStatus = it.message ?: "Не удалось сохранить подключение." }
                                         },
                                         modifier = Modifier.weight(1f)

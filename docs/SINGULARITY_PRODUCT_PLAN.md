@@ -59,7 +59,7 @@ FreeLLMAPI exposes an OpenAI-compatible API. The documented client base URL for 
 Remote-provider implementation contract:
 - User explicitly enables remote inference and enters the base URL, API key, and model/routing id (for example `auto`).
 - Store the API key encrypted with an Android Keystore-backed key; never put it in source, logs, analytics, crash reports, URLs, or exported project files.
-- Require HTTPS by default. Allow cleartext HTTP only for an explicitly acknowledged private LAN development endpoint.
+- Require HTTPS for every provider endpoint. Cleartext HTTP and phone-localhost endpoints are rejected by the Android client; a FreeLLMAPI server must be reachable from the phone through a valid HTTPS address.
 - Validate the base URL and restrict redirects so credentials are never forwarded to a different origin.
 - Fetch `/models` as a connection test and model catalogue; handle unsupported catalogue responses without crashing.
 - Send chat history as role/content messages to `/chat/completions`; stream SSE deltas into the existing chat UI.
@@ -138,7 +138,8 @@ Implemented in the `singularity` branch:
 - GitHub Actions run `52235283757`: unit tests, Android Lint, debug APK assembly, and artifact upload succeeded. Emulator smoke test was still running when this document was prepared.
 
 Not yet verified or not yet implemented:
-- Remote OpenAI-compatible chat client with HTTPS-only endpoint validation, Android Keystore AES/GCM API-key storage, model-list connection test, SSE streaming, and bounded image payloads is now implemented for ordinary chats.
+- Remote OpenAI-compatible chat client with HTTPS-only endpoint validation, Android Keystore AES/GCM API-key storage, model-list connection test, SSE streaming, bounded image payloads, and role-preserving chat history is implemented for ordinary chats.
+- First-run setup can be completed through the cloud provider configuration without downloading a local model. Code remains unavailable until a local execution model is installed.
 - Remote tool calling, cloud model catalogue integration into the model picker, usage/budget UI, and end-to-end remote Code execution remain unimplemented.
 - A dedicated isolated general-purpose build worker beyond existing GitHub Actions integrations.
 - Full visual migration of every screen.

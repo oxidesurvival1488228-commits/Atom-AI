@@ -920,6 +920,8 @@ private fun ChatScreen(
                         showSettings = false
                         showModels = false
                     },
+                    cloudSetupOnly = !setupComplete,
+                    onCancelCloudSetup = { showSettings = false; showModels = true },
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
                 else -> Column(

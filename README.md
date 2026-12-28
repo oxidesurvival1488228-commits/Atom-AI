@@ -1,6 +1,6 @@
 # SINGULARITY
 
-SINGULARITY is an Android-first personal assistant. This branch is evolving the existing Atom AI Android foundation into the SINGULARITY product. The current model runtime is local LiteRT-LM; external model-provider routing is a separate integration task. Model inference is designed to run on the device with Google's LiteRT-LM Kotlin runtime. Model files are downloaded or imported into app-private storage and are never bundled into the APK.
+SINGULARITY is an Android-first personal intelligence workspace. It combines an offline local LiteRT-LM runtime with an optional, explicitly configured OpenAI-compatible cloud route for ordinary chat. The app owns the assistant identity, memory, projects, tools, permissions, and conversation experience; inference providers are replaceable engines behind that experience. Local model files are downloaded or imported into app-private storage and are never bundled into the APK.
 
 ## Implemented
 
@@ -13,10 +13,10 @@ SINGULARITY is an Android-first personal assistant. This branch is evolving the 
 - Project workspaces with editable instructions, task lists, file storage, linked chats, and review/edit controls for project memory.
 - Chat history, message edit-and-continue, and restore-previous-prompt controls (the user confirms by pressing Send).
 - Multi-file chat and project attachments stored in app-private storage, removable before sending, with image thumbnails. Project imports run sequentially with visible progress and per-file failure accounting; there is no arbitrary product-level attachment-count cap (actual capacity is bounded by device storage and Android/provider constraints).
-- Image input is sent to Gemma 4 E4B through the LiteRT-LM vision backend. Atom Mini and Atom Code remain text-only and retain attached images as local files.
+- In local inference mode, image input is sent to Gemma 4 E4B through the LiteRT-LM vision backend. Atom Mini and Atom Code remain text-only and retain attached images as local files; the opt-in cloud route can send selected images to a configured vision-capable endpoint.
 - Optional OpenAI-compatible remote chat is available for ordinary conversations when the user explicitly configures an HTTPS endpoint, API key, and model id in Settings → Connections. API keys are encrypted with Android Keystore; remote chat streams SSE responses and can send selected images within bounded payload limits. SINGULARITY Code and its local tool execution remain on the local LiteRT-LM route for now.
 - Local text extraction for common source/code/text formats, PDF, DOCX, PPTX, XLSX, ODT, and text files inside ZIP archives. Extracted content is added to the local model prompt.
-- Context rollover: when the estimated context reaches the configured threshold, Atom AI summarizes earlier conversation, preserves the full original chat, and creates a linked continuation.
+- Context rollover: when the estimated context reaches the configured threshold, SINGULARITY summarizes earlier conversation, preserves the full original chat, and creates a linked continuation.
 - Project memory is shared across chats in the same project. Chat continuation memory follows the continuation chain and is independent of the selected model.
 - A global file library and local settings for temperature, context budget, CPU threads, system prompt, rollover threshold, and an optional “Visualizations in chat” response mode. When enabled, the model is instructed to use Markdown image URLs and Mermaid flowcharts when useful; the chat renders remote images and a native simplified vertical preview for Mermaid nodes.
 - Automatic task-matched skill routing: selects relevant specialist instructions from the configured public GitHub skill sources, including Pawn, SA-MP, CRMP, open.mp, compiler, and plugin-development references; caches repository indexes and skill documents and searches for additional skills when curated sources do not provide a real skill document.
@@ -191,9 +191,9 @@ The regular chat and Code mode use a bounded tool-call loop over the same local-
 
 Not implemented yet: file deletion through the model, line-based patching, shell/terminal execution, APK patching/signing, game asset format adapters, Unity builds, Git operations, or deployment. Cloud build dispatch is available through an explicit user-authorized Executor tool; the tool engine never executes arbitrary project scripts on the phone.
 
-## Building a requested APK
+## Android CI and APK
 
-Pushes with `[build-apk]` in the commit message run the debug APK assembly, publish `atom-ai-debug-apk`, and then attempt an Android emulator smoke test. Ordinary pushes continue to run unit tests and lint without assembling an APK.
+Every push to `main` or `singularity` runs unit tests, Android Lint, assembles a debug APK, uploads the `atom-ai-debug-apk` artifact, and then attempts an Android emulator smoke test. The APK is uploaded before the emulator step so it remains available if the hosted runner cannot boot its virtual device. This is a debug build, not a signed production release.
 
 ## SINGULARITY visual identity
 

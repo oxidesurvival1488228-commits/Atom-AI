@@ -804,7 +804,7 @@ private fun ChatScreen(
                     actions = {
                         if (activeChatId != null) {
                             TextButton(
-                                enabled = (runtimeState.ready || CloudInferenceClient.isEnabled(context)) && !runtimeState.generating,
+                                enabled = (runtimeState.ready || (CloudInferenceClient.isEnabled(context) && !showAtomCode && selectedModel?.id != "atom-code")) && !runtimeState.generating,
                                 onClick = {
                                     val sourceChatId = activeChatId
                                     val model = selectedModel
@@ -928,7 +928,7 @@ private fun ChatScreen(
             ) {
                 if (messages.isEmpty()) {
                     SingularityHomeScreen(
-                        modelReady = runtimeState.ready || CloudInferenceClient.isEnabled(context),
+                        modelReady = runtimeState.ready || (CloudInferenceClient.isEnabled(context) && !showAtomCode && selectedModel?.id != "atom-code"),
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         onOpenAssistant = {
                             activeChatId = null
@@ -1160,7 +1160,7 @@ private fun ChatScreen(
                                 when {
                                     runtimeState.loading -> "Загрузка модели…"
                                     runtimeState.ready -> "Локальная модель готова · ${runtimeState.backend} · ${effectiveContextLength} токенов"
-                                    CloudInferenceClient.isEnabled(context) -> "Облачное ядро подключено · ${CloudInferenceClient.loadSettings(context).model}"
+                                    CloudInferenceClient.isEnabled(context) && !showAtomCode && selectedModel?.id != "atom-code" -> "Облачное ядро подключено · ${CloudInferenceClient.loadSettings(context).model}"
                                     else -> "Откройте «Модели», чтобы установить модель"
                                 },
                                 modifier = Modifier.weight(1f),
@@ -1168,7 +1168,7 @@ private fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             TextButton(
-                                enabled = input.isNotBlank() && (runtimeState.ready || CloudInferenceClient.isEnabled(context)) && !runtimeState.generating && agentJob?.isActive != true,
+                                enabled = input.isNotBlank() && (runtimeState.ready || (CloudInferenceClient.isEnabled(context) && !showAtomCode && selectedModel?.id != "atom-code")) && !runtimeState.generating && agentJob?.isActive != true,
                                 onClick = {
                                     val value = input.trim()
                                     val filesToSend = pendingFiles.toList()
@@ -1481,10 +1481,21 @@ private fun ChatScreen(
                                                 reportAgentStatus("Подключаю облачное ядро SINGULARITY…")
                                                 runtime.beginExternalGeneration("Облачная модель формирует ответ…")
                                                 try {
+                                                    val cloudConversation = repository.getMessages(chatId)
+                                                        .map { it.role to it.content }
+                                                        .toMutableList()
+                                                    if (attachmentContext.isNotBlank()) {
+                                                        val lastUser = cloudConversation.indexOfLast { it.first == "user" }
+                                                        if (lastUser >= 0) {
+                                                            val current = cloudConversation[lastUser]
+                                                            cloudConversation[lastUser] = current.first to
+                                                                (current.second + "\n\nReference files and attachments:\n" + attachmentContext)
+                                                        }
+                                                    }
                                                     CloudInferenceClient.generate(
                                                         context = context,
                                                         systemPrompt = systemPrompt,
-                                                        prompt = completePrompt,
+                                                        messages = cloudConversation,
                                                         imagePaths = imagePaths,
                                                         onChunk = runtime::appendExternalChunk
                                                     )

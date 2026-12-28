@@ -756,6 +756,11 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Text(
+                                    "При отправке облачный сервер получает текст запроса, историю этого чата, извлечённый текст вложений проекта/сообщения и выбранные изображения. Не включайте облачный режим для конфиденциальных данных, если не доверяете серверу.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("Использовать облачный чат", style = MaterialTheme.typography.titleSmall)

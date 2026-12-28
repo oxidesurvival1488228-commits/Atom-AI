@@ -133,7 +133,7 @@ object CloudInferenceClient {
     suspend fun generate(
         context: Context,
         systemPrompt: String,
-        prompt: String,
+        messages: List<Pair<String, String>>,
         imagePaths: List<String> = emptyList(),
         onChunk: (String) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
@@ -142,7 +142,7 @@ object CloudInferenceClient {
             require(settings.enabled && settings.hasApiKey) {
                 "Облачный режим не включён или API key не сохранён."
             }
-            val body = buildRequestBody(settings.model, systemPrompt, prompt, imagePaths)
+            val body = buildRequestBody(settings.model, systemPrompt, messages, imagePaths)
             val connection = openConnection(context, settings, "chat/completions", "POST")
             try {
                 connection.doOutput = true
@@ -183,45 +183,57 @@ object CloudInferenceClient {
         }
     }
 
-    private fun buildRequestBody(model: String, systemPrompt: String, prompt: String, imagePaths: List<String>): JSONObject {
-        val messages = JSONArray()
-        if (systemPrompt.isNotBlank()) messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
-        if (imagePaths.isEmpty()) {
-            messages.put(JSONObject().put("role", "user").put("content", prompt))
-        } else {
-            var totalBytes = 0L
-            val content = JSONArray().put(JSONObject().put("type", "text").put("text", prompt))
-            imagePaths.forEach { path ->
-                val file = File(path)
-                require(file.isFile && file.length() in 1L..MAX_IMAGE_BYTES) {
-                    "Изображение отсутствует или превышает 6 МБ: \${file.name}"
-                }
-                totalBytes += file.length()
-                require(totalBytes <= MAX_TOTAL_IMAGE_BYTES) { "Общий размер изображений превышает 12 МБ." }
-                val mime = when (file.extension.lowercase()) {
-                    "png" -> "image/png"
-                    "webp" -> "image/webp"
-                    "gif" -> "image/gif"
-                    else -> "image/jpeg"
-                }
-                val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-                content.put(JSONObject().put("type", "image_url").put(
-                    "image_url", JSONObject().put("url", "data:$mime;base64,$encoded")
-                ))
-            }
-            messages.put(JSONObject().put("role", "user").put("content", content))
+    private fun buildRequestBody(
+        model: String,
+        systemPrompt: String,
+        conversation: List<Pair<String, String>>,
+        imagePaths: List<String>
+    ): JSONObject {
+        val payloadMessages = JSONArray()
+        if (systemPrompt.isNotBlank()) {
+            payloadMessages.put(JSONObject().put("role", "system").put("content", systemPrompt))
         }
-        return JSONObject().put("model", model).put("messages", messages).put("stream", true)
+        val safeMessages = conversation.filter { it.first == "user" || it.first == "assistant" }
+        require(safeMessages.isNotEmpty()) { "В переписке нет сообщений для отправки." }
+        val lastUserIndex = safeMessages.indexOfLast { it.first == "user" }
+        safeMessages.forEachIndexed { index, item ->
+            if (index != lastUserIndex || imagePaths.isEmpty()) {
+                payloadMessages.put(JSONObject().put("role", item.first).put("content", item.second))
+            } else {
+                var totalBytes = 0L
+                val content = JSONArray().put(JSONObject().put("type", "text").put("text", item.second))
+                imagePaths.forEach { path ->
+                    val file = File(path)
+                    require(file.isFile && file.length() in 1L..MAX_IMAGE_BYTES) {
+                        "Изображение отсутствует или превышает 6 МБ: ${file.name}"
+                    }
+                    totalBytes += file.length()
+                    require(totalBytes <= MAX_TOTAL_IMAGE_BYTES) { "Общий размер изображений превышает 12 МБ." }
+                    val mime = when (file.extension.lowercase()) {
+                        "png" -> "image/png"
+                        "webp" -> "image/webp"
+                        "gif" -> "image/gif"
+                        else -> "image/jpeg"
+                    }
+                    val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+                    content.put(JSONObject().put("type", "image_url").put(
+                        "image_url", JSONObject().put("url", "data:$mime;base64,$encoded")
+                    ))
+                }
+                payloadMessages.put(JSONObject().put("role", "user").put("content", content))
+            }
+        }
+        return JSONObject().put("model", model).put("messages", payloadMessages).put("stream", true)
     }
 
     private fun openConnection(context: Context, settings: CloudProviderSettings, path: String, method: String): HttpURLConnection {
-        val url = URL("\${normalizeBaseUrl(settings.baseUrl)}/$path")
+        val url = URL("${normalizeBaseUrl(settings.baseUrl)}/$path")
         return (url.openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = false
             requestMethod = method
             connectTimeout = 15_000
             readTimeout = 120_000
-            setRequestProperty("Authorization", "Bearer \${readApiKey(context)}")
+            setRequestProperty("Authorization", "Bearer ${readApiKey(context)}")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "SINGULARITY-Android")
         }

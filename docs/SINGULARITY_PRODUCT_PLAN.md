@@ -138,8 +138,8 @@ Implemented in the `singularity` branch:
 - GitHub Actions run `52235283757`: unit tests, Android Lint, debug APK assembly, and artifact upload succeeded. Emulator smoke test was still running when this document was prepared.
 
 Not yet verified or not yet implemented:
-- FreeLLMAPI connection from the Android chat runtime.
-- Cloud model catalogue and end-to-end remote streaming.
+- Remote OpenAI-compatible chat client with HTTPS-only endpoint validation, Android Keystore AES/GCM API-key storage, model-list connection test, SSE streaming, and bounded image payloads is now implemented for ordinary chats.
+- Remote tool calling, cloud model catalogue integration into the model picker, usage/budget UI, and end-to-end remote Code execution remain unimplemented.
 - A dedicated isolated general-purpose build worker beyond existing GitHub Actions integrations.
 - Full visual migration of every screen.
 - Device-level testing on the target Infinix phone.

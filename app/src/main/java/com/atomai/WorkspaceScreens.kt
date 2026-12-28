@@ -539,6 +539,13 @@ fun SettingsScreen(
     var threads by remember(settings.threads) { mutableStateOf(settings.threads.toFloat()) }
     var rollover by remember(settings.rolloverThresholdPercent) { mutableStateOf(settings.rolloverThresholdPercent.toFloat()) }
     val context = LocalContext.current
+    val cloudStored = remember { CloudInferenceClient.loadSettings(context) }
+    var cloudBaseUrl by remember { mutableStateOf(cloudStored.baseUrl) }
+    var cloudModel by remember { mutableStateOf(cloudStored.model) }
+    var cloudApiKey by remember { mutableStateOf("") }
+    var cloudEnabled by remember { mutableStateOf(cloudStored.enabled) }
+    var cloudStatus by remember { mutableStateOf<String?>(null) }
+    var cloudModels by remember { mutableStateOf<List<String>>(emptyList()) }
     val characterPrefs = remember { context.getSharedPreferences("atom-ai-character", android.content.Context.MODE_PRIVATE) }
     var characterStyle by remember { mutableStateOf(characterPrefs.getString("style", "По умолчанию") ?: "По умолчанию") }
     var friendliness by remember { mutableStateOf(characterPrefs.getInt("friendliness", 55).toFloat()) }
@@ -739,6 +746,96 @@ fun SettingsScreen(
                         }
                     }
                     else -> {
+                        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AtomSectionTitle("Облачный интеллект · FreeLLMAPI")
+                                Text(
+                                    "OpenAI-compatible endpoint. Адрес должен быть доступен именно с телефона; localhost телефона не указывает на ваш компьютер. Для удалённого сервера используйте HTTPS.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Использовать облачный чат", style = MaterialTheme.typography.titleSmall)
+                                        Text("Обычные чаты отправляются на выбранный сервер. SINGULARITY Code пока остаётся на локальной модели.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Switch(checked = cloudEnabled, onCheckedChange = { cloudEnabled = it })
+                                }
+                                OutlinedTextField(
+                                    value = cloudBaseUrl,
+                                    onValueChange = { cloudBaseUrl = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("API base URL") },
+                                    placeholder = { Text("https://your-server.example/v1") }
+                                )
+                                OutlinedTextField(
+                                    value = cloudModel,
+                                    onValueChange = { cloudModel = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Модель / routing id") },
+                                    placeholder = { Text("auto") }
+                                )
+                                OutlinedTextField(
+                                    value = cloudApiKey,
+                                    onValueChange = { cloudApiKey = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                    label = { Text("API key") },
+                                    placeholder = { Text(if (cloudStored.hasApiKey) "Ключ сохранён · введите новый для замены" else "Вставьте unified API key") }
+                                )
+                                Text(
+                                    if (cloudStored.hasApiKey) "Ключ хранится зашифрованным через Android Keystore." else "Ключ будет зашифрован Android Keystore и не попадёт в Git.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            cloudStatus = null
+                                            runCatching {
+                                                CloudInferenceClient.saveSettings(context, cloudBaseUrl, cloudModel, cloudApiKey, cloudEnabled)
+                                                cloudApiKey = ""
+                                            }.onSuccess {
+                                                cloudStatus = if (cloudEnabled) "Настройки сохранены. Облачный чат активен." else "Настройки сохранены. Используется локальный режим."
+                                            }.onFailure { cloudStatus = it.message ?: "Не удалось сохранить подключение." }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Сохранить") }
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                cloudStatus = "Проверяю подключение и каталог моделей…"
+                                                runCatching {
+                                                    if (cloudApiKey.isNotBlank() || !cloudStored.hasApiKey) {
+                                                        CloudInferenceClient.saveSettings(context, cloudBaseUrl, cloudModel, cloudApiKey, false)
+                                                        cloudApiKey = ""
+                                                    }
+                                                    CloudInferenceClient.fetchModels(context).getOrThrow()
+                                                }.onSuccess { ids ->
+                                                    cloudModels = ids
+                                                    cloudStatus = if (ids.isEmpty()) "Подключение работает, но каталог моделей пуст." else "Подключено. Найдено моделей: ${ids.size}."
+                                                }.onFailure { cloudStatus = it.message ?: "Проверка подключения не удалась." }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Проверить") }
+                                }
+                                if (cloudModels.isNotEmpty()) {
+                                    Text("Доступные модели: ${cloudModels.take(8).joinToString(", ")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (cloudModels.size > 8) Text("И ещё ${cloudModels.size - 8}…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                cloudStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                                TextButton(onClick = {
+                                    CloudInferenceClient.clearApiKey(context)
+                                    cloudApiKey = ""
+                                    cloudEnabled = false
+                                    cloudStatus = "API key удалён. Облачный режим отключён."
+                                }) { Text("Удалить сохранённый API key") }
+                            }
+                        }
                         AtomPanel(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AtomSectionTitle("Доступ к файлам")

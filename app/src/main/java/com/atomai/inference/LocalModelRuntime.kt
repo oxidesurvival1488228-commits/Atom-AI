@@ -236,6 +236,18 @@ class LocalModelRuntime(context: Context) {
             }
         }
 
+    fun beginExternalGeneration(statusLabel: String) {
+        mutableState.update { it.copy(generating = true, response = "", status = statusLabel, error = null) }
+    }
+
+    fun appendExternalChunk(chunk: String) {
+        mutableState.update { it.copy(response = it.response + chunk) }
+    }
+
+    fun finishExternalGeneration() {
+        mutableState.update { it.copy(generating = false, status = null) }
+    }
+
     fun reportStatus(message: String?) {
         mutableState.update { it.copy(status = message) }
     }

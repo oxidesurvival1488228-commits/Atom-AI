@@ -172,7 +172,8 @@ class MainActivity : ComponentActivity() {
         val savedThemeMode = preferences.getString("themeMode", "singularity") ?: "singularity"
         val initialThemeMode = if (savedThemeMode == "black") "singularity" else savedThemeMode
         val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
-        val initialSetupComplete = preferences.getBoolean("initialModelSetupComplete", false)
+        val initialSetupComplete = preferences.getBoolean("initialModelSetupComplete", false) ||
+            CloudInferenceClient.isEnabled(this)
         setContent { AtomAiApp(models, repository, initialThemeMode, initialModelId, initialSetupComplete) }
     }
 
@@ -481,8 +482,10 @@ private fun ChatScreen(
     LaunchedEffect(setupComplete, selectedModel?.id, selectedModel?.supportsImages, modelReloadKey, appSettings.systemPrompt, appSettings.temperature, appSettings.threads, effectiveContextLength) {
         if (setupComplete) {
             selectedModel?.let { model ->
-                val path = File(context.filesDir, "models/${model.id}.litertlm").absolutePath
-                runtime.loadModel(path, appSettings.systemPrompt, appSettings.temperature, model.supportsImages, appSettings.threads, effectiveContextLength)
+                val path = File(context.filesDir, "models/${model.id}.litertlm")
+                if (path.isFile) {
+                    runtime.loadModel(path.absolutePath, appSettings.systemPrompt, appSettings.temperature, model.supportsImages, appSettings.threads, effectiveContextLength)
+                }
             }
         }
     }
@@ -1181,6 +1184,9 @@ private fun ChatScreen(
                                             }
 
                                             val initialChat = repository.getChat(chatId)
+                                            val remoteChatEnabled = !showAtomCode &&
+                                                initialChat?.modelId != "atom-code" &&
+                                                CloudInferenceClient.isEnabled(context)
                                             val initialProjectInstructions = initialChat?.projectId
                                                 ?.let { repository.getProject(it)?.instructions }
                                                 .orEmpty()
@@ -1192,7 +1198,7 @@ private fun ChatScreen(
                                             val availableImagePaths = filesToSend
                                                 .filter { it.mimeType.startsWith("image/") }
                                                 .map { it.localPath }
-                                            val imagePaths = if (selectedModel?.supportsImages == true) {
+                                            val imagePaths = if (selectedModel?.supportsImages == true || remoteChatEnabled) {
                                                 availableImagePaths
                                             } else {
                                                 emptyList()
@@ -1287,7 +1293,11 @@ private fun ChatScreen(
                                                 appSettings.systemPrompt,
                                                 projectInstructions,
                                                 taskPlan.systemInstructions,
-                                                AtomToolEngine.systemInstructions(autonomousWrites = autonomousCodeSession),
+                                                if (remoteChatEnabled) {
+                                                    "Remote chat mode: no local file, shell, build, or project tools are connected to this request. Never claim to execute tools or inspect files."
+                                                } else {
+                                                    AtomToolEngine.systemInstructions(autonomousWrites = autonomousCodeSession)
+                                                },
                                                 if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
                                                 skillSelection?.instructions.orEmpty(),
                                                 buildCharacterInstructions(context),
@@ -1456,18 +1466,35 @@ private fun ChatScreen(
                                                 return@launch
                                             }
 
-                                            runtime.generateWithAtomTools(
-                                                prompt = buildString {
-                                                    append(completePrompt)
-                                                    if (!architectBrief.isNullOrBlank()) {
-                                                        append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ SINGULARITY ARCHITECT:\n")
-                                                        append(architectBrief)
-                                                    }
-                                                },
-                                                toolEngine = toolEngine,
-                                                imagePaths = imagePaths,
-                                                onToolStatus = { status -> reportAgentStatus("SINGULARITY Executor: $status") }
-                                            ).onSuccess { answer ->
+                                            val generationResult = if (remoteChatEnabled) {
+                                                reportAgentStatus("Подключаю облачное ядро SINGULARITY…")
+                                                runtime.beginExternalGeneration("Облачная модель формирует ответ…")
+                                                try {
+                                                    CloudInferenceClient.generate(
+                                                        context = context,
+                                                        systemPrompt = systemPrompt,
+                                                        prompt = completePrompt,
+                                                        imagePaths = imagePaths,
+                                                        onChunk = runtime::appendExternalChunk
+                                                    )
+                                                } finally {
+                                                    runtime.finishExternalGeneration()
+                                                }
+                                            } else {
+                                                runtime.generateWithAtomTools(
+                                                    prompt = buildString {
+                                                        append(completePrompt)
+                                                        if (!architectBrief.isNullOrBlank()) {
+                                                            append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ SINGULARITY ARCHITECT:\n")
+                                                            append(architectBrief)
+                                                        }
+                                                    },
+                                                    toolEngine = toolEngine,
+                                                    imagePaths = imagePaths,
+                                                    onToolStatus = { status -> reportAgentStatus("SINGULARITY Executor: $status") }
+                                                )
+                                            }
+                                            generationResult.onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                                 reportAgentStatus("Задача выполнена.")
                                                 taskCheckpoint = taskCheckpoint?.advance(AgentTaskStage.COMPLETED, architectBrief)

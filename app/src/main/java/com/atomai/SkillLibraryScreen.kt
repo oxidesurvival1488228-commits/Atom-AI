@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -77,8 +76,8 @@ fun SkillLibraryScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         AtomPageHeader(
-            title = "Навыки Atom Code",
-            subtitle = "Полный каталог подключённых источников и Agent Skills.",
+            title = "Библиотека навыков",
+            subtitle = "Инструменты, знания и Agent Skills для задач Atom.",
             action = {
                 TextButton(onClick = { refreshKey++ }, enabled = !loading) {
                     Text(if (loading) "Обновление…" else "Обновить")
@@ -86,12 +85,41 @@ fun SkillLibraryScreen(modifier: Modifier = Modifier) {
             }
         )
 
+        AtomPanel(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("НАВЫКИ", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
+                    Text("${catalog.count { it.isAgentSkill }}", style = MaterialTheme.typography.headlineSmall)
+                    Text("Agent Skills", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("КАТАЛОГ", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
+                    Text("${catalog.size}", style = MaterialTheme.typography.headlineSmall)
+                    Text("записей", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("ИСТОЧНИКИ", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary, letterSpacing = 1.4.sp)
+                    Text("${catalog.map { it.source }.distinct().size}", style = MaterialTheme.typography.headlineSmall)
+                    Text("подключено", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Найти навык или репозиторий") }
+            label = { Text("Поиск по навыкам и источникам") }
         )
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

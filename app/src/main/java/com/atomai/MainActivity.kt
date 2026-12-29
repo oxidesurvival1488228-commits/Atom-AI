@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
         val models = loadModels()
         val repository = AtomRepository(AtomDatabaseProvider.get(this))
         val preferences = getSharedPreferences("atom-ai-ui", MODE_PRIVATE)
-        val savedThemeMode = preferences.getString("themeMode", "light") ?: "light"
+        val savedThemeMode = preferences.getString("themeMode", "glass") ?: "glass"
         val initialThemeMode = if (savedThemeMode == "black") "light" else savedThemeMode
         val initialModelId = preferences.getString("lastModelId", "atom-mini") ?: "atom-mini"
         val initialSetupComplete = preferences.getBoolean("initialModelSetupComplete", false)
@@ -457,6 +457,7 @@ private fun ChatScreen(
     var showModels by remember { mutableStateOf(!setupComplete) }
     var showLauncherStudio by remember { mutableStateOf(false) }
     var showSkillLibrary by remember { mutableStateOf(false) }
+    var showAtomStudio by remember { mutableStateOf(false) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeChatId) {
         activeChatId?.let { chatId ->
@@ -522,14 +523,14 @@ private fun ChatScreen(
                     label = { Text("Новый чат", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null) },
                     selected = activeChatId == null && !showProjects && !showHistory && !showLibrary && !showSettings && !showModels && !showLauncherStudio && !showSkillLibrary,
-                    onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; scope.launch { drawerState.close() } },
+                    onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; showAtomStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Проекты", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
                     selected = showProjects && !showAtomCode,
-                    onClick = { showProjects = true; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; scope.launch { drawerState.close() } },
+                    onClick = { showProjects = true; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; showAtomStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
@@ -548,7 +549,7 @@ private fun ChatScreen(
                             showLibrary = false
                             showSettings = false
                             showModels = false
-                            showSkillLibrary = false
+                            showSkillLibrary = false; showAtomStudio = false
                         } else {
                             showModels = true
                             showProjects = false
@@ -556,7 +557,7 @@ private fun ChatScreen(
                             showHistory = false
                             showLibrary = false
                             showSettings = false
-                            showSkillLibrary = false
+                            showSkillLibrary = false; showAtomStudio = false
                         }
                         scope.launch { drawerState.close() }
                     },
@@ -568,8 +569,27 @@ private fun ChatScreen(
                     selected = showSkillLibrary,
                     onClick = {
                         showSkillLibrary = true
+                        showAtomStudio = false
                         showProjects = false
                         showAtomCode = true
+                        showHistory = false
+                        showLibrary = false
+                        showSettings = false
+                        showModels = false
+                        showLauncherStudio = false
+                        scope.launch { drawerState.close() }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("Atom Studio · 3D", style = MaterialTheme.typography.labelLarge) },
+                    icon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                    selected = showAtomStudio,
+                    onClick = {
+                        showProjects = false
+                        showAtomCode = false
+                        showSkillLibrary = false
+                        showAtomStudio = true
                         showHistory = false
                         showLibrary = false
                         showSettings = false
@@ -583,35 +603,35 @@ private fun ChatScreen(
                     label = { Text("История чатов", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.History, contentDescription = null) },
                     selected = showHistory,
-                    onClick = { showHistory = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { showHistory = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Библиотека файлов", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.FolderOpen, contentDescription = null) },
                     selected = showLibrary,
-                    onClick = { showLibrary = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { showLibrary = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showSettings = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Настройки", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     selected = showSettings,
-                    onClick = { showSettings = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showLibrary = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { showSettings = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showLibrary = false; showModels = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Launcher Studio", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Build, contentDescription = null) },
                     selected = showLauncherStudio,
-                    onClick = { showLauncherStudio = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
+                    onClick = { showLauncherStudio = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 NavigationDrawerItem(
                     label = { Text("Модели", style = MaterialTheme.typography.labelLarge) },
                     icon = { Icon(Icons.Filled.Memory, contentDescription = null) },
                     selected = showModels,
-                    onClick = { requestedModelId = selectedModel?.id ?: "atom-mini"; showModels = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showHistory = false; showLibrary = false; showSettings = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
+                    onClick = { requestedModelId = selectedModel?.id ?: "atom-mini"; showModels = true; showProjects = false; showAtomCode = false; showSkillLibrary = false; showAtomStudio = false; showHistory = false; showLibrary = false; showSettings = false; showLauncherStudio = false; scope.launch { drawerState.close() } },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
                 Spacer(Modifier.height(12.dp))
@@ -640,8 +660,8 @@ private fun ChatScreen(
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.97f),
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.62f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.primary
@@ -767,7 +787,7 @@ private fun ChatScreen(
                         }
                         TextButton(
                             enabled = setupComplete,
-                            onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false }
+                            onClick = { activeChatId = null; showProjects = false; showAtomCode = false; showHistory = false; showLibrary = false; showSettings = false; showModels = false; showLauncherStudio = false; showSkillLibrary = false; showAtomStudio = false }
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = "Новый чат")
                         }
@@ -778,6 +798,7 @@ private fun ChatScreen(
         ) { innerPadding ->
             Crossfade(
                 targetState = when {
+                    showAtomStudio -> "atom-studio"
                     showSkillLibrary -> "skills"
                     showProjects -> if (showAtomCode) "atom-code" else "projects"
                     showHistory -> "history"
@@ -790,6 +811,9 @@ private fun ChatScreen(
                 label = "main-screen-transition"
             ) { _ ->
             when {
+                showAtomStudio -> AtomStudioScreen(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                )
                 showSkillLibrary -> SkillLibraryScreen(
                     modifier = Modifier.fillMaxSize().padding(innerPadding)
                 )
@@ -816,7 +840,7 @@ private fun ChatScreen(
                         requestedModelId = modelId
                         context.getSharedPreferences("atom-ai-ui", Context.MODE_PRIVATE).edit().putBoolean("initialModelSetupComplete", true).apply()
                         setupComplete = true
-                        showSkillLibrary = false
+                        showSkillLibrary = false; showAtomStudio = false
                         if (modelId == "atom-code") { showProjects = true; showAtomCode = true } else { showAtomCode = false }
                         activeChatId?.let { chatId ->
                             scope.launch { repository.updateChatModel(chatId, modelId) }
@@ -953,7 +977,7 @@ private fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("Напишите сообщение…") },
                             maxLines = 5,
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(22.dp)
                         )
                         Spacer(Modifier.height(6.dp))
                         Row(
@@ -1095,23 +1119,42 @@ private fun ChatScreen(
                                                 projectId = chat?.projectId,
                                                 projectInstructions = projectInstructions
                                             )
-                                            runtime.reportStatus("Определяю рабочий маршрут: ${taskPlan.primaryDomain.title}…")
-                                            val skillSelection = runCatching {
-                                                SkillEngine.prepareForTask(context, taskPlan.skillSearchQuery)
-                                            }.getOrNull()
-                                            runtime.reportStatus(
-                                                skillSelection?.notice ?: "Продолжаю без дополнительных навыков…"
+                                            val simpleChat = SimpleChatIntentPolicy.isSimpleChat(
+                                                message = value,
+                                                hasProject = chat?.projectId != null,
+                                                hasAttachments = filesToSend.isNotEmpty() || attachmentContext.isNotBlank()
                                             )
-                                            val systemPrompt = listOf(
-                                                appSettings.systemPrompt,
-                                                projectInstructions,
-                                                taskPlan.systemInstructions,
-                                                AtomToolEngine.systemInstructions(),
-                                                if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
-                                                skillSelection?.instructions.orEmpty(),
-                                                buildCharacterInstructions(context),
-                                                if (visualizationsEnabled) VISUALIZATION_RESPONSE_INSTRUCTIONS else ""
-                                            ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                            val skillSelection = if (simpleChat) {
+                                                null
+                                            } else {
+                                                runtime.reportStatus("Определяю рабочий маршрут: ${taskPlan.primaryDomain.title}…")
+                                                runCatching {
+                                                    SkillEngine.prepareForTask(context, taskPlan.skillSearchQuery)
+                                                }.getOrNull()
+                                            }
+                                            if (!simpleChat) {
+                                                runtime.reportStatus(
+                                                    skillSelection?.notice ?: "Продолжаю без дополнительных навыков…"
+                                                )
+                                            }
+                                            val systemPrompt = if (simpleChat) {
+                                                listOf(
+                                                    appSettings.systemPrompt,
+                                                    "You are Atom AI. Reply naturally and briefly to casual conversation. Answer in the user's language. Do not emit control tokens, tool markers, or unrelated characters."
+                                                ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                            } else {
+                                                listOf(
+                                                    appSettings.systemPrompt,
+                                                    projectInstructions,
+                                                    taskPlan.systemInstructions,
+                                                    AtomPluginRegistry.instructionsForTask(value, context),
+                                                    AtomToolEngine.systemInstructions(),
+                                                    if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
+                                                    skillSelection?.instructions.orEmpty(),
+                                                    buildCharacterInstructions(context),
+                                                    if (visualizationsEnabled) VISUALIZATION_RESPONSE_INSTRUCTIONS else ""
+                                                ).filter { it.isNotBlank() }.joinToString("\n\n")
+                                            }
 
                                             val transcript = repository.getMessages(chatId).joinToString("\n\n") {
                                                 "${it.role}: ${it.content}"
@@ -1176,7 +1219,7 @@ private fun ChatScreen(
                                             var architectBrief: String? = taskCheckpoint?.architectBrief
                                                 ?.takeIf { it.isNotBlank() }
 
-                                            if (codeAgents?.usesTwoModels == true && architectBrief.isNullOrBlank()) {
+                                            if (!simpleChat && codeAgents?.usesTwoModels == true && architectBrief.isNullOrBlank()) {
                                                 val architectModel = models.firstOrNull {
                                                     it.id == codeAgents.architectModelId
                                                 }
@@ -1189,6 +1232,7 @@ private fun ChatScreen(
                                                         appSettings.systemPrompt,
                                                         projectInstructions,
                                                         taskPlan.systemInstructions,
+                                                AtomPluginRegistry.instructionsForTask(value, context),
                                                         AtomToolEngine.systemInstructions(),
                                                         AtomCodeAgents.architectInstructions(),
                                                         if (memorySummary.isNotBlank()) "Continuity memory from earlier chats:\n$memorySummary" else "",
@@ -1274,18 +1318,28 @@ private fun ChatScreen(
                                                 return@launch
                                             }
 
-                                            runtime.generateWithAtomTools(
-                                                prompt = buildString {
-                                                    append(completePrompt)
-                                                    if (!architectBrief.isNullOrBlank()) {
-                                                        append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ ATOM ARCHITECT:\n")
-                                                        append(architectBrief)
-                                                    }
-                                                },
-                                                toolEngine = toolEngine,
-                                                imagePaths = imagePaths,
-                                                onToolStatus = { status -> runtime.reportStatus("Atom Executor: $status") }
-                                            ).onSuccess { answer ->
+                                            val generationResult = if (simpleChat) {
+                                                runtime.generate(
+                                                    prompt = completePrompt,
+                                                    exposeStream = false,
+                                                    statusLabel = "Отвечаю…",
+                                                    imagePaths = emptyList()
+                                                )
+                                            } else {
+                                                runtime.generateWithAtomTools(
+                                                    prompt = buildString {
+                                                        append(completePrompt)
+                                                        if (!architectBrief.isNullOrBlank()) {
+                                                            append("\n\nТЕХНИЧЕСКОЕ ЗАДАНИЕ ОТ ATOM ARCHITECT:\n")
+                                                            append(architectBrief)
+                                                        }
+                                                    },
+                                                    toolEngine = toolEngine,
+                                                    imagePaths = imagePaths,
+                                                    onToolStatus = { status -> runtime.reportStatus("Atom Executor: $status") }
+                                                )
+                                            }
+                                            generationResult.onSuccess { answer ->
                                                 if (answer.isNotBlank()) repository.saveMessage(chatId, "assistant", answer)
                                                 taskCheckpoint = taskCheckpoint?.advance(AgentTaskStage.COMPLETED, architectBrief)
                                                 persistTaskCheckpoint()

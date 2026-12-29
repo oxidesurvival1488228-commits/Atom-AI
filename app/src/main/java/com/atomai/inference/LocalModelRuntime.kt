@@ -196,7 +196,13 @@ class LocalModelRuntime(context: Context) {
                     output.append(text)
                     if (exposeStream) mutableState.update { it.copy(response = output.toString()) }
                 }
-                Result.success(output.toString())
+                val generatedText = output.toString()
+                if (generatedText.isBlank() || isMalformedModelOutput(generatedText)) {
+                    throw IllegalStateException(
+                        "Модель вернула пустой или служебный ответ вместо текста. Попробуйте повторить запрос; если ошибка повторяется, проверьте файл модели и переключите backend в настройках диагностики."
+                    )
+                }
+                Result.success(generatedText)
             } catch (error: CancellationException) {
                 runCatching { activeConversation.cancelProcess() }
                 throw error
@@ -272,4 +278,12 @@ object LocalModelRuntimeProvider {
         instance ?: synchronized(this) {
             instance ?: LocalModelRuntime(context.applicationContext).also { instance = it }
         }
+}
+
+
+/** Detects a tiny known class of tokenizer/control-token leaks without rejecting normal multilingual replies. */
+internal fun isMalformedModelOutput(text: String): Boolean {
+    val normalized = text.trim()
+    if (normalized.equals("end", ignoreCase = true)) return true
+    return Regex("(?is)^end\\s*[\\u4E00-\\u9FFF\\u3400-\\u4DBF]$").matches(normalized)
 }

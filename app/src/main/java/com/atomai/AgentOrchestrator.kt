@@ -29,6 +29,10 @@ enum class AgentDomain(val title: String, val workflow: String) {
         "Разработка игр",
         "Определить движок и платформы, разделить игровой код, ресурсы, сетевую часть и сборку."
     ),
+    THREE_D(
+        "3D и процедурная графика",
+        "Определить формат сцены и целевую платформу; выбрать геометрию, материалы, рендеринг и доступный локальный или встроенный инструмент экспорта."
+    ),
     WORLD_ASSETS(
         "Карты и игровые ресурсы",
         "Сначала определить формат, версию и происхождение ресурсов; затем выбрать совместимый импортёр, редактор и упаковщик."
@@ -63,9 +67,30 @@ data class AgentTaskPlan(
     val systemInstructions: String
 )
 
+object SimpleChatIntentPolicy {
+    private val standalonePhrases = setOf(
+        "привет", "здравствуй", "здравствуйте", "доброе утро", "добрый день",
+        "добрый вечер", "хай", "hello", "hi", "hey", "good morning",
+        "good afternoon", "good evening", "спасибо", "благодарю", "thanks",
+        "thank you", "пока", "до свидания", "до встречи", "bye", "goodbye",
+        "ок", "окей", "понятно", "ясно", "ладно", "хорошо", "да", "нет",
+        "угу", "ага", "как дела", "что нового", "ты здесь", "ты тут"
+    )
+
+    /** Keep standalone social turns out of the project/skills/tool pipeline. */
+    fun isSimpleChat(message: String, hasProject: Boolean, hasAttachments: Boolean): Boolean {
+        if (hasProject || hasAttachments) return false
+        val normalized = message.lowercase(Locale.ROOT)
+            .replace(Regex("[\\p{Punct}\\s]+"), " ")
+            .trim()
+        return normalized in standalonePhrases
+    }
+}
+
 object AgentOrchestrator {
     private val routes = listOf(
         AgentDomain.CRMP to listOf("crmp", "крмп", "criminal russia", "sa-mp", "samp", "pawn", ".pwn", ".inc", "open.mp", "openmp", "gamemode", "filterscript"),
+        AgentDomain.THREE_D to listOf("3d", "cad", "three.js", "threejs", "моделирован", "меш", "mesh", "glb", "gltf", "obj", "stl", "step", "текстур", "шейдер", "shader", "геометр", "blender", "процедурн", "сцена 3d"),
         AgentDomain.WORLD_ASSETS to listOf("карта", "map editor", "интерьер", "объект", "модель", "текстур", "скин", "кэш", "кеш", "asset", "collision", "коллизи"),
         AgentDomain.LAUNCHER to listOf("лаунчер", "launcher", "клиент", "обновлени", "установщик"),
         AgentDomain.ANDROID to listOf("android", "андроид", "jetpack compose", "kotlin", "manifest", "gradle android"),

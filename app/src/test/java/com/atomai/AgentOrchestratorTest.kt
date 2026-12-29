@@ -1,10 +1,42 @@
 package com.atomai
 
+import com.atomai.inference.isMalformedModelOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentOrchestratorTest {
+    @Test
+    fun standaloneGreetingsUseSimpleChatPath() {
+        listOf("привет", "Привет!", "Здравствуйте.", "hello", "Hi!", "как дела?").forEach {
+            assertTrue("$it should use the simple chat path",
+                SimpleChatIntentPolicy.isSimpleChat(it, hasProject = false, hasAttachments = false))
+        }
+    }
+
+    @Test
+    fun simpleChatPathIsDisabledForTasksProjectsAndAttachments() {
+        assertTrue(!SimpleChatIntentPolicy.isSimpleChat(
+            "привет, помоги собрать APK", hasProject = false, hasAttachments = false
+        ))
+        assertTrue(!SimpleChatIntentPolicy.isSimpleChat(
+            "привет", hasProject = true, hasAttachments = false
+        ))
+        assertTrue(!SimpleChatIntentPolicy.isSimpleChat(
+            "привет", hasProject = false, hasAttachments = true
+        ))
+    }
+
+    @Test
+    fun malformedControlTokenLeaksAreRejectedButNormalTextIsPreserved() {
+        assertTrue(isMalformedModelOutput("end中"))
+        assertTrue(isMalformedModelOutput("END\n中"))
+        assertTrue(isMalformedModelOutput("  end  "))
+        assertTrue(!isMalformedModelOutput("Привет!"))
+        assertTrue(!isMalformedModelOutput("The end is near."))
+        assertTrue(!isMalformedModelOutput("你好！"))
+    }
+
     @Test
     fun routesCrmpTasksToPawnSpecialist() {
         val plan = AgentOrchestrator.plan(
@@ -155,4 +187,29 @@ class AgentOrchestratorTest {
         assertEquals(listOf(AgentDomain.GENERAL), plan.domains)
         assertTrue(plan.systemInstructions.contains("No project workspace is attached"))
     }
+
+    @Test
+    fun threeDimensionalModelingUsesDedicatedRoute() {
+        val plan = AgentOrchestrator.plan(
+            task = "Создай процедурную 3D модель и подготовь экспорт в GLB",
+            projectId = null,
+            projectInstructions = ""
+        )
+
+        assertEquals(AgentDomain.THREE_D, plan.primaryDomain)
+        assertTrue(plan.domains.contains(AgentDomain.THREE_D))
+    }
+
+    @Test
+    fun gameDevelopmentStillSelectsGameRoute() {
+        val plan = AgentOrchestrator.plan(
+            task = "Создай игру на Godot с несколькими уровнями",
+            projectId = null,
+            projectInstructions = ""
+        )
+
+        assertEquals(AgentDomain.GAME, plan.primaryDomain)
+    }
+
+
 }

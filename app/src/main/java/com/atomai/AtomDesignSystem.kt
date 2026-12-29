@@ -41,19 +41,21 @@ object AtomDesignTokens {
     val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
 
     // New Atom identity: warm paper, ink, and a restrained vermilion signal.
-    val Night = Color(0xFF11110F)
-    val NightElevated = Color(0xFF24231F)
-    val NightRaised = Color(0xFF302E29)
-    val NightSurface = Color(0xFF1B1A17)
-    val Blue = Color(0xFFE05A3F)
-    val Cyan = Color(0xFFB7A58A)
-    val Violet = Color(0xFF8D8A80)
-    val LightCanvas = Color(0xFFF4F1EA)
-    val LightSurface = Color(0xFFFFFEFA)
-    val LightRaised = Color(0xFFECE8DF)
-    val LightAccent = Color(0xFFF7DED5)
-    val OutlineDark = Color(0xFF39362F)
-    val OutlineLight = Color(0xFFDDD7CB)
+    // Deep navy glass palette with cool luminous accents.
+    val Night = Color(0xFF07111D)
+    val NightElevated = Color(0xFF102235)
+    val NightRaised = Color(0xFF173149)
+    val NightSurface = Color(0xFF0D1B2A)
+    val Blue = Color(0xFF65BFFF)
+    val Cyan = Color(0xFF75E5F2)
+    val Violet = Color(0xFF9B9CFF)
+    val Glass = Color(0xFFB8E8FF)
+    val LightCanvas = Color(0xFFF0F6FA)
+    val LightSurface = Color(0xFFF9FCFE)
+    val LightRaised = Color(0xFFE4EFF6)
+    val LightAccent = Color(0xFFDDF4FB)
+    val OutlineDark = Color(0xFF31506A)
+    val OutlineLight = Color(0xFFD0E0EA)
 
     val panelShape = RoundedCornerShape(18.dp)
     val cardShape = RoundedCornerShape(14.dp)
@@ -109,11 +111,11 @@ fun AtomPanel(
     Surface(
         modifier = modifier.animateContentSize(),
         shape = AtomDesignTokens.panelShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, outline.copy(alpha = 0.58f)),
-        tonalElevation = 2.dp,
-        shadowElevation = 3.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 8.dp
     ) {
         content()
     }
